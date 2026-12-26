@@ -105,8 +105,9 @@ function createMockWindow(options = {}) {
     addEventListener(type, handler, useCapture = false) {
       listeners.push({ type, handler, capture: Boolean(useCapture) });
     },
-    removeEventListener(type, handler) {
-      const idx = listeners.findIndex((l) => l.type === type && l.handler === handler);
+    removeEventListener(type, handler, useCapture = false) {
+      const capture = Boolean(useCapture);
+      const idx = listeners.findIndex((l) => l.type === type && l.handler === handler && l.capture === capture);
       if (idx !== -1) listeners.splice(idx, 1);
     },
     dispatchEvent(event) {
@@ -188,6 +189,10 @@ describe('Standalone index.html Presentation & Interactive Tutorial', () => {
     assert.ok(htmlContent.includes('<kbd>p</kbd>'));
     assert.ok(htmlContent.includes('<kbd>t</kbd>'));
     assert.ok(htmlContent.includes('<kbd>c</kbd>'));
+    assert.ok(htmlContent.includes('<kbd>M</kbd>'));
+    assert.strictEqual(parsed.theme.active, 'albedo-umbra');
+    assert.ok(htmlContent.includes('./src/styles/paraslides.css'));
+    assert.ok(htmlContent.includes('./src/runtime/bootstrap.js'));
   });
 
   it('runs full presentation lifecycle with Vim navigation, linear flow, detours, and overview menu', () => {
@@ -283,6 +288,7 @@ describe('Standalone index.html Presentation & Interactive Tutorial', () => {
     // Clean up all adapters
     router.destroy();
     map.destroy();
+    print.destroy();
     kb();
     vp.destroy();
     hud.destroy();

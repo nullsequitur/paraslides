@@ -7,8 +7,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseMarkdownToTopology, parseMarkdownToHTML, serializeTopologyToMarkdown } from '../../src/adapters/parsers/markdown.js';
-import { parseLatexToTopology, parseLatexToHTML, serializeTopologyToLatex } from '../../src/adapters/parsers/latex.js';
+import { parseMarkdownToTopology } from '../../src/adapters/parsers/markdown.js';
+import { parseLatexToTopology } from '../../src/adapters/parsers/latex.js';
 import { renderMathInText, extractMath } from '../../src/adapters/parsers/math.js';
 import { serializeDeck, getDefaultSerializerRegistry } from '../../src/ports/serialization.js';
 import { createCommandDispatcher } from '../../src/ports/input.js';

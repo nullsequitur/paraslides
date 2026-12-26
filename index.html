@@ -1,504 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="albedo-umbra">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>paraslides — Browser-Native 3D Presentation Engine & Tutorial</title>
-  <style>
-    /* ==========================================================================
-       paraslides: Viewport, Spatial Engine & HUD Base Styles
-       Conforming to docs/HTML_SCHEMA.md, DOMAIN_SPEC.md & Sprint 05
-       ========================================================================== */
-    :root {
-      --bg-main: #12141a;
-      --fg-main: #eef0f6;
-      --accent-main: #5c9eff;
-
-      --bg-detour: #1c141c;
-      --fg-detour: #f6eef6;
-      --accent-detour: #ff8c5c;
-
-      --hud-bg: rgba(18, 20, 26, 0.88);
-      --hud-fg: #eef0f6;
-      --hud-fg-dim: rgba(255, 255, 255, 0.3);
-      --hud-border: rgba(255, 255, 255, 0.12);
-      --hud-accent: #5c9eff;
-      --hud-accent-detour: #ff8c5c;
-      --hud-locked-warning: #ff4757;
-
-      --dock-bottom: 1.75rem;
-      --dock-right: 2rem;
-      --orb-size: 11px;
-      --dock-gap: 0.85rem;
-      --orb-color-normal: var(--accent-main, #5c9eff);
-      --orb-color-detour: var(--accent-detour, #ff8c5c);
-      --orb-color-section-end: #c084fc;
-      --orb-glow-spread: 8px;
-
-      --slide-width: 100vw;
-      --slide-height: 100vh;
-      --transition-speed: 0.45s;
-      --transition-timing: cubic-bezier(0.25, 1, 0.5, 1);
-
-      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: var(--bg-main);
-      color: var(--fg-main);
-      font-family: var(--font-sans);
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-    }
-
-    /* Deck Viewport Container */
-    #deck {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
-      background-color: var(--bg-main);
-      color: var(--fg-main);
-      perspective: 1200px;
-      transform-style: preserve-3d;
-      transition: background-color var(--transition-speed) ease,
-                  color var(--transition-speed) ease;
-    }
-
-    #deck[data-mode="MAIN"] {
-      --bg-current: var(--bg-main);
-      --fg-current: var(--fg-main);
-      --accent-current: var(--accent-main);
-      background-color: var(--bg-main);
-      color: var(--fg-main);
-    }
-
-    #deck[data-mode="DETOUR"] {
-      --bg-current: var(--bg-detour);
-      --fg-current: var(--fg-detour);
-      --accent-current: var(--accent-detour);
-      background-color: var(--bg-detour);
-      color: var(--fg-detour);
-    }
-
-    /* Spatial Section Structure (Y-Axis: Rows) */
-    .deck-section {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      transform-style: preserve-3d;
-      transition: transform var(--transition-speed) var(--transition-timing),
-                  opacity var(--transition-speed) ease;
-      transform: translateY(calc((var(--y, 0) - var(--active-y, 0)) * 100vh));
-      visibility: hidden;
-      pointer-events: none;
-    }
-
-    .deck-section.is-active-section,
-    .deck-section[data-active="true"] {
-      visibility: visible;
-      pointer-events: auto;
-    }
-
-    /* Spatial Page Structure (X-Axis: Columns) */
-    .deck-page {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      transform-style: preserve-3d;
-      transition: transform var(--transition-speed) var(--transition-timing),
-                  opacity var(--transition-speed) ease;
-      transform: translateX(calc((var(--x, 0) - var(--active-x, 0)) * 100vw));
-      visibility: hidden;
-      pointer-events: none;
-    }
-
-    .deck-page.is-active-page,
-    .deck-page[data-active="true"] {
-      visibility: visible;
-      pointer-events: auto;
-    }
-
-    /* Spatial Slide Structure (Z-Axis: Main & Detour Tracks) */
-    .slide {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      box-sizing: border-box;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      padding: 4rem 6rem;
-      opacity: 0;
-      pointer-events: none;
-      transform-style: preserve-3d;
-      transition: opacity var(--transition-speed) ease,
-                  transform var(--transition-speed) var(--transition-timing);
-      transform: translateZ(calc((var(--z, 0) - var(--active-z, 0)) * -600px));
-    }
-
-    .slide.is-active,
-    .slide[data-active="true"] {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translateZ(0px);
-    }
-
-    /* Mild 3D depth shift in DETOUR mode conforming to Ticket 03 */
-    #deck[data-mode="DETOUR"] .slide.slide-main.is-active {
-      transform: scale(0.95) translateZ(-150px) !important;
-      opacity: 0.25 !important;
-      filter: blur(2px);
-      pointer-events: none;
-    }
-
-    #deck[data-mode="DETOUR"] .slide.slide-detour {
-      transform: translateX(calc((var(--z, 1) - var(--active-z, 1)) * 100vw)) translateZ(0px);
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    #deck[data-mode="DETOUR"] .slide.slide-detour.is-active {
-      transform: translateX(0vw) translateZ(0px) !important;
-      opacity: 1 !important;
-      pointer-events: auto;
-    }
-
-    /* Presentation Aesthetics */
-    .slide-content {
-      max-width: 980px;
-      width: 100%;
-      text-align: left;
-    }
-
-    .tagline {
-      display: inline-block;
-      font-size: 0.85rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.15em;
-      margin-bottom: 0.85rem;
-      color: var(--accent-current, var(--accent-main));
-    }
-
-    h1 {
-      font-size: 3.2rem;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.15;
-      margin-bottom: 1.25rem;
-    }
-
-    h2 {
-      font-size: 2.2rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      line-height: 1.25;
-      margin-bottom: 1rem;
-    }
-
-    p.lead {
-      font-size: 1.3rem;
-      line-height: 1.6;
-      color: rgba(238, 240, 246, 0.88);
-      margin-bottom: 1.5rem;
-      max-width: 820px;
-    }
-
-    p {
-      font-size: 1.05rem;
-      line-height: 1.7;
-      color: rgba(238, 240, 246, 0.75);
-      margin-bottom: 1rem;
-    }
-
-    .grid-cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 1.5rem;
-      margin-top: 1.75rem;
-    }
-
-    .card {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 12px;
-      padding: 1.35rem;
-      backdrop-filter: blur(12px);
-      transition: transform 0.2s ease, border-color 0.2s ease;
-    }
-
-    .card:hover {
-      transform: translateY(-2px);
-      border-color: rgba(255, 255, 255, 0.2);
-    }
-
-    .card h3 {
-      font-size: 1.1rem;
-      font-weight: 600;
-      margin-bottom: 0.4rem;
-      color: var(--accent-current, var(--accent-main));
-    }
-
-    .card p {
-      font-size: 0.92rem;
-      margin-bottom: 0;
-      color: rgba(238, 240, 246, 0.7);
-    }
-
-    .badge-detour {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.35rem 0.75rem;
-      border-radius: 9999px;
-      font-family: var(--font-mono);
-      font-size: 0.8rem;
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      background-color: rgba(255, 140, 92, 0.15);
-      color: var(--accent-detour);
-      border: 1px solid rgba(255, 140, 92, 0.3);
-      margin-bottom: 1.25rem;
-    }
-
-    .badge-detour::before {
-      content: "";
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background-color: var(--accent-detour);
-    }
-
-    .callout {
-      margin-top: 1.5rem;
-      padding: 1.25rem 1.5rem;
-      border-left: 3px solid var(--accent-current, var(--accent-main));
-      background: rgba(255, 255, 255, 0.03);
-      border-radius: 0 8px 8px 0;
-    }
-
-    .callout p {
-      margin-bottom: 0;
-      font-size: 1rem;
-    }
-
-    kbd {
-      display: inline-block;
-      padding: 0.15rem 0.45rem;
-      font-family: var(--font-mono);
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: #fff;
-      background: rgba(255, 255, 255, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 5px;
-      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
-    }
-
-    pre code {
-      display: block;
-      padding: 1rem 1.25rem;
-      border-radius: 8px;
-      background: rgba(0, 0, 0, 0.45);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      font-family: var(--font-mono);
-      font-size: 0.9rem;
-      color: #7dd3fc;
-      overflow-x: auto;
-      margin-top: 1rem;
-    }
-
-    .math-formula {
-      display: block;
-      margin: 1.25rem 0;
-      padding: 1rem 1.5rem;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      font-family: var(--font-mono);
-      font-size: 1.15rem;
-      color: #fbcfe8;
-      text-align: center;
-    }
-
-    .key-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 1.25rem;
-      font-size: 0.92rem;
-    }
-
-    .key-table td {
-      padding: 0.5rem 0.75rem;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    .key-table td:first-child {
-      width: 180px;
-    }
-
-    /* Fixed-Dimension HUD pill conforming to Ticket 04 */
-    #hud,
-    .paraslides-hud {
-      position: fixed;
-      bottom: var(--dock-bottom, 1.75rem);
-      right: var(--dock-right, 2rem);
-      z-index: 1000;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      min-width: 270px;
-      box-sizing: border-box;
-      gap: 0.75rem;
-      padding: 0.5rem 1.15rem;
-      border-radius: 9999px;
-      background-color: var(--hud-bg);
-      color: var(--hud-fg);
-      font-family: var(--font-mono);
-      font-size: 0.85rem;
-      line-height: 1.2;
-      border: 1px solid var(--hud-border);
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      user-select: none;
-      pointer-events: auto;
-      transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease, right 0.25s ease;
-    }
-
-    #hud.has-orb-adjacent,
-    body:has(#presenter-orb:not(.is-hidden)) #hud,
-    .paraslides-hud.has-orb-adjacent {
-      right: calc(var(--dock-right, 2rem) + var(--orb-size, 11px) + var(--dock-gap, 0.85rem)) !important;
-    }
-
-    #hud[data-mode="MAIN"],
-    .paraslides-hud[data-mode="MAIN"] {
-      --hud-current-accent: var(--hud-accent);
-    }
-
-    #hud[data-mode="DETOUR"],
-    .paraslides-hud[data-mode="DETOUR"] {
-      --hud-current-accent: var(--hud-accent-detour);
-      border-color: rgba(255, 140, 92, 0.4);
-    }
-
-    .hud-coordinates {
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      white-space: nowrap;
-    }
-
-    .hud-detour-cue {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 1.5rem;
-      padding: 0.15rem 0.45rem;
-      border-radius: 4px;
-      background: rgba(255, 255, 255, 0.05);
-      color: var(--hud-fg-dim);
-      font-size: 0.82rem;
-      font-weight: 700;
-      cursor: default;
-      transition: opacity 0.2s ease, color 0.2s ease, background-color 0.2s ease;
-    }
-
-    .hud-detour-cue.is-active {
-      color: var(--hud-accent-detour);
-      background: rgba(255, 255, 255, 0.12);
-      cursor: pointer;
-    }
-
-    .hud-detour-cue.is-disabled {
-      color: var(--hud-fg-dim);
-      opacity: 0.35;
-      pointer-events: none;
-    }
-
-    .hud-radar {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      margin-left: 0.25rem;
-    }
-
-    .hud-hint {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 1.15rem;
-      height: 1.15rem;
-      font-size: 0.75rem;
-      border-radius: 3px;
-      background: rgba(255, 255, 255, 0.05);
-      color: rgba(255, 255, 255, 0.3);
-      transition: color 0.15s ease, background-color 0.15s ease;
-    }
-
-    .hud-hint.is-wrap-hint {
-      font-weight: 700;
-      color: var(--hud-accent);
-    }
-
-    .hud-hint.is-active {
-      color: var(--hud-fg);
-      background: rgba(255, 255, 255, 0.18);
-      font-weight: 600;
-    }
-
-    .hud-hint.is-disabled {
-      opacity: 0.25;
-      pointer-events: none;
-    }
-
-    #hud.is-locked-pulse,
-    #hud[data-locked-attempt="true"] {
-      border-color: var(--hud-locked-warning) !important;
-      box-shadow: 0 0 16px rgba(255, 71, 87, 0.6) !important;
-      animation: hud-locked-shake 0.4s ease-in-out;
-    }
-
-    #hud.is-hidden,
-    .paraslides-hud.is-hidden {
-      opacity: 0 !important;
-      pointer-events: none !important;
-      visibility: hidden !important;
-    }
-
-    :fullscreen #hud,
-    :-webkit-full-screen #hud {
-      z-index: 10000;
-    }
-
-    @keyframes hud-locked-shake {
-      10%, 90% { transform: translate3d(-1px, 0, 0); }
-      20%, 80% { transform: translate3d(2px, 0, 0); }
-      30%, 50%, 70% { transform: translate3d(-3px, 0, 0); }
-      40%, 60% { transform: translate3d(3px, 0, 0); }
-    }
-  </style>
+  <link rel="stylesheet" href="./src/styles/paraslides.css">
 </head>
 <body>
 
@@ -1002,6 +508,10 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
                   <td>Toggle 2D Overview Map overlay.</td>
                 </tr>
                 <tr>
+                  <td><kbd>M</kbd> / <kbd>:</kbd></td>
+                  <td>Open Modular Command &amp; Theme Menu (Albedo flavors, custom &amp; GitHub themes, actions).</td>
+                </tr>
+                <tr>
                   <td><kbd>0</kbd> / <kbd>$</kbd></td>
                   <td>Jump to start / end of current row.</td>
                 </tr>
@@ -1123,8 +633,8 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
                 <p>Author slides directly in semantic HTML, concise Markdown with <code>---</code> and <code>+++</code> delimiters, or compile from LaTeX Beamer.</p>
               </div>
               <div class="card">
-                <h3>Spatial Presenting</h3>
-                <p>Deliver presentations with natural spatial intuition, deep-dive backup slides on demand, and full Vim keyboard mastery.</p>
+                <h3>Albedo Themes &amp; Modularity</h3>
+                <p>Powered by <strong>Albedo</strong> (Umbra, Penumbra, Antumbra, Corona) with custom &amp; GitHub theme support. Press <kbd>M</kbd> or <kbd>:</kbd> to switch themes live.</p>
               </div>
             </div>
           </div>
@@ -1138,13 +648,30 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
   <!-- ========================================================================
        HUD Container (Status & Radar Display)
        ======================================================================== -->
-  <aside id="hud" aria-live="polite"></aside>
+  <aside id="hud"></aside>
 
   <!-- ========================================================================
        Declarative Presentation Configuration (Conforming to docs/HTML_SCHEMA.md)
        ======================================================================== -->
   <script type="application/json" id="paraslides-config">
     {
+      "theme": {
+        "active": "albedo-umbra",
+        "darkFallback": "albedo-umbra",
+        "lightFallback": "albedo-antumbra",
+        "persist": true,
+        "allowRemote": false
+      },
+      "navigation": {
+        "continuousWrap": true,
+        "countTimeoutMs": 1500,
+        "verticalMemory": "stickyColumn",
+        "maxCount": 100
+      },
+      "menu": {
+        "enabled": true,
+        "defaultPanel": "themes"
+      },
       "cursorAutoHide": {
         "enabled": true,
         "delayMs": 2500,
@@ -1164,58 +691,14 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
   </script>
 
   <!-- ========================================================================
-       Standard ES Module Presentation Initialization
+       Modular ES Module Presentation Bootstrap
        ======================================================================== -->
   <script type="module">
-    import { loadDeckFromDOM } from './src/adapters/parsers/dom-loader.js';
-    import { loadConfigFromDOM } from './src/adapters/parsers/config-loader.js';
-    import { createCommandDispatcher } from './src/ports/input.js';
-    import { attachViewportRenderer } from './src/adapters/render/viewport.js';
-    import { attachHudRenderer } from './src/adapters/render/hud.js';
-    import { attachKeyboardAdapter } from './src/adapters/input/vim-keys.js';
-    import { attachHashRouter } from './src/adapters/input/hash-router.js';
-    import { attachMapMode, injectMapStyles } from './src/adapters/render/map-mode.js';
-    import { attachPrintAdapter, injectPrintStyles } from './src/adapters/render/print.js';
-    import { attachFullscreenAdapter } from './src/adapters/render/fullscreen.js';
-    import { attachVimExtensionAdvisory } from './src/adapters/input/vim-extension-advisory.js';
-    import { attachPresenterOrb, injectPresenterOrbStyles } from './src/adapters/render/presenter-orb.js';
-    import { attachCursorAutoHide, injectCursorAutoHideStyles } from './src/adapters/render/cursor-auto-hide.js';
-    import { attachLaserPointer, injectLaserPointerStyles } from './src/adapters/render/laser-pointer.js';
-    import { attachTelestrator, injectTelestratorStyles } from './src/adapters/render/telestrator.js';
+    import { mountPresentation } from './src/runtime/bootstrap.js';
 
-    const deckEl = document.getElementById('deck');
-    const hudEl = document.getElementById('hud');
-
-    const config = loadConfigFromDOM(deckEl);
-    const { topology, slideMap } = loadDeckFromDOM(deckEl);
-    const dispatcher = createCommandDispatcher(topology);
-
-    injectMapStyles();
-    injectPrintStyles();
-    injectPresenterOrbStyles();
-    injectCursorAutoHideStyles();
-    injectLaserPointerStyles();
-    injectTelestratorStyles();
-
-    attachViewportRenderer(dispatcher, deckEl, { slideMap });
-    attachHudRenderer(dispatcher, hudEl);
-    attachKeyboardAdapter(dispatcher, window);
-    attachHashRouter(dispatcher, window);
-    attachMapMode(dispatcher, deckEl, { topology });
-    attachPrintAdapter(deckEl, window);
-    attachFullscreenAdapter(dispatcher, document.documentElement);
-    attachVimExtensionAdvisory(document.body);
-    attachPresenterOrb(dispatcher, document.body);
-
-    if (config.cursorAutoHide?.enabled) {
-      attachCursorAutoHide(document.body, config.cursorAutoHide);
-    }
-    if (config.laserPointer?.enabled) {
-      attachLaserPointer(dispatcher, document.body, config.laserPointer);
-    }
-    if (config.telestrator?.enabled) {
-      attachTelestrator(dispatcher, document.body, config.telestrator);
-    }
+    window.paraslides = mountPresentation('#deck', {
+      injectStyles: false
+    });
   </script>
 
 </body>
