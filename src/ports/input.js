@@ -2,67 +2,183 @@
  * @file input.js
  * @description Inbound Navigation Port driving the Core Domain.
  *
- * Exposes the Command Dispatcher which acts as the boundary gateway between
- * Inbound Adapters (Vim keyboard listeners, click events, gamepads, etc.)
- * and the pure Domain Core state machine (navigator, state, model).
+ * Exposes the Command Dispatcher and re-exports all command constants so
+ * Inbound Adapters depend strictly on this Port rather than Core internals.
  * Pure JavaScript ES module with zero dependencies on window, document, DOM, or CSS.
  */
 
-import { createDeckTopology } from '../core/model.js';
-import { createInitialState } from '../core/state.js';
-import { processCommand, buildStatePayload } from '../core/navigator.js';
+import { createDeckTopology, isBrandedTopology } from '../core/model.js';
+import { createInitialState, cloneState, isValidStateForTopology } from '../core/state.js';
+import {
+  COMMANDS,
+  COMMAND_MOVE_LEFT,
+  COMMAND_MOVE_RIGHT,
+  COMMAND_MOVE_UP,
+  COMMAND_MOVE_DOWN,
+  COMMAND_ENTER_DETOUR,
+  COMMAND_EXIT_DETOUR,
+  COMMAND_RESET_DETOUR_MEMORY,
+  COMMAND_JUMP_START,
+  COMMAND_JUMP_END,
+  COMMAND_NAVIGATE_TO,
+  COMMAND_TOGGLE_MAP,
+  COMMAND_TOGGLE_MENU,
+  COMMAND_NEXT_SLIDE,
+  COMMAND_JUMP_TOP_ROW,
+  COMMAND_JUMP_BOTTOM_ROW,
+  COMMAND_JUMP_ROW,
+  COMMAND_TOGGLE_FULLSCREEN,
+  COMMAND_TOGGLE_HUD,
+  COMMAND_TOGGLE_ORB,
+  COMMAND_TOGGLE_LASER,
+  COMMAND_TOGGLE_TELESTRATOR,
+  COMMAND_CLEAR_TELESTRATOR,
+  processCommand,
+  buildStatePayload
+} from '../core/navigator.js';
 import { createSubscriberRegistry } from './output.js';
+
+export {
+  COMMANDS,
+  COMMAND_MOVE_LEFT,
+  COMMAND_MOVE_RIGHT,
+  COMMAND_MOVE_UP,
+  COMMAND_MOVE_DOWN,
+  COMMAND_ENTER_DETOUR,
+  COMMAND_EXIT_DETOUR,
+  COMMAND_RESET_DETOUR_MEMORY,
+  COMMAND_JUMP_START,
+  COMMAND_JUMP_END,
+  COMMAND_NAVIGATE_TO,
+  COMMAND_TOGGLE_MAP,
+  COMMAND_TOGGLE_MENU,
+  COMMAND_NEXT_SLIDE,
+  COMMAND_JUMP_TOP_ROW,
+  COMMAND_JUMP_BOTTOM_ROW,
+  COMMAND_JUMP_ROW,
+  COMMAND_TOGGLE_FULLSCREEN,
+  COMMAND_TOGGLE_HUD,
+  COMMAND_TOGGLE_ORB,
+  COMMAND_TOGGLE_LASER,
+  COMMAND_TOGGLE_TELESTRATOR,
+  COMMAND_CLEAR_TELESTRATOR
+};
+
+/**
+ * Determines whether the second argument to createCommandDispatcher is a
+ * legacy initialState object or an options bag `{ initialState?, config?, navigation?, customCommands?, onError? }`.
+ * @private
+ */
+function parseDispatcherArgs(secondArg) {
+  if (secondArg === null || secondArg === undefined) {
+    return { initialState: null, navOptions: {}, onError: null };
+  }
+  if (typeof secondArg !== 'object' || Array.isArray(secondArg)) {
+    throw new TypeError('Second argument to createCommandDispatcher must be a state object or options object.');
+  }
+
+  // Distinguish options object vs legacy state object:
+  // A state object has numeric coordinates (y/x/z) or lastX/lastZ, while options has option keys.
+  const hasOptionKeys = (
+    'initialState' in secondArg ||
+    'config' in secondArg ||
+    'navigation' in secondArg ||
+    'continuousWrap' in secondArg ||
+    'verticalMemory' in secondArg ||
+    'customCommands' in secondArg ||
+    'onError' in secondArg
+  );
+
+  if (hasOptionKeys) {
+    const navOptions = {
+      navigation: secondArg.navigation || secondArg.config?.navigation || {
+        continuousWrap: secondArg.continuousWrap,
+        verticalMemory: secondArg.verticalMemory
+      },
+      customCommands: secondArg.customCommands || null
+    };
+    return {
+      initialState: secondArg.initialState ?? null,
+      navOptions,
+      onError: typeof secondArg.onError === 'function' ? secondArg.onError : null
+    };
+  }
+
+  // Legacy positional custom initialState
+  return { initialState: secondArg, navOptions: {}, onError: null };
+}
 
 /**
  * Creates a navigation command dispatcher bound to a presentation topology.
- * Maintains the presentation's active navigation state internally behind the hexagonal port boundary.
  *
  * @param {object|Array<object>} topologyInput - Deck topology object or raw sections array.
- * @param {object} [initialState=null] - Optional initial presentation state. If omitted, uses default origin (0, 0, 0).
+ * @param {object} [initialStateOrOptions=null] - Optional initial state OR options `{ initialState, config, navigation, customCommands, onError }`.
  * @returns {Readonly<{
  *   dispatch: (command: string|{type: string}) => Readonly<{state: object, payload: object, feedback: object}>,
- *   subscribe: (listener: (event: object) => void) => (() => void),
+ *   subscribe: (listener: (event: object) => void, options?: { filter?: (event: object) => boolean }) => (() => void),
+ *   registerCommand: (name: string, handler: Function) => (() => void),
  *   getState: () => Readonly<object>,
  *   getPayload: () => Readonly<object>,
  *   getTopology: () => Readonly<object>
  * }>}
- * @throws {TypeError} If topologyInput is invalid or initialState is malformed.
  */
-export function createCommandDispatcher(topologyInput, initialState = null) {
+export function createCommandDispatcher(topologyInput, initialStateOrOptions = null) {
   if (topologyInput === null || typeof topologyInput !== 'object') {
     throw new TypeError('Topology input must be a non-null object or array.');
   }
 
-  const topology = (topologyInput && Array.isArray(topologyInput.sections))
+  const topology = isBrandedTopology(topologyInput)
     ? topologyInput
     : createDeckTopology(topologyInput);
 
+  const { initialState, navOptions, onError } = parseDispatcherArgs(initialStateOrOptions);
+
+  // Maintain mutable map of registered custom commands for plugin extensibility
+  const customCommands = new Map();
+  if (navOptions.customCommands instanceof Map) {
+    for (const [k, v] of navOptions.customCommands.entries()) {
+      if (typeof v === 'function') customCommands.set(k, v);
+    }
+  } else if (navOptions.customCommands && typeof navOptions.customCommands === 'object') {
+    for (const [k, v] of Object.entries(navOptions.customCommands)) {
+      if (typeof v === 'function') customCommands.set(k, v);
+    }
+  }
+
+  const effectiveNavOptions = {
+    navigation: navOptions.navigation || {},
+    customCommands
+  };
+
   let currentState;
   if (initialState !== null && initialState !== undefined) {
-    if (typeof initialState !== 'object' || !Array.isArray(initialState.lastX) || !Array.isArray(initialState.lastZ)) {
+    if (
+      typeof initialState !== 'object' ||
+      !Array.isArray(initialState.lastX) ||
+      !Array.isArray(initialState.lastZ)
+    ) {
       throw new TypeError('Custom initialState must be a valid state object with lastX and lastZ arrays.');
     }
-    currentState = initialState;
+    if (!isValidStateForTopology(topology, initialState)) {
+      throw new RangeError('Custom initialState violates topology bounds or mode invariants.');
+    }
+    currentState = cloneState(initialState);
   } else {
     currentState = createInitialState(topology);
   }
 
-  let currentPayload = buildStatePayload(topology, currentState);
-  const registry = createSubscriberRegistry();
+  let currentPayload = buildStatePayload(topology, currentState, {}, effectiveNavOptions);
+  const registry = createSubscriberRegistry({ onError });
 
-  /**
-   * Dispatches an abstract navigation command into the Core Domain state machine.
-   * Updates internal state, creates an outbound payload snapshot, and notifies all registered subscribers.
-   *
-   * @param {string|{type: string}} command - Navigation command string or intent object.
-   * @returns {Readonly<{state: object, payload: object, feedback: object}>}
-   * @throws {TypeError} If command is unrecognized or invalid.
-   */
-  function dispatch(command) {
+  // FIFO queue for re-entrant dispatches triggered inside subscribers
+  let isDispatching = false;
+  const dispatchQueue = [];
+
+  function executeDispatch(command) {
     const previousState = currentState;
     const previousPayload = currentPayload;
 
-    const result = processCommand(topology, currentState, command);
+    const result = processCommand(topology, currentState, command, effectiveNavOptions);
     currentState = result.state;
     currentPayload = result.payload;
 
@@ -70,14 +186,17 @@ export function createCommandDispatcher(topologyInput, initialState = null) {
       ? command.type
       : command;
 
+    const changed = previousState !== currentState;
+
     const event = Object.freeze({
+      ...currentPayload,
       state: currentState,
       payload: currentPayload,
       previousPayload,
       previousState,
       command: commandName,
-      feedback: result.feedback,
-      ...currentPayload
+      changed,
+      feedback: result.feedback
     });
 
     registry.notify(event);
@@ -85,57 +204,109 @@ export function createCommandDispatcher(topologyInput, initialState = null) {
   }
 
   /**
+   * Dispatches an abstract navigation command into the Core Domain state machine.
+   * Re-entrant dispatches invoked from inside subscribers are queued FIFO so
+   * every subscriber sees events in strict causal order.
+   */
+  function dispatch(command) {
+    if (isDispatching) {
+      dispatchQueue.push(command);
+      return Object.freeze({
+        state: currentState,
+        payload: currentPayload,
+        feedback: Object.freeze({}),
+        queued: true
+      });
+    }
+
+    isDispatching = true;
+    let primaryResult;
+    try {
+      primaryResult = executeDispatch(command);
+      while (dispatchQueue.length > 0) {
+        const queuedCommand = dispatchQueue.shift();
+        executeDispatch(queuedCommand);
+      }
+    } finally {
+      isDispatching = false;
+      dispatchQueue.length = 0;
+    }
+
+    return primaryResult;
+  }
+
+  /**
+   * Registers an additional custom command handler on this dispatcher without
+   * modifying Core navigator source code.
+   *
+   * @param {string} name - Command identifier.
+   * @param {(topology: object, state: object, command: object|string) => { state?: object, feedback?: object }} handler
+   * @returns {() => void} Unregister function.
+   */
+  function registerCommand(name, handler) {
+    if (typeof name !== 'string' || name.trim().length === 0) {
+      throw new TypeError('Command name must be a non-empty string.');
+    }
+    if (typeof handler !== 'function') {
+      throw new TypeError('Command handler must be a function.');
+    }
+    const key = name.trim();
+    customCommands.set(key, handler);
+    return () => {
+      if (customCommands.get(key) === handler) {
+        customCommands.delete(key);
+      }
+    };
+  }
+
+  /**
    * Subscribes an outbound listener to receive state transitions.
    * Immediately invokes the listener with the current state payload for instant hydration.
-   * Returns an unsubscribe function.
-   *
-   * @param {(event: object) => void} listener - Subscriber callback function.
-   * @returns {() => void} Unsubscribe function.
-   * @throws {TypeError} If listener is not a function.
+   * Rolls back registration if the initial hydration call throws.
    */
-  function subscribe(listener) {
+  function subscribe(listener, options = {}) {
     if (typeof listener !== 'function') {
       throw new TypeError('Subscriber listener must be a function.');
     }
 
-    const unsubscribe = registry.subscribe(listener);
+    const filter = options && typeof options.filter === 'function' ? options.filter : null;
+    const wrapped = filter
+      ? (event) => {
+          if (filter(event)) listener(event);
+        }
+      : listener;
 
-    // Immediate hydration upon subscription
+    const unsubscribe = registry.subscribe(wrapped);
+
     const hydrationEvent = Object.freeze({
+      ...currentPayload,
       state: currentState,
       payload: currentPayload,
       previousPayload: null,
       previousState: null,
       command: null,
-      feedback: Object.freeze({}),
-      ...currentPayload
+      changed: false,
+      feedback: Object.freeze({})
     });
 
-    listener(hydrationEvent);
+    try {
+      wrapped(hydrationEvent);
+    } catch (err) {
+      unsubscribe();
+      throw err;
+    }
 
     return unsubscribe;
   }
 
-  /**
-   * Returns the current raw immutable state snapshot.
-   * @returns {Readonly<object>}
-   */
   function getState() {
     return currentState;
   }
 
-  /**
-   * Returns the current outbound state payload snapshot conforming to DOMAIN_SPEC.md Section 5.
-   * @returns {Readonly<object>}
-   */
   function getPayload() {
     return currentPayload;
   }
 
-  /**
-   * Returns a reference to the active Deck Topology.
-   * @returns {Readonly<object>}
-   */
   function getTopology() {
     return topology;
   }
@@ -143,6 +314,7 @@ export function createCommandDispatcher(topologyInput, initialState = null) {
   return Object.freeze({
     dispatch,
     subscribe,
+    registerCommand,
     getState,
     getPayload,
     getTopology

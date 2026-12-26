@@ -1,56 +1,194 @@
 /**
  * @file config.js
- * @description Pure Core Configuration Schema, Defaults and Merger.
+ * @description Pure Core Extensible Configuration Schema, Defaults, Validation & Merger.
  *
- * Provides pure domain configuration schema and utilities for paraslides presentation settings.
- * Pure JavaScript ES module with zero dependencies on window, document, DOM, or CSS.
+ * Provides a modular, section-extensible domain configuration schema covering
+ * theme selection, navigation, input presets, menus, HUD, orb, print, math,
+ * and presenter tools. Pure JavaScript with zero DOM/CSS dependencies.
  */
 
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function deepClone(value) {
+  if (value === null || typeof value !== 'object') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map(deepClone);
+  }
+  const copy = {};
+  for (const key of Object.keys(value)) {
+    copy[key] = deepClone(value[key]);
+  }
+  return copy;
+}
+
+function deepFreeze(obj) {
+  if (obj === null || typeof obj !== 'object') {
+    return obj;
+  }
+  Object.freeze(obj);
+  for (const key of Object.keys(obj)) {
+    deepFreeze(obj[key]);
+  }
+  return obj;
+}
+
 /**
- * Default presentation configuration schema.
- *
+ * Default presentation configuration schema covering all modular subsystems.
  * @constant {Readonly<object>}
  */
-export const DEFAULT_CONFIG = Object.freeze({
-  cursorAutoHide: Object.freeze({
+export const DEFAULT_CONFIG = deepFreeze({
+  theme: {
+    active: 'albedo-umbra',
+    darkFallback: 'albedo-umbra',
+    lightFallback: 'albedo-antumbra',
+    persist: true,
+    allowRemote: false,
+    custom: null,
+    sources: []
+  },
+  navigation: {
+    continuousWrap: true,
+    countTimeoutMs: 1500,
+    verticalMemory: 'stickyColumn',
+    maxCount: 100
+  },
+  input: {
+    enabled: true,
+    presets: ['vim', 'arrows', 'chrome', 'presenter'],
+    bindings: {},
+    capture: true,
+    enableCounts: true,
+    enableSequences: true
+  },
+  hud: {
+    enabled: true,
+    visible: true
+  },
+  presenterOrb: {
+    enabled: true,
+    visible: true
+  },
+  mapMode: {
+    enabled: true
+  },
+  menu: {
+    enabled: true,
+    defaultPanel: 'themes'
+  },
+  fullscreen: {
+    enabled: true
+  },
+  hashRouter: {
+    enabled: true,
+    useReplaceState: true
+  },
+  print: {
+    enabled: true,
+    mode: 'main'
+  },
+  extensionAdvisory: {
+    enabled: true,
+    autoDismissMs: 10000
+  },
+  math: {
+    enabled: true
+  },
+  cursorAutoHide: {
     enabled: true,
     delayMs: 2500,
     fullscreenOnly: true
-  }),
-  laserPointer: Object.freeze({
+  },
+  laserPointer: {
     enabled: true,
     size: 16,
     glowSpread: 14,
     color: null
-  }),
-  telestrator: Object.freeze({
+  },
+  telestrator: {
     enabled: true,
     fadeDurationMs: 3000,
     strokeWidth: 3,
+    pointerSize: 14,
     color: null
-  }),
-  navigation: Object.freeze({
-    continuousWrap: true,
-    countTimeoutMs: 1500
-  })
+  }
 });
 
 /**
- * Creates a fresh, deep copy of the default configuration schema.
- *
- * @returns {object} Mutable clone of default configuration.
+ * Registry of optional plugin/extension config sections registered at runtime.
+ * @private
  */
-export function createDefaultConfig() {
-  return {
-    cursorAutoHide: { ...DEFAULT_CONFIG.cursorAutoHide },
-    laserPointer: { ...DEFAULT_CONFIG.laserPointer },
-    telestrator: { ...DEFAULT_CONFIG.telestrator },
-    navigation: { ...DEFAULT_CONFIG.navigation }
+const registeredSections = new Map();
+
+/**
+ * Registers an external module's configuration section (defaults + optional validator/merger).
+ *
+ * @param {string} name - Section key name.
+ * @param {object} defaults - Plain object of default values for this section.
+ * @param {{ validate?: (section: object, errors: string[]) => void, merge?: (base: object, overrides: object) => object }} [hooks={}]
+ * @returns {() => void} Unregister callback.
+ */
+export function registerConfigSection(name, defaults, hooks = {}) {
+  if (typeof name !== 'string' || name.trim().length === 0) {
+    throw new TypeError('Config section name must be a non-empty string.');
+  }
+  if (!isPlainObject(defaults)) {
+    throw new TypeError('Config section defaults must be a plain object.');
+  }
+  const key = name.trim();
+  registeredSections.set(key, {
+    defaults: deepFreeze(deepClone(defaults)),
+    validate: typeof hooks.validate === 'function' ? hooks.validate : null,
+    merge: typeof hooks.merge === 'function' ? hooks.merge : null
+  });
+  return () => {
+    registeredSections.delete(key);
   };
 }
 
 /**
- * Validates a configuration object against schema and value boundary constraints.
+ * Lists all registered extension config section names.
+ * @returns {string[]}
+ */
+export function getRegisteredConfigSections() {
+  return Array.from(registeredSections.keys());
+}
+
+/**
+ * Creates a fresh, deep copy of the default configuration schema (including any registered sections).
+ *
+ * @returns {object} Mutable clone of default configuration.
+ */
+export function createDefaultConfig() {
+  const base = deepClone(DEFAULT_CONFIG);
+  for (const [key, entry] of registeredSections.entries()) {
+    base[key] = deepClone(entry.defaults);
+  }
+  return base;
+}
+
+/**
+ * Helper to validate finite numbers within bounds.
+ * @private
+ */
+function checkNumberField(section, field, path, { min = -Infinity, exclusiveMin = false } = {}, errors) {
+  if (section[field] === undefined) return;
+  const val = section[field];
+  if (typeof val !== 'number' || !Number.isFinite(val)) {
+    errors.push(`${path} must be a finite number.`);
+    return;
+  }
+  if (exclusiveMin ? val <= min : val < min) {
+    const comparator = exclusiveMin ? `greater than ${min}` : (min === 0 ? 'non-negative' : `>= ${min}`);
+    errors.push(`${path} must be ${comparator}.`);
+  }
+}
+
+/**
+ * Validates a configuration object against schema, type, finiteness, and value bounds.
  *
  * @param {*} config - Candidate configuration object.
  * @returns {{ isValid: boolean, errors: string[] }} Validation result.
@@ -58,34 +196,118 @@ export function createDefaultConfig() {
 export function validateConfig(config) {
   const errors = [];
 
-  if (!config || typeof config !== 'object' || Array.isArray(config)) {
+  if (!isPlainObject(config)) {
     return {
       isValid: false,
       errors: ['Configuration must be a non-null object.']
     };
   }
 
-  if (config.cursorAutoHide && typeof config.cursorAutoHide === 'object') {
-    if (typeof config.cursorAutoHide.delayMs === 'number' && config.cursorAutoHide.delayMs < 0) {
-      errors.push('cursorAutoHide.delayMs must be non-negative.');
+  const sectionKeys = [
+    'theme', 'navigation', 'input', 'hud', 'presenterOrb', 'mapMode',
+    'menu', 'fullscreen', 'hashRouter', 'print', 'extensionAdvisory',
+    'math', 'cursorAutoHide', 'laserPointer', 'telestrator'
+  ];
+
+  for (const key of sectionKeys) {
+    if (config[key] !== undefined && !isPlainObject(config[key])) {
+      errors.push(`${key} must be a plain object.`);
     }
   }
 
-  if (config.laserPointer && typeof config.laserPointer === 'object') {
-    if (typeof config.laserPointer.size === 'number' && config.laserPointer.size <= 0) {
-      errors.push('laserPointer.size must be greater than 0.');
+  if (isPlainObject(config.cursorAutoHide)) {
+    if (config.cursorAutoHide.enabled !== undefined && typeof config.cursorAutoHide.enabled !== 'boolean') {
+      errors.push('cursorAutoHide.enabled must be a boolean.');
     }
-    if (typeof config.laserPointer.glowSpread === 'number' && config.laserPointer.glowSpread < 0) {
-      errors.push('laserPointer.glowSpread must be non-negative.');
+    if (config.cursorAutoHide.fullscreenOnly !== undefined && typeof config.cursorAutoHide.fullscreenOnly !== 'boolean') {
+      errors.push('cursorAutoHide.fullscreenOnly must be a boolean.');
+    }
+    checkNumberField(config.cursorAutoHide, 'delayMs', 'cursorAutoHide.delayMs', { min: 0 }, errors);
+  }
+
+  if (isPlainObject(config.laserPointer)) {
+    if (config.laserPointer.enabled !== undefined && typeof config.laserPointer.enabled !== 'boolean') {
+      errors.push('laserPointer.enabled must be a boolean.');
+    }
+    checkNumberField(config.laserPointer, 'size', 'laserPointer.size', { min: 0, exclusiveMin: true }, errors);
+    checkNumberField(config.laserPointer, 'glowSpread', 'laserPointer.glowSpread', { min: 0 }, errors);
+    if (config.laserPointer.color !== undefined && config.laserPointer.color !== null && typeof config.laserPointer.color !== 'string') {
+      errors.push('laserPointer.color must be a string or null.');
     }
   }
 
-  if (config.telestrator && typeof config.telestrator === 'object') {
-    if (typeof config.telestrator.fadeDurationMs === 'number' && config.telestrator.fadeDurationMs < 0) {
-      errors.push('telestrator.fadeDurationMs must be non-negative.');
+  if (isPlainObject(config.telestrator)) {
+    if (config.telestrator.enabled !== undefined && typeof config.telestrator.enabled !== 'boolean') {
+      errors.push('telestrator.enabled must be a boolean.');
     }
-    if (typeof config.telestrator.strokeWidth === 'number' && config.telestrator.strokeWidth <= 0) {
-      errors.push('telestrator.strokeWidth must be greater than 0.');
+    checkNumberField(config.telestrator, 'fadeDurationMs', 'telestrator.fadeDurationMs', { min: 0 }, errors);
+    checkNumberField(config.telestrator, 'strokeWidth', 'telestrator.strokeWidth', { min: 0, exclusiveMin: true }, errors);
+    checkNumberField(config.telestrator, 'pointerSize', 'telestrator.pointerSize', { min: 0, exclusiveMin: true }, errors);
+    if (config.telestrator.color !== undefined && config.telestrator.color !== null && typeof config.telestrator.color !== 'string') {
+      errors.push('telestrator.color must be a string or null.');
+    }
+  }
+
+  if (isPlainObject(config.navigation)) {
+    if (config.navigation.continuousWrap !== undefined && typeof config.navigation.continuousWrap !== 'boolean') {
+      errors.push('navigation.continuousWrap must be a boolean.');
+    }
+    checkNumberField(config.navigation, 'countTimeoutMs', 'navigation.countTimeoutMs', { min: 0 }, errors);
+    checkNumberField(config.navigation, 'maxCount', 'navigation.maxCount', { min: 1 }, errors);
+    if (
+      config.navigation.verticalMemory !== undefined &&
+      config.navigation.verticalMemory !== 'stickyColumn' &&
+      config.navigation.verticalMemory !== 'sectionMemory'
+    ) {
+      errors.push('navigation.verticalMemory must be "stickyColumn" or "sectionMemory".');
+    }
+  }
+
+  if (isPlainObject(config.theme)) {
+    if (config.theme.active !== undefined && typeof config.theme.active !== 'string') {
+      errors.push('theme.active must be a string.');
+    }
+    if (config.theme.persist !== undefined && typeof config.theme.persist !== 'boolean') {
+      errors.push('theme.persist must be a boolean.');
+    }
+    if (config.theme.allowRemote !== undefined && typeof config.theme.allowRemote !== 'boolean') {
+      errors.push('theme.allowRemote must be a boolean.');
+    }
+    if (config.theme.sources !== undefined && !Array.isArray(config.theme.sources)) {
+      errors.push('theme.sources must be an array.');
+    }
+    if (config.theme.custom !== undefined && config.theme.custom !== null && !isPlainObject(config.theme.custom) && !Array.isArray(config.theme.custom)) {
+      errors.push('theme.custom must be a plain object, array of theme objects, or null.');
+    }
+  }
+
+  if (isPlainObject(config.print)) {
+    if (config.print.mode !== undefined && !['main', 'interleaved', 'appendix'].includes(config.print.mode)) {
+      errors.push('print.mode must be "main", "interleaved", or "appendix".');
+    }
+  }
+
+  if (isPlainObject(config.extensionAdvisory)) {
+    checkNumberField(config.extensionAdvisory, 'autoDismissMs', 'extensionAdvisory.autoDismissMs', { min: 0 }, errors);
+  }
+
+  if (isPlainObject(config.input)) {
+    if (config.input.presets !== undefined && !Array.isArray(config.input.presets)) {
+      errors.push('input.presets must be an array of preset names.');
+    }
+    if (config.input.bindings !== undefined && !isPlainObject(config.input.bindings)) {
+      errors.push('input.bindings must be a plain object.');
+    }
+  }
+
+  // Run validators for any registered extension sections
+  for (const [key, entry] of registeredSections.entries()) {
+    if (config[key] !== undefined) {
+      if (!isPlainObject(config[key])) {
+        errors.push(`${key} must be a plain object.`);
+      } else if (entry.validate) {
+        entry.validate(config[key], errors);
+      }
     }
   }
 
@@ -96,73 +318,164 @@ export function validateConfig(config) {
 }
 
 /**
+ * Helper for safe finite numeric clamping.
+ * @private
+ */
+function clampFinite(value, min, fallback) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.max(min, value);
+}
+
+/**
  * Deep-merges user configuration overrides into a base configuration object.
- * Clamps numeric values to their minimum valid thresholds.
+ * Clamps finite numeric values to valid thresholds, ignores NaN/Infinity/wrong types,
+ * and preserves registered/custom sections cleanly.
  *
- * @param {object} base - Base configuration (typically from createDefaultConfig()).
- * @param {object|null|undefined} overrides - User configuration overrides.
+ * @param {object} [base=createDefaultConfig()] - Base configuration.
+ * @param {object|null|undefined} [overrides=null] - User configuration overrides.
  * @returns {object} Merged configuration object.
  */
 export function mergeConfig(base = createDefaultConfig(), overrides = null) {
-  const result = {
-    cursorAutoHide: { ...base.cursorAutoHide },
-    laserPointer: { ...base.laserPointer },
-    telestrator: { ...base.telestrator },
-    navigation: { ...base.navigation }
-  };
+  const defaults = createDefaultConfig();
+  const safeBase = isPlainObject(base) ? base : defaults;
 
-  if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) {
+  const result = deepClone(defaults);
+
+  // Overlay safeBase onto defaults so partial bases never lose default keys
+  for (const key of Object.keys(safeBase)) {
+    if (isPlainObject(safeBase[key]) && isPlainObject(result[key])) {
+      result[key] = { ...result[key], ...deepClone(safeBase[key]) };
+    } else if (safeBase[key] !== undefined) {
+      result[key] = deepClone(safeBase[key]);
+    }
+  }
+
+  if (!isPlainObject(overrides)) {
     return result;
   }
 
-  if (overrides.cursorAutoHide && typeof overrides.cursorAutoHide === 'object') {
-    if (typeof overrides.cursorAutoHide.enabled === 'boolean') {
-      result.cursorAutoHide.enabled = overrides.cursorAutoHide.enabled;
-    }
-    if (typeof overrides.cursorAutoHide.delayMs === 'number') {
-      result.cursorAutoHide.delayMs = Math.max(0, overrides.cursorAutoHide.delayMs);
-    }
-    if (typeof overrides.cursorAutoHide.fullscreenOnly === 'boolean') {
-      result.cursorAutoHide.fullscreenOnly = overrides.cursorAutoHide.fullscreenOnly;
+  if (isPlainObject(overrides.cursorAutoHide)) {
+    const src = overrides.cursorAutoHide;
+    if (typeof src.enabled === 'boolean') result.cursorAutoHide.enabled = src.enabled;
+    result.cursorAutoHide.delayMs = clampFinite(src.delayMs, 0, result.cursorAutoHide.delayMs);
+    if (typeof src.fullscreenOnly === 'boolean') result.cursorAutoHide.fullscreenOnly = src.fullscreenOnly;
+  }
+
+  if (isPlainObject(overrides.laserPointer)) {
+    const src = overrides.laserPointer;
+    if (typeof src.enabled === 'boolean') result.laserPointer.enabled = src.enabled;
+    result.laserPointer.size = clampFinite(src.size, 1, result.laserPointer.size);
+    result.laserPointer.glowSpread = clampFinite(src.glowSpread, 0, result.laserPointer.glowSpread);
+    if (typeof src.color === 'string' || src.color === null) result.laserPointer.color = src.color;
+  }
+
+  if (isPlainObject(overrides.telestrator)) {
+    const src = overrides.telestrator;
+    if (typeof src.enabled === 'boolean') result.telestrator.enabled = src.enabled;
+    result.telestrator.fadeDurationMs = clampFinite(src.fadeDurationMs, 0, result.telestrator.fadeDurationMs);
+    result.telestrator.strokeWidth = clampFinite(src.strokeWidth, 1, result.telestrator.strokeWidth);
+    result.telestrator.pointerSize = clampFinite(src.pointerSize, 4, result.telestrator.pointerSize);
+    if (typeof src.color === 'string' || src.color === null) result.telestrator.color = src.color;
+  }
+
+  if (isPlainObject(overrides.navigation)) {
+    const src = overrides.navigation;
+    if (typeof src.continuousWrap === 'boolean') result.navigation.continuousWrap = src.continuousWrap;
+    result.navigation.countTimeoutMs = clampFinite(src.countTimeoutMs, 0, result.navigation.countTimeoutMs);
+    result.navigation.maxCount = Math.trunc(clampFinite(src.maxCount, 1, result.navigation.maxCount));
+    if (src.verticalMemory === 'stickyColumn' || src.verticalMemory === 'sectionMemory') {
+      result.navigation.verticalMemory = src.verticalMemory;
     }
   }
 
-  if (overrides.laserPointer && typeof overrides.laserPointer === 'object') {
-    if (typeof overrides.laserPointer.enabled === 'boolean') {
-      result.laserPointer.enabled = overrides.laserPointer.enabled;
+  if (isPlainObject(overrides.theme)) {
+    const src = overrides.theme;
+    if (typeof src.active === 'string' && src.active.trim().length > 0) result.theme.active = src.active.trim();
+    if (typeof src.darkFallback === 'string' && src.darkFallback.trim().length > 0) result.theme.darkFallback = src.darkFallback.trim();
+    if (typeof src.lightFallback === 'string' && src.lightFallback.trim().length > 0) result.theme.lightFallback = src.lightFallback.trim();
+    if (typeof src.persist === 'boolean') result.theme.persist = src.persist;
+    if (typeof src.allowRemote === 'boolean') result.theme.allowRemote = src.allowRemote;
+    if (src.custom === null || isPlainObject(src.custom) || Array.isArray(src.custom)) {
+      result.theme.custom = deepClone(src.custom);
     }
-    if (typeof overrides.laserPointer.size === 'number') {
-      result.laserPointer.size = Math.max(1, overrides.laserPointer.size);
-    }
-    if (typeof overrides.laserPointer.glowSpread === 'number') {
-      result.laserPointer.glowSpread = Math.max(0, overrides.laserPointer.glowSpread);
-    }
-    if (typeof overrides.laserPointer.color === 'string' || overrides.laserPointer.color === null) {
-      result.laserPointer.color = overrides.laserPointer.color;
-    }
-  }
-
-  if (overrides.telestrator && typeof overrides.telestrator === 'object') {
-    if (typeof overrides.telestrator.enabled === 'boolean') {
-      result.telestrator.enabled = overrides.telestrator.enabled;
-    }
-    if (typeof overrides.telestrator.fadeDurationMs === 'number') {
-      result.telestrator.fadeDurationMs = Math.max(0, overrides.telestrator.fadeDurationMs);
-    }
-    if (typeof overrides.telestrator.strokeWidth === 'number') {
-      result.telestrator.strokeWidth = Math.max(1, overrides.telestrator.strokeWidth);
-    }
-    if (typeof overrides.telestrator.color === 'string' || overrides.telestrator.color === null) {
-      result.telestrator.color = overrides.telestrator.color;
+    if (Array.isArray(src.sources)) {
+      result.theme.sources = deepClone(src.sources);
     }
   }
 
-  if (overrides.navigation && typeof overrides.navigation === 'object') {
-    if (typeof overrides.navigation.continuousWrap === 'boolean') {
-      result.navigation.continuousWrap = overrides.navigation.continuousWrap;
+  if (isPlainObject(overrides.input)) {
+    const src = overrides.input;
+    if (typeof src.enabled === 'boolean') result.input.enabled = src.enabled;
+    if (Array.isArray(src.presets)) result.input.presets = [...src.presets];
+    if (isPlainObject(src.bindings)) result.input.bindings = { ...result.input.bindings, ...src.bindings };
+    if (typeof src.capture === 'boolean') result.input.capture = src.capture;
+    if (typeof src.enableCounts === 'boolean') result.input.enableCounts = src.enableCounts;
+    if (typeof src.enableSequences === 'boolean') result.input.enableSequences = src.enableSequences;
+  }
+
+  if (isPlainObject(overrides.hud)) {
+    if (typeof overrides.hud.enabled === 'boolean') result.hud.enabled = overrides.hud.enabled;
+    if (typeof overrides.hud.visible === 'boolean') result.hud.visible = overrides.hud.visible;
+  }
+
+  if (isPlainObject(overrides.presenterOrb)) {
+    if (typeof overrides.presenterOrb.enabled === 'boolean') result.presenterOrb.enabled = overrides.presenterOrb.enabled;
+    if (typeof overrides.presenterOrb.visible === 'boolean') result.presenterOrb.visible = overrides.presenterOrb.visible;
+  }
+
+  if (isPlainObject(overrides.mapMode)) {
+    if (typeof overrides.mapMode.enabled === 'boolean') result.mapMode.enabled = overrides.mapMode.enabled;
+  }
+
+  if (isPlainObject(overrides.menu)) {
+    if (typeof overrides.menu.enabled === 'boolean') result.menu.enabled = overrides.menu.enabled;
+    if (typeof overrides.menu.defaultPanel === 'string' && overrides.menu.defaultPanel.trim()) {
+      result.menu.defaultPanel = overrides.menu.defaultPanel.trim();
     }
-    if (typeof overrides.navigation.countTimeoutMs === 'number') {
-      result.navigation.countTimeoutMs = Math.max(0, overrides.navigation.countTimeoutMs);
+  }
+
+  if (isPlainObject(overrides.fullscreen)) {
+    if (typeof overrides.fullscreen.enabled === 'boolean') result.fullscreen.enabled = overrides.fullscreen.enabled;
+  }
+
+  if (isPlainObject(overrides.hashRouter)) {
+    if (typeof overrides.hashRouter.enabled === 'boolean') result.hashRouter.enabled = overrides.hashRouter.enabled;
+    if (typeof overrides.hashRouter.useReplaceState === 'boolean') result.hashRouter.useReplaceState = overrides.hashRouter.useReplaceState;
+  }
+
+  if (isPlainObject(overrides.print)) {
+    if (typeof overrides.print.enabled === 'boolean') result.print.enabled = overrides.print.enabled;
+    if (['main', 'interleaved', 'appendix'].includes(overrides.print.mode)) {
+      result.print.mode = overrides.print.mode;
+    }
+  }
+
+  if (isPlainObject(overrides.extensionAdvisory)) {
+    if (typeof overrides.extensionAdvisory.enabled === 'boolean') result.extensionAdvisory.enabled = overrides.extensionAdvisory.enabled;
+    result.extensionAdvisory.autoDismissMs = clampFinite(overrides.extensionAdvisory.autoDismissMs, 0, result.extensionAdvisory.autoDismissMs);
+  }
+
+  if (isPlainObject(overrides.math)) {
+    if (typeof overrides.math.enabled === 'boolean') result.math.enabled = overrides.math.enabled;
+  }
+
+  // Merge registered extension sections and preserve any custom user sections
+  const builtInKeys = new Set(Object.keys(DEFAULT_CONFIG));
+  for (const key of Object.keys(overrides)) {
+    if (builtInKeys.has(key)) continue;
+    const reg = registeredSections.get(key);
+    if (reg) {
+      if (isPlainObject(overrides[key])) {
+        result[key] = reg.merge
+          ? reg.merge(result[key] || deepClone(reg.defaults), overrides[key])
+          : { ...(result[key] || deepClone(reg.defaults)), ...deepClone(overrides[key]) };
+      }
+    } else if (overrides[key] !== undefined) {
+      result[key] = isPlainObject(result[key]) && isPlainObject(overrides[key])
+        ? { ...result[key], ...deepClone(overrides[key]) }
+        : deepClone(overrides[key]);
     }
   }
 
@@ -173,5 +486,7 @@ export default {
   DEFAULT_CONFIG,
   createDefaultConfig,
   validateConfig,
-  mergeConfig
+  mergeConfig,
+  registerConfigSection,
+  getRegisteredConfigSections
 };

@@ -3,11 +3,18 @@
  * @description Coordinate State & Cursor Memory (Pure Domain Core).
  *
  * Implements the presentation active navigation state, operating modes
- * (MAIN vs. DETOUR), and persistent cursor memory arrays (lastX, lastZ).
+ * (MAIN vs. DETOUR), sticky column tracking (desiredX / isStickyEol),
+ * and persistent cursor memory arrays (lastX, lastZ).
  * Pure JavaScript with zero runtime dependencies and zero DOM/CSS references.
  */
 
-import { createDeckTopology, getYMax, getXMax, isValidCoordinate } from './model.js';
+import {
+  createDeckTopology,
+  isBrandedTopology,
+  getYMax,
+  getXMax,
+  isValidCoordinate
+} from './model.js';
 
 /**
  * Operating mode indicating navigation along the main presentation grid.
@@ -69,6 +76,48 @@ export function deriveMode(z) {
 }
 
 /**
+ * Validates that a candidate state object conforms to all structural and
+ * topology boundary invariants.
+ *
+ * @param {object} topology - Validated deck topology.
+ * @param {*} state - Candidate state object.
+ * @returns {boolean} True if valid for the given topology.
+ */
+export function isValidStateForTopology(topology, state) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) {
+    return false;
+  }
+  if (!Array.isArray(state.lastX) || !Array.isArray(state.lastZ)) {
+    return false;
+  }
+  if (!isValidCoordinate(topology, state.y, state.x, state.z)) {
+    return false;
+  }
+  if (state.mode !== deriveMode(state.z)) {
+    return false;
+  }
+  const yMax = getYMax(topology);
+  if (state.lastX.length !== yMax + 1 || state.lastZ.length !== yMax + 1) {
+    return false;
+  }
+  for (let y = 0; y <= yMax; y++) {
+    const xMax = getXMax(topology, y);
+    if (!Number.isInteger(state.lastX[y]) || state.lastX[y] < 0 || state.lastX[y] > xMax) {
+      return false;
+    }
+    if (!Array.isArray(state.lastZ[y]) || state.lastZ[y].length !== xMax + 1) {
+      return false;
+    }
+    for (let x = 0; x <= xMax; x++) {
+      if (!Number.isInteger(state.lastZ[y][x]) || state.lastZ[y][x] < 1) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
  * Creates the initial presentation navigation state for a given deck topology.
  *
  * Initial coordinates: { y: 0, x: 0, z: 0, mode: 'MAIN' }
@@ -77,7 +126,7 @@ export function deriveMode(z) {
  * - lastZ: 2D Matrix of dimensions [Y_max + 1][X_max(y) + 1] filled with 1.
  *
  * @param {object|Array<object>} input - Deck topology or raw sections array.
- * @returns {Readonly<{y: number, x: number, z: number, mode: string, lastX: ReadonlyArray<number>, lastZ: ReadonlyArray<ReadonlyArray<number>>}>}
+ * @returns {Readonly<{y: number, x: number, z: number, mode: string, desiredX: number, isStickyEol: boolean, lastX: ReadonlyArray<number>, lastZ: ReadonlyArray<ReadonlyArray<number>>}>}
  * @throws {TypeError} If topology input is null or invalid type.
  * @throws {RangeError} If topology has zero sections or any section has zero pages.
  */
@@ -86,9 +135,7 @@ export function createInitialState(input) {
     throw new TypeError('Topology input must be a non-null object or array.');
   }
 
-  const topology = (input && Array.isArray(input.sections))
-    ? input
-    : createDeckTopology(input);
+  const topology = isBrandedTopology(input) ? input : createDeckTopology(input);
 
   const yMax = getYMax(topology);
   if (yMax < 0) {
@@ -152,11 +199,11 @@ export function cloneState(state) {
  *
  * Cursor memory rules applied:
  * 1. If section changes (nextY !== oldY), the departing section's page is recorded: lastX[oldY] = oldX.
- * 2. If within main track (nextZ === 0), the active page is recorded: lastX[nextY] = nextX.
+ * 2. Active page is recorded for the active section: lastX[nextY] = nextX.
  * 3. If within detour track (nextZ > 0), the detour index is recorded: lastZ[nextY][nextX] = nextZ.
  *
  * Supports two signatures:
- * - updateCoordinates(state, { y?, x?, z? }, topology?)
+ * - updateCoordinates(state, { y?, x?, z?, desiredX?, isStickyEol? }, topology?)
  * - updateCoordinates(state, y, x, z, topology?)
  *
  * @param {object} currentState - Active presentation state.
@@ -310,14 +357,15 @@ export function isStickyEol(state) {
 
 /**
  * Resets the detour cursor memory (lastZ) to 1.
- * If (y, x) are provided, resets only that page's detour memory.
- * If omitted, resets all detour cursor memory across the deck.
+ * If (y, x) are both provided, resets only that page's detour memory.
+ * If both are omitted, resets all detour cursor memory across the deck.
+ * Passing only one of (y, x) throws a TypeError.
  *
  * @param {object} state - Active state.
  * @param {number} [y] - Optional section index.
  * @param {number} [x] - Optional page index.
  * @returns {object} New state instance with reset detour memory.
- * @throws {TypeError} If state is invalid.
+ * @throws {TypeError} If state is invalid or only one coordinate is provided.
  * @throws {RangeError} If y or x is out of bounds.
  */
 export function resetDetourMemory(state, y, x) {
@@ -325,9 +373,16 @@ export function resetDetourMemory(state, y, x) {
     throw new TypeError('State must be a valid state object with lastZ array.');
   }
 
+  const hasY = y !== undefined;
+  const hasX = x !== undefined;
+
+  if (hasY !== hasX) {
+    throw new TypeError('Both y and x must be provided together (or both omitted) in resetDetourMemory.');
+  }
+
   const newLastZ = state.lastZ.map((row) => [...row]);
 
-  if (y !== undefined && x !== undefined) {
+  if (hasY && hasX) {
     if (!Number.isInteger(y) || y < 0 || y >= newLastZ.length) {
       throw new RangeError(`Section index y (${y}) is out of bounds.`);
     }
@@ -348,6 +403,8 @@ export function resetDetourMemory(state, y, x) {
     x: state.x,
     z: state.z,
     mode: state.mode,
+    desiredX: state.desiredX !== undefined ? state.desiredX : state.x,
+    isStickyEol: Boolean(state.isStickyEol),
     lastX: [...state.lastX],
     lastZ: newLastZ
   });

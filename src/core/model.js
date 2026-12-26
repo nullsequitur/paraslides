@@ -6,6 +6,18 @@
  * and boundary query methods. Pure JavaScript with zero runtime dependencies.
  */
 
+const TOPOLOGY_BRAND = Symbol.for('paraslides.topology');
+
+/**
+ * Checks whether a value is a non-null plain object (not an array).
+ * @private
+ * @param {*} value
+ * @returns {boolean}
+ */
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 /**
  * Deeply clones an object or array.
  * @private
@@ -44,8 +56,104 @@ function deepFreeze(obj) {
 }
 
 /**
+ * Checks whether an object is an already validated, branded Deck Topology.
+ *
+ * @param {*} obj - Candidate object.
+ * @returns {boolean}
+ */
+export function isBrandedTopology(obj) {
+  return Boolean(obj && typeof obj === 'object' && obj[TOPOLOGY_BRAND] === true);
+}
+
+/**
+ * Validates that an input object is a valid, conformant Deck Topology.
+ *
+ * @param {*} topology - Candidate topology object.
+ * @returns {boolean} True if valid topology.
+ */
+export function isValidTopology(topology) {
+  if (!isPlainObject(topology)) {
+    return false;
+  }
+  if (!Array.isArray(topology.sections) || topology.sections.length === 0) {
+    return false;
+  }
+  for (let y = 0; y < topology.sections.length; y++) {
+    const sec = topology.sections[y];
+    if (!isPlainObject(sec) || !Array.isArray(sec.pages) || sec.pages.length === 0) {
+      return false;
+    }
+    for (let x = 0; x < sec.pages.length; x++) {
+      const page = sec.pages[x];
+      if (!isPlainObject(page)) {
+        return false;
+      }
+      if (page.detours !== undefined) {
+        if (!Array.isArray(page.detours)) {
+          return false;
+        }
+        for (let z = 0; z < page.detours.length; z++) {
+          if (!isPlainObject(page.detours[z])) {
+            return false;
+          }
+        }
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Asserts that an input object is a valid Deck Topology.
+ * Throws TypeError or RangeError on violation.
+ *
+ * @param {*} topology
+ * @throws {TypeError|RangeError}
+ */
+export function assertValidTopology(topology) {
+  if (!isPlainObject(topology)) {
+    throw new TypeError('Topology must be a non-null object.');
+  }
+  if (!Array.isArray(topology.sections)) {
+    throw new TypeError('Topology must contain a sections array.');
+  }
+  if (topology.sections.length === 0) {
+    throw new RangeError('Topology must contain at least one section.');
+  }
+  for (let y = 0; y < topology.sections.length; y++) {
+    const sec = topology.sections[y];
+    if (!isPlainObject(sec)) {
+      throw new TypeError(`Section at index ${y} must be a non-null object.`);
+    }
+    if (!Array.isArray(sec.pages)) {
+      throw new TypeError(`Section at index ${y} must have a pages array.`);
+    }
+    if (sec.pages.length === 0) {
+      throw new RangeError(`Section at index ${y} must contain at least one page.`);
+    }
+    for (let x = 0; x < sec.pages.length; x++) {
+      const page = sec.pages[x];
+      if (!isPlainObject(page)) {
+        throw new TypeError(`Page at (${y}, ${x}) must be a non-null object.`);
+      }
+      if (page.detours !== undefined) {
+        if (!Array.isArray(page.detours)) {
+          throw new TypeError(`Detours at (${y}, ${x}) must be an array if provided.`);
+        }
+        for (let z = 0; z < page.detours.length; z++) {
+          if (!isPlainObject(page.detours[z])) {
+            throw new TypeError(`Detour at (${y}, ${x}, ${z + 1}) must be a non-null object.`);
+          }
+        }
+      }
+    }
+  }
+}
+
+/**
  * Validates and creates an immutable Deck Topology tree.
  * Accepts either an array of sections or a deck object with a `sections` array.
+ * Preserves optional deck-level metadata (e.g. title, author, meta) without redundant cloning.
  *
  * @param {Array<object>|{sections: Array<object>}} input - Deck sections or deck object.
  * @returns {Readonly<{sections: ReadonlyArray<object>}>} Immutable topology object.
@@ -67,10 +175,10 @@ export function createDeckTopology(input) {
     throw new RangeError('Deck topology must contain at least one section.');
   }
 
-  // Validate each section and page
+  // Validate each section, page, and detour
   for (let y = 0; y < rawSections.length; y++) {
     const section = rawSections[y];
-    if (section === null || typeof section !== 'object' || Array.isArray(section)) {
+    if (!isPlainObject(section)) {
       throw new TypeError(`Section at index ${y} must be a non-null object.`);
     }
 
@@ -84,28 +192,62 @@ export function createDeckTopology(input) {
 
     for (let x = 0; x < section.pages.length; x++) {
       const page = section.pages[x];
-      if (page === null || typeof page !== 'object' || Array.isArray(page)) {
+      if (!isPlainObject(page)) {
         throw new TypeError(`Page at (${y}, ${x}) must be a non-null object.`);
       }
 
-      if (page.detours !== undefined && !Array.isArray(page.detours)) {
-        throw new TypeError(`Detours at (${y}, ${x}) must be an array if provided.`);
+      if (page.detours !== undefined) {
+        if (!Array.isArray(page.detours)) {
+          throw new TypeError(`Detours at (${y}, ${x}) must be an array if provided.`);
+        }
+        for (let z = 0; z < page.detours.length; z++) {
+          if (!isPlainObject(page.detours[z])) {
+            throw new TypeError(`Detour at (${y}, ${x}, ${z + 1}) must be a non-null object.`);
+          }
+        }
       }
     }
   }
 
-  // Normalize sections and pages (ensure detours is always an array)
-  const normalizedSections = rawSections.map((section) => ({
-    ...deepClone(section),
-    pages: section.pages.map((page) => ({
-      ...deepClone(page),
-      detours: Array.isArray(page.detours) ? deepClone(page.detours) : []
-    }))
-  }));
+  // Normalize sections and pages in a single clone pass (ensure detours is always an array)
+  const normalizedSections = rawSections.map((section) => {
+    const normalizedSection = {};
+    for (const key of Object.keys(section)) {
+      if (key === 'pages') continue;
+      normalizedSection[key] = deepClone(section[key]);
+    }
+    normalizedSection.pages = section.pages.map((page) => {
+      const normalizedPage = {};
+      for (const key of Object.keys(page)) {
+        if (key === 'detours') continue;
+        normalizedPage[key] = deepClone(page[key]);
+      }
+      normalizedPage.detours = Array.isArray(page.detours)
+        ? page.detours.map(deepClone)
+        : [];
+      return normalizedPage;
+    });
+    return normalizedSection;
+  });
 
-  const topology = {
-    sections: normalizedSections
-  };
+  const topology = {};
+
+  // Preserve optional deck-level metadata when input is a deck object
+  if (!Array.isArray(input)) {
+    for (const key of Object.keys(input)) {
+      if (key === 'sections') continue;
+      topology[key] = deepClone(input[key]);
+    }
+  }
+
+  topology.sections = normalizedSections;
+
+  Object.defineProperty(topology, TOPOLOGY_BRAND, {
+    value: true,
+    enumerable: false,
+    writable: false,
+    configurable: false
+  });
 
   return deepFreeze(topology);
 }
