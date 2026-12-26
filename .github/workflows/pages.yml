@@ -1,0 +1,73 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      albedo_repo:
+        description: 'GitHub repository slug for Albedo theme releases (owner/repo)'
+        required: false
+        default: 'nullsequitur/albedo'
+      albedo_ref:
+        description: 'Albedo release tag or "latest"'
+        required: false
+        default: 'latest'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Sync Albedo themes (with vendored fallback)
+        env:
+          ALBEDO_REPO: ${{ inputs.albedo_repo || 'nullsequitur/albedo' }}
+          ALBEDO_REF: ${{ inputs.albedo_ref || 'latest' }}
+        run: node scripts/sync-themes.mjs --repo "$ALBEDO_REPO" --ref "$ALBEDO_REF" --allow-fallback
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Assemble static site artifact
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp index.html _site/index.html
+          cp -R src _site/src
+          touch _site/.nojekyll
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

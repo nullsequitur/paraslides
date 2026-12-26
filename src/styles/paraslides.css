@@ -1,0 +1,20 @@
+/* ==========================================================================
+ * paraslides: Unified Layered Stylesheet Entry Point
+ *
+ * Cascade order (lowest to highest priority):
+ *   1. paraslides-base        (tokens, semantic mappings, resets)
+ *   2. paraslides-theme       (Albedo 4-flavor CSS & runtime active theme style)
+ *   3. paraslides-components  (viewport, dock/HUD, map, menu, demo, print)
+ *   4. paraslides-user        (author overrides; unlayered CSS also beats all layers)
+ * ========================================================================== */
+
+@layer paraslides-base, paraslides-theme, paraslides-components, paraslides-user;
+
+@import url('../themes/albedo/albedo.css') layer(paraslides-theme);
+@import url('./tokens.css');
+@import url('./viewport.css');
+@import url('./hud.css');
+@import url('./map.css');
+@import url('./menu.css');
+@import url('./demo.css');
+@import url('./print.css');

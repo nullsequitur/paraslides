@@ -1,0 +1,251 @@
+/* ==========================================================================
+ * paraslides: Reusable Slide Typography, Cards, Tables & Code Primitives
+ * 100% semantic design tokens — WCAG-legible on dark & light Albedo themes.
+ * ========================================================================== */
+
+@layer paraslides-components {
+  .slide-content {
+    max-width: var(--content-max-width);
+    width: 100%;
+    text-align: left;
+  }
+
+  .tagline {
+    display: inline-block;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    margin-bottom: 0.85rem;
+    color: var(--accent-current, var(--accent-main));
+  }
+
+  .slide h1 {
+    font-size: clamp(2.4rem, 4.5vw, 3.35rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.14;
+    margin-bottom: 1.25rem;
+    color: var(--fg-current, var(--fg-main));
+  }
+
+  .slide h2 {
+    font-size: clamp(1.75rem, 3vw, 2.25rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.24;
+    margin-bottom: 1rem;
+    color: var(--fg-current, var(--fg-main));
+  }
+
+  .slide h3 {
+    font-size: 1.12rem;
+    font-weight: 700;
+    line-height: 1.35;
+    margin-bottom: 0.45rem;
+    color: var(--accent-current, var(--accent-main));
+  }
+
+  .slide p.lead {
+    font-size: 1.28rem;
+    line-height: 1.6;
+    color: var(--fg-secondary);
+    margin-bottom: 1.5rem;
+    max-width: 820px;
+  }
+
+  .slide p {
+    font-size: 1.04rem;
+    line-height: 1.7;
+    color: var(--fg-muted);
+    margin-bottom: 1rem;
+  }
+
+  .slide a {
+    color: var(--accent-current, var(--accent-main));
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+
+  .slide a:hover {
+    color: var(--accent-secondary);
+  }
+
+  .slide ul,
+  .slide ol {
+    margin: 0.75rem 0 1.25rem 1.35rem;
+    color: var(--fg-secondary);
+  }
+
+  .slide li {
+    margin-bottom: 0.4rem;
+    line-height: 1.6;
+  }
+
+  /* Responsive Card Grid */
+  .grid-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.35rem;
+    margin-top: 1.5rem;
+  }
+
+  .card {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 1.3rem 1.35rem;
+    box-shadow: var(--shadow-card);
+    transition: transform var(--transition-fast) ease,
+                border-color var(--transition-fast) ease,
+                background-color var(--transition-fast) ease;
+  }
+
+  .card:hover {
+    transform: translateY(-2px);
+    background-color: var(--surface-hover);
+    border-color: var(--border-muted);
+  }
+
+  .card h3 {
+    font-size: 1.08rem;
+    font-weight: 700;
+    margin-bottom: 0.4rem;
+    color: var(--accent-current, var(--accent-main));
+  }
+
+  .card p {
+    font-size: 0.93rem;
+    line-height: 1.55;
+    margin-bottom: 0;
+    color: var(--fg-muted);
+  }
+
+  /* Detour Context Badge */
+  .badge-detour {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    background-color: color-mix(in srgb, var(--accent-detour) 16%, var(--surface-card));
+    color: var(--accent-detour);
+    border: 1px solid color-mix(in srgb, var(--accent-detour) 42%, var(--border-subtle));
+    margin-bottom: 1.25rem;
+  }
+
+  .badge-detour::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--accent-detour);
+  }
+
+  /* Callout Strip */
+  .callout {
+    margin-top: 1.5rem;
+    padding: 1.15rem 1.4rem;
+    border-left: 3px solid var(--accent-current, var(--accent-main));
+    background-color: var(--surface-card);
+    border-top: 1px solid var(--border-subtle);
+    border-right: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  }
+
+  .callout p {
+    margin-bottom: 0;
+    font-size: 0.98rem;
+    color: var(--fg-secondary);
+  }
+
+  /* Keyboard Keycaps */
+  kbd {
+    display: inline-block;
+    padding: 0.14rem 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--fg-main);
+    background-color: var(--surface-hover);
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 1px 0 var(--border-subtle);
+  }
+
+  /* Inline & Block Code */
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    color: var(--syntax-type);
+  }
+
+  pre {
+    margin-top: 1rem;
+    overflow-x: auto;
+  }
+
+  pre code {
+    display: block;
+    padding: 1.05rem 1.25rem;
+    border-radius: var(--radius-md);
+    background-color: var(--code-bg);
+    border: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: var(--code-fg);
+    overflow-x: auto;
+  }
+
+  /* Math Formula Container */
+  .math-formula {
+    display: block;
+    margin: 1.25rem 0;
+    padding: 1.05rem 1.5rem;
+    border-radius: var(--radius-md);
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: 1.12rem;
+    color: var(--syntax-math);
+    text-align: center;
+    overflow-x: auto;
+  }
+
+  /* Keybinding & Reference Tables */
+  .key-table,
+  .slide table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1.25rem;
+    font-size: 0.92rem;
+    color: var(--fg-secondary);
+  }
+
+  .key-table th,
+  .slide table th {
+    padding: 0.55rem 0.75rem;
+    text-align: left;
+    font-weight: 700;
+    color: var(--fg-main);
+    border-bottom: 1px solid var(--border-muted);
+  }
+
+  .key-table td,
+  .slide table td {
+    padding: 0.52rem 0.75rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .key-table td:first-child {
+    width: 190px;
+    white-space: nowrap;
+  }
+}

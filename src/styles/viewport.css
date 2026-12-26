@@ -1,0 +1,303 @@
+/* ==========================================================================
+ * paraslides: 3D Spatial Viewport, Detour Retreat & Presenter Overlays
+ * ========================================================================== */
+
+@layer paraslides-components {
+  /* Root 3D Viewport */
+  #deck {
+    position: relative;
+    width: var(--slide-width);
+    height: var(--slide-height);
+    overflow: hidden;
+    background-color: var(--bg-main);
+    color: var(--fg-main);
+    perspective: 1200px;
+    transform-style: preserve-3d;
+    transition: background-color var(--transition-speed) ease,
+                color var(--transition-speed) ease;
+  }
+
+  #deck[data-mode="MAIN"] {
+    --bg-current: var(--bg-main);
+    --fg-current: var(--fg-main);
+    --accent-current: var(--accent-main);
+    background-color: var(--bg-main);
+    color: var(--fg-main);
+  }
+
+  #deck[data-mode="DETOUR"] {
+    --bg-current: var(--bg-detour);
+    --fg-current: var(--fg-detour);
+    --accent-current: var(--accent-detour);
+    background-color: var(--bg-detour);
+    color: var(--fg-detour);
+  }
+
+  /* Y-Axis: Section (supports per-section CSS custom property overrides) */
+  .deck-section {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    color: var(--fg-current, var(--fg-main));
+    background-color: var(--section-bg, transparent);
+    transform-style: preserve-3d;
+    transition: transform var(--transition-speed) var(--transition-timing),
+                opacity var(--transition-speed) ease,
+                background-color var(--transition-speed) ease,
+                color var(--transition-speed) ease;
+    transform: translateY(calc((var(--y, 0) - var(--active-y, 0)) * 100vh));
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .deck-section.is-active-section,
+  .deck-section[data-active="true"] {
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  /* X-Axis: Page */
+  .deck-page {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform var(--transition-speed) var(--transition-timing),
+                opacity var(--transition-speed) ease;
+    transform: translateX(calc((var(--x, 0) - var(--active-x, 0)) * 100vw));
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .deck-page.is-active-page,
+  .deck-page[data-active="true"] {
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  /* Z-Axis: Slide */
+  .slide {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: var(--slide-padding-y) var(--slide-padding-x);
+    opacity: 0;
+    pointer-events: none;
+    transform-style: preserve-3d;
+    transition: opacity var(--transition-speed) ease,
+                transform var(--transition-speed) var(--transition-timing),
+                filter var(--transition-speed) ease;
+    transform: translateZ(calc((var(--z, 0) - var(--active-z, 0)) * -600px));
+  }
+
+  .slide.slide-main {
+    transform: translateZ(0) scale(1);
+  }
+
+  .slide.is-active,
+  .slide[data-active="true"] {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  /* DETOUR Mode: Primary parent slide retreats softly into depth */
+  #deck[data-mode="DETOUR"] .slide.slide-main {
+    transform: translateZ(-150px) scale(0.95);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #deck[data-mode="DETOUR"] .slide.slide-main.is-detour-parent {
+    transform: scale(0.95) translateZ(-150px);
+    opacity: 0.22;
+    filter: blur(2px);
+    pointer-events: none;
+  }
+
+  /* DETOUR Track: Horizontal scrubbing across attached depth slides */
+  .slide.slide-detour {
+    transform: translateX(calc((var(--z, 1) - var(--active-z, 1)) * 100vw)) translateZ(0);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #deck[data-mode="MAIN"] .slide.slide-detour {
+    transform: translateZ(-150px) scale(0.95);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #deck[data-mode="DETOUR"] .slide.slide-detour.is-active,
+  #deck[data-mode="DETOUR"] .slide.slide-detour[data-active="true"] {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Presenter Tools: Cursor Auto-Hide, Laser Spotlight, Telestrator & Advisory */
+  body.is-cursor-hidden,
+  body.is-cursor-hidden *,
+  body[data-cursor-hidden="true"],
+  body[data-cursor-hidden="true"] *,
+  body.has-laser-active,
+  body.has-laser-active * {
+    cursor: none !important;
+  }
+
+  #telestrator-canvas,
+  .paraslides-telestrator-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: var(--z-telestrator);
+    pointer-events: none;
+    display: block;
+    user-select: none;
+    touch-action: none;
+  }
+
+  #telestrator-canvas.is-active,
+  .paraslides-telestrator-canvas.is-active {
+    pointer-events: auto;
+    cursor: none;
+  }
+
+  #telestrator-canvas[data-mode="DETOUR"],
+  .paraslides-telestrator-canvas[data-mode="DETOUR"] {
+    --telestrator-color: var(--accent-detour);
+  }
+
+  #laser-spotlight,
+  .paraslides-laser-spotlight {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: var(--laser-size);
+    height: var(--laser-size);
+    border-radius: 50%;
+    background-color: var(--laser-current-color, var(--laser-color));
+    box-shadow: 0 0 var(--laser-glow) var(--laser-current-color, var(--laser-color)),
+                0 0 calc(var(--laser-glow) * 1.8) var(--laser-current-color, var(--laser-color));
+    pointer-events: none;
+    z-index: var(--z-pointer);
+    transform: translate3d(-100px, -100px, 0);
+    opacity: 0;
+    transition: opacity 0.15s ease, transform 0.04s ease-out;
+    will-change: transform, opacity;
+  }
+
+  #laser-spotlight.is-active,
+  .paraslides-laser-spotlight.is-active {
+    opacity: 1;
+  }
+
+  #laser-spotlight[data-mode="DETOUR"],
+  .paraslides-laser-spotlight[data-mode="DETOUR"] {
+    --laser-current-color: var(--accent-detour);
+  }
+
+  #telestrator-pointer,
+  .paraslides-telestrator-pointer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: var(--telestrator-pointer-size);
+    height: var(--telestrator-pointer-size);
+    border-radius: 50%;
+    background-color: var(--telestrator-current-color, var(--telestrator-color));
+    box-shadow: 0 0 8px var(--telestrator-current-color, var(--telestrator-color)),
+                0 0 18px var(--telestrator-current-color, var(--telestrator-color));
+    pointer-events: none;
+    z-index: var(--z-pointer);
+    transform: translate3d(-100px, -100px, 0);
+    opacity: 0;
+    transition: opacity 0.15s ease, transform 0.03s ease-out;
+    will-change: transform, opacity;
+  }
+
+  #telestrator-pointer.is-active,
+  .paraslides-telestrator-pointer.is-active {
+    opacity: 1;
+  }
+
+  #telestrator-pointer[data-mode="DETOUR"],
+  .paraslides-telestrator-pointer[data-mode="DETOUR"] {
+    --telestrator-current-color: var(--accent-detour);
+  }
+
+  body.is-cursor-hidden #telestrator-pointer,
+  body[data-cursor-hidden="true"] #telestrator-pointer {
+    opacity: 0;
+  }
+
+  .paraslides-extension-advisory {
+    position: fixed;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: var(--z-advisory);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    max-width: 90vw;
+    background-color: var(--hud-bg);
+    color: var(--hud-fg);
+    border: 1px solid var(--hud-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-popover);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    line-height: 1.4;
+    user-select: none;
+  }
+
+  .paraslides-extension-advisory .advisory-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--hud-fg-dim);
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0.1rem 0.35rem;
+    border-radius: var(--radius-sm);
+    transition: color var(--transition-fast) ease, background-color var(--transition-fast) ease;
+  }
+
+  .paraslides-extension-advisory .advisory-close:hover {
+    color: var(--hud-fg);
+    background-color: var(--surface-hover);
+  }
+
+  /* Reduced Motion Accessibility */
+  @media (prefers-reduced-motion: reduce) {
+    #deck,
+    .deck-section,
+    .deck-page,
+    .slide,
+    #laser-spotlight,
+    #telestrator-pointer {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+
+    #deck[data-mode="DETOUR"] .slide.slide-main.is-detour-parent {
+      filter: none;
+    }
+  }
+}

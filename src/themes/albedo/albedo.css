@@ -1,0 +1,237 @@
+/* ==========================================================================
+ * nullsequitur/albedo v1.0.0 — Compiled CSS Custom Properties
+ * Generated deterministically from palette/albedo.json (do not edit manually)
+ * Strictly namespaced under --albedo-* to avoid colliding with host styles.
+ * ========================================================================== */
+
+:root, [data-theme="albedo-umbra"] {
+  color-scheme: dark;
+
+  /* 12 Albedo Neutrals */
+  --albedo-bg0: #0B0B14;
+  --albedo-bg1: #11111C;
+  --albedo-base: #171723;
+  --albedo-surface0: #1E1E2C;
+  --albedo-surface1: #272739;
+  --albedo-surface2: #33334B;
+  --albedo-overlay0: #4C4D6A;
+  --albedo-overlay1: #66678A;
+  --albedo-overlay2: #8284A6;
+  --albedo-subtext0: #9EA0BE;
+  --albedo-subtext1: #BDBFD7;
+  --albedo-text: #EBEBF5;
+
+  /* 14 Albedo Accents */
+  --albedo-amethyst: #A68CD6;
+  --albedo-violet: #A3A6F0;
+  --albedo-indigo: #88ADF0;
+  --albedo-sapphire: #68B4EB;
+  --albedo-sky: #4CBAD4;
+  --albedo-teal: #4BBEB0;
+  --albedo-sage: #70BD7D;
+  --albedo-gold: #C5AA53;
+  --albedo-amber: #DF9F5B;
+  --albedo-copper: #EB9874;
+  --albedo-coral: #EE948B;
+  --albedo-crimson: #ED92A3;
+  --albedo-maroon: #E792BE;
+  --albedo-rose: #D696DC;
+  --albedo-accent-fg: #11111A;
+  --albedo-selection: #4F486C;
+
+  /* Elevation & Focus */
+  --albedo-glow: 0 0 10px rgba(166, 140, 214, 0.42);
+  --albedo-shadow: 0 10px 28px rgba(11, 11, 20, 0.42);
+
+  /* Terminal ANSI 0-15 */
+  --albedo-ansi-0: #272739;
+  --albedo-ansi-1: #ED92A3;
+  --albedo-ansi-2: #70BD7D;
+  --albedo-ansi-3: #C5AA53;
+  --albedo-ansi-4: #68B4EB;
+  --albedo-ansi-5: #A3A6F0;
+  --albedo-ansi-6: #4BBEB0;
+  --albedo-ansi-7: #BDBFD7;
+  --albedo-ansi-8: #66678A;
+  --albedo-ansi-9: #FBAAB8;
+  --albedo-ansi-10: #7AD38A;
+  --albedo-ansi-11: #DCBD58;
+  --albedo-ansi-12: #84C7FA;
+  --albedo-ansi-13: #B8BBFB;
+  --albedo-ansi-14: #50D4C4;
+  --albedo-ansi-15: #EBEBF5;
+}
+
+[data-theme="albedo-penumbra"] {
+  color-scheme: dark;
+
+  /* 12 Albedo Neutrals */
+  --albedo-bg0: #151520;
+  --albedo-bg1: #1B1B29;
+  --albedo-base: #222231;
+  --albedo-surface0: #29293A;
+  --albedo-surface1: #333348;
+  --albedo-surface2: #40405B;
+  --albedo-overlay0: #595A78;
+  --albedo-overlay1: #717396;
+  --albedo-overlay2: #8E90B0;
+  --albedo-subtext0: #A7A9C6;
+  --albedo-subtext1: #C5C7DE;
+  --albedo-text: #EDEDF6;
+
+  /* 14 Albedo Accents */
+  --albedo-amethyst: #B196E2;
+  --albedo-violet: #AFB2F8;
+  --albedo-indigo: #94B8F8;
+  --albedo-sapphire: #75BFF6;
+  --albedo-sky: #4BC6E2;
+  --albedo-teal: #4BCABB;
+  --albedo-sage: #73CA82;
+  --albedo-gold: #D3B553;
+  --albedo-amber: #EFA95E;
+  --albedo-copper: #F6A37F;
+  --albedo-coral: #F7A198;
+  --albedo-crimson: #F79FAF;
+  --albedo-maroon: #F39DC9;
+  --albedo-rose: #E59FEB;
+  --albedo-accent-fg: #151520;
+  --albedo-selection: #5B557B;
+
+  /* Elevation & Focus */
+  --albedo-glow: 0 0 10px rgba(177, 150, 226, 0.42);
+  --albedo-shadow: 0 10px 28px rgba(21, 21, 32, 0.42);
+
+  /* Terminal ANSI 0-15 */
+  --albedo-ansi-0: #333348;
+  --albedo-ansi-1: #F79FAF;
+  --albedo-ansi-2: #73CA82;
+  --albedo-ansi-3: #D3B553;
+  --albedo-ansi-4: #75BFF6;
+  --albedo-ansi-5: #AFB2F8;
+  --albedo-ansi-6: #4BCABB;
+  --albedo-ansi-7: #C5C7DE;
+  --albedo-ansi-8: #717396;
+  --albedo-ansi-9: #FBACBA;
+  --albedo-ansi-10: #84DE93;
+  --albedo-ansi-11: #E3C35D;
+  --albedo-ansi-12: #91CDFB;
+  --albedo-ansi-13: #BCC0FC;
+  --albedo-ansi-14: #59DFCF;
+  --albedo-ansi-15: #EDEDF6;
+}
+
+[data-theme="albedo-antumbra"] {
+  color-scheme: light;
+
+  /* 12 Albedo Neutrals */
+  --albedo-bg0: #E0DBCF;
+  --albedo-bg1: #EBE7DD;
+  --albedo-base: #F6F3EA;
+  --albedo-surface0: #FCFAF4;
+  --albedo-surface1: #D4CFC2;
+  --albedo-surface2: #C1BBAE;
+  --albedo-overlay0: #A39F96;
+  --albedo-overlay1: #848280;
+  --albedo-overlay2: #64667B;
+  --albedo-subtext0: #4D5067;
+  --albedo-subtext1: #32354C;
+  --albedo-text: #1B1C2B;
+
+  /* 14 Albedo Accents */
+  --albedo-amethyst: #69499C;
+  --albedo-violet: #5A55B2;
+  --albedo-indigo: #345EB0;
+  --albedo-sapphire: #1A6595;
+  --albedo-sky: #116A7C;
+  --albedo-teal: #126B62;
+  --albedo-sage: #226E34;
+  --albedo-gold: #735E12;
+  --albedo-amber: #895515;
+  --albedo-copper: #9B4922;
+  --albedo-coral: #A53F3A;
+  --albedo-crimson: #A33D57;
+  --albedo-maroon: #9C3F74;
+  --albedo-rose: #8B4592;
+  --albedo-accent-fg: #FAF9F5;
+  --albedo-selection: #B1A6AB;
+
+  /* Elevation & Focus */
+  --albedo-glow: 0 0 10px rgba(105, 73, 156, 0.22);
+  --albedo-shadow: 0 10px 28px rgba(224, 219, 207, 0.14);
+
+  /* Terminal ANSI 0-15 */
+  --albedo-ansi-0: #1B1C2B;
+  --albedo-ansi-1: #A33D57;
+  --albedo-ansi-2: #226E34;
+  --albedo-ansi-3: #735E12;
+  --albedo-ansi-4: #1A6595;
+  --albedo-ansi-5: #5A55B2;
+  --albedo-ansi-6: #126B62;
+  --albedo-ansi-7: #C1BBAE;
+  --albedo-ansi-8: #848280;
+  --albedo-ansi-9: #8C2342;
+  --albedo-ansi-10: #0E5723;
+  --albedo-ansi-11: #5B4A06;
+  --albedo-ansi-12: #094F79;
+  --albedo-ansi-13: #473BA1;
+  --albedo-ansi-14: #06544D;
+  --albedo-ansi-15: #FCFAF4;
+}
+
+[data-theme="albedo-corona"] {
+  color-scheme: light;
+
+  /* 12 Albedo Neutrals */
+  --albedo-bg0: #E5E3DD;
+  --albedo-bg1: #F0EEE9;
+  --albedo-base: #FBFAF7;
+  --albedo-surface0: #F6F4F0;
+  --albedo-surface1: #D9D6CE;
+  --albedo-surface2: #C6C2BA;
+  --albedo-overlay0: #A6A49E;
+  --albedo-overlay1: #858482;
+  --albedo-overlay2: #5E6176;
+  --albedo-subtext0: #464A65;
+  --albedo-subtext1: #2C2F45;
+  --albedo-text: #131420;
+
+  /* 14 Albedo Accents */
+  --albedo-amethyst: #6B499F;
+  --albedo-violet: #534EAB;
+  --albedo-indigo: #2D57A9;
+  --albedo-sapphire: #145E8C;
+  --albedo-sky: #0D6273;
+  --albedo-teal: #0D655C;
+  --albedo-sage: #1B672F;
+  --albedo-gold: #6C580E;
+  --albedo-amber: #804F11;
+  --albedo-copper: #92431C;
+  --albedo-coral: #9E3733;
+  --albedo-crimson: #9B3650;
+  --albedo-maroon: #94386D;
+  --albedo-rose: #843E8B;
+  --albedo-accent-fg: #FFFFFF;
+  --albedo-selection: #B6ACB5;
+
+  /* Elevation & Focus */
+  --albedo-glow: 0 0 10px rgba(107, 73, 159, 0.22);
+  --albedo-shadow: 0 10px 28px rgba(229, 227, 221, 0.14);
+
+  /* Terminal ANSI 0-15 */
+  --albedo-ansi-0: #131420;
+  --albedo-ansi-1: #9B3650;
+  --albedo-ansi-2: #1B672F;
+  --albedo-ansi-3: #6C580E;
+  --albedo-ansi-4: #145E8C;
+  --albedo-ansi-5: #534EAB;
+  --albedo-ansi-6: #0D655C;
+  --albedo-ansi-7: #C6C2BA;
+  --albedo-ansi-8: #858482;
+  --albedo-ansi-9: #831D3C;
+  --albedo-ansi-10: #0A5020;
+  --albedo-ansi-11: #544405;
+  --albedo-ansi-12: #07496F;
+  --albedo-ansi-13: #403599;
+  --albedo-ansi-14: #054E47;
+  --albedo-ansi-15: #F6F4F0;
+}

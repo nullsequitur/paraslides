@@ -1,0 +1,192 @@
+/* ==========================================================================
+ * paraslides: Print-to-PDF Layout Flattening
+ * Hides interactive UI chrome via [data-paraslides-ui="true"] and legacy selectors,
+ * supports `main` / `main-only`, `interleaved`, and `appendix` print modes,
+ * and enforces crisp light-paper typography for static PDF export.
+ * ========================================================================== */
+
+@layer paraslides-components {
+  @media print {
+    @page {
+      size: landscape;
+      margin: 0;
+    }
+
+    :root,
+    [data-theme] {
+      color-scheme: light;
+      --bg-main: #FBFAF7;
+      --fg-main: #131420;
+      --fg-secondary: #2C2F45;
+      --fg-muted: #464A65;
+      --fg-dim: #5E6176;
+      --accent-main: #6B499F;
+      --accent-detour: #92431C;
+      --surface-card: #F6F4F0;
+      --surface-panel: #F0EEE9;
+      --border-subtle: #C6C2BA;
+      --border-muted: #A6A49E;
+      --code-bg: #F6F4F0;
+      --code-fg: #145E8C;
+      --syntax-math: #94386D;
+    }
+
+    html,
+    body {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100% !important;
+      height: auto !important;
+      overflow: visible !important;
+      background: var(--bg-main) !important;
+      color: var(--fg-main) !important;
+      font-size: 14pt !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    /* Hide all interactive chrome marked with data-paraslides-ui="true" and legacy overlays */
+    [data-paraslides-ui="true"],
+    .paraslides-dock,
+    #hud,
+    .paraslides-hud,
+    #presenter-orb,
+    .paraslides-presenter-orb,
+    #paraslides-map,
+    .paraslides-map-overlay,
+    #paraslides-menu,
+    .paraslides-menu-overlay,
+    #laser-spotlight,
+    .paraslides-laser-spotlight,
+    #telestrator-canvas,
+    .paraslides-telestrator-canvas,
+    #telestrator-pointer,
+    .paraslides-telestrator-pointer,
+    .paraslides-extension-advisory,
+    .slide.slide-main.has-detour::after {
+      display: none !important;
+      visibility: hidden !important;
+    }
+
+    /* Flatten presentation 3D viewport */
+    #deck {
+      position: static !important;
+      width: 100% !important;
+      height: auto !important;
+      overflow: visible !important;
+      perspective: none !important;
+      transform: none !important;
+      transform-style: flat !important;
+      background: var(--bg-main) !important;
+      color: var(--fg-main) !important;
+    }
+
+    .deck-section,
+    .deck-page {
+      position: static !important;
+      width: 100% !important;
+      height: auto !important;
+      transform: none !important;
+      transform-style: flat !important;
+      visibility: visible !important;
+      overflow: visible !important;
+      display: block !important;
+      page-break-inside: auto !important;
+    }
+
+    /* Every printed slide occupies one clean landscape sheet */
+    .slide {
+      position: relative !important;
+      width: 100vw !important;
+      min-height: 100vh !important;
+      height: 100vh !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      transform: none !important;
+      filter: none !important;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: center !important;
+      align-items: center !important;
+      padding: 3.25rem 4.5rem !important;
+      background: var(--bg-main) !important;
+      color: var(--fg-main) !important;
+      page-break-after: always !important;
+      page-break-inside: avoid !important;
+      break-after: page !important;
+      break-inside: avoid !important;
+    }
+
+    .slide h1,
+    .slide h2,
+    .slide h3 {
+      color: var(--fg-main) !important;
+    }
+
+    .slide p,
+    .slide li {
+      color: var(--fg-secondary) !important;
+    }
+
+    /* Mode: main / main-only omits detour slides */
+    #deck[data-print-mode="main"] .slide.slide-detour,
+    #deck[data-print-mode="main"] [data-z]:not([data-z="0"]),
+    #deck[data-print-mode="main-only"] .slide.slide-detour,
+    #deck[data-print-mode="main-only"] [data-z]:not([data-z="0"]) {
+      display: none !important;
+      visibility: hidden !important;
+      page-break-after: avoid !important;
+      break-after: avoid !important;
+    }
+
+    /* Mode: interleaved prints detours immediately after their parent main slide */
+    #deck[data-print-mode="interleaved"] .slide.slide-detour {
+      display: flex !important;
+      visibility: visible !important;
+      border-left: 4px solid var(--accent-detour) !important;
+    }
+
+    /* Mode: appendix places main slides first and detour slides after via flex ordering */
+    #deck[data-print-mode="appendix"] {
+      display: flex !important;
+      flex-direction: column !important;
+    }
+
+    #deck[data-print-mode="appendix"] .deck-section,
+    #deck[data-print-mode="appendix"] .deck-page {
+      display: contents !important;
+    }
+
+    #deck[data-print-mode="appendix"] .slide.slide-main {
+      order: 1 !important;
+    }
+
+    #deck[data-print-mode="appendix"] .slide.slide-detour {
+      order: 2 !important;
+      display: flex !important;
+      visibility: visible !important;
+      border-left: 4px solid var(--accent-detour) !important;
+    }
+
+    .slide.slide-detour::before {
+      content: "Detour Appendix";
+      position: absolute;
+      top: 1.75rem;
+      right: 2rem;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent-detour);
+      border: 1px solid var(--accent-detour);
+      padding: 0.2rem 0.55rem;
+      border-radius: var(--radius-sm);
+    }
+
+    #deck[data-print-mode="interleaved"] .slide.slide-detour::before {
+      content: "Detour Slide";
+    }
+  }
+}

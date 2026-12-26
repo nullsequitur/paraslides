@@ -1,0 +1,322 @@
+/* ==========================================================================
+ * paraslides: Shared Presenter Dock, HUD Pill & Status Orb
+ * 100% semantic design tokens — zero hardcoded hex or rgba values.
+ * ========================================================================== */
+
+@layer paraslides-components {
+  /* Shared Bottom-Right Dock Container */
+  .paraslides-dock {
+    position: fixed;
+    bottom: var(--dock-bottom);
+    right: var(--dock-right);
+    z-index: var(--z-dock);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--dock-gap);
+    pointer-events: none;
+  }
+
+  .paraslides-dock > * {
+    pointer-events: auto;
+  }
+
+  /* Fixed-Dimension HUD Pill */
+  #hud,
+  .paraslides-hud {
+    position: fixed;
+    bottom: var(--dock-bottom);
+    right: var(--dock-right);
+    z-index: var(--z-dock);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 270px;
+    gap: 0.75rem;
+    padding: 0.5rem 1.1rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--hud-bg);
+    color: var(--hud-fg);
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    line-height: 1.2;
+    border: 1px solid var(--hud-border);
+    box-shadow: var(--shadow-popover);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    user-select: none;
+    pointer-events: auto;
+    transition: border-color var(--transition-fast) ease,
+                box-shadow var(--transition-fast) ease,
+                background-color var(--transition-fast) ease,
+                opacity var(--transition-fast) ease,
+                visibility var(--transition-fast) ease,
+                right var(--transition-fast) ease;
+  }
+
+  /* When inside shared .paraslides-dock flex container, participate in flow */
+  .paraslides-dock #hud,
+  .paraslides-dock .paraslides-hud {
+    position: static;
+    bottom: auto;
+    right: auto;
+    z-index: auto;
+  }
+
+  /* Standalone adjacency fallback when HUD & Orb are not wrapped in .paraslides-dock */
+  #hud.has-orb-adjacent,
+  .paraslides-hud.has-orb-adjacent {
+    right: calc(var(--dock-right) + var(--orb-size) + var(--dock-gap));
+  }
+
+  .paraslides-dock #hud.has-orb-adjacent,
+  .paraslides-dock .paraslides-hud.has-orb-adjacent {
+    right: auto;
+  }
+
+  #hud[data-mode="MAIN"],
+  .paraslides-hud[data-mode="MAIN"] {
+    --hud-current-accent: var(--hud-accent);
+  }
+
+  #hud[data-mode="DETOUR"],
+  .paraslides-hud[data-mode="DETOUR"] {
+    --hud-current-accent: var(--hud-accent-detour);
+    border-color: color-mix(in srgb, var(--hud-accent-detour) 55%, var(--hud-border));
+  }
+
+  #hud.is-hidden,
+  .paraslides-hud.is-hidden,
+  #hud[data-hidden="true"],
+  .paraslides-hud[data-hidden="true"] {
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  .paraslides-dock #hud.is-hidden,
+  .paraslides-dock .paraslides-hud.is-hidden,
+  .paraslides-dock #hud[data-hidden="true"],
+  .paraslides-dock .paraslides-hud[data-hidden="true"] {
+    display: none;
+  }
+
+  .hud-coordinates {
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    color: var(--hud-fg);
+  }
+
+  .hud-detour-cue {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.55rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: var(--radius-sm);
+    background-color: color-mix(in srgb, var(--hud-fg) 6%, transparent);
+    border: 1px solid transparent;
+    color: var(--hud-fg-dim);
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: default;
+    transition: opacity var(--transition-fast) ease,
+                color var(--transition-fast) ease,
+                background-color var(--transition-fast) ease,
+                border-color var(--transition-fast) ease;
+  }
+
+  .hud-detour-cue.is-active {
+    color: var(--hud-accent-detour);
+    background-color: color-mix(in srgb, var(--hud-accent-detour) 16%, transparent);
+    border-color: color-mix(in srgb, var(--hud-accent-detour) 38%, transparent);
+    cursor: pointer;
+  }
+
+  .hud-detour-cue.is-active:hover {
+    background-color: color-mix(in srgb, var(--hud-accent-detour) 24%, transparent);
+  }
+
+  .hud-detour-cue.is-disabled {
+    color: var(--hud-fg-dim);
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  .hud-radar {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: 0.25rem;
+  }
+
+  .hud-hint {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.2rem;
+    height: 1.2rem;
+    font-size: 0.75rem;
+    border-radius: 4px;
+    background-color: color-mix(in srgb, var(--hud-fg) 6%, transparent);
+    color: var(--hud-fg-dim);
+    transition: color var(--transition-fast) ease, background-color var(--transition-fast) ease;
+  }
+
+  .hud-hint.is-active {
+    color: var(--hud-fg);
+    background-color: color-mix(in srgb, var(--hud-fg) 14%, transparent);
+    font-weight: 600;
+  }
+
+  .hud-hint.is-wrap-hint {
+    font-weight: 700;
+    color: var(--hud-accent);
+  }
+
+  .hud-hint.is-disabled {
+    opacity: 0.28;
+    pointer-events: none;
+  }
+
+  .hud-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.15rem 0.45rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--hud-border);
+    background-color: color-mix(in srgb, var(--hud-fg) 6%, transparent);
+    color: var(--hud-fg);
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--transition-fast) ease, border-color var(--transition-fast) ease;
+  }
+
+  .hud-menu-btn:hover {
+    background-color: var(--surface-hover);
+    border-color: var(--hud-accent);
+  }
+
+  #hud.is-locked-pulse,
+  .paraslides-hud.is-locked-pulse,
+  #hud[data-locked-attempt="true"],
+  .paraslides-hud[data-locked-attempt="true"] {
+    border-color: var(--hud-lock-color);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--hud-lock-color) 55%, transparent);
+    animation: hud-locked-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  }
+
+  .hud-locked-warning {
+    color: var(--hud-lock-color);
+    font-weight: 600;
+    font-size: 0.78rem;
+  }
+
+  /* Presenter Status Orb */
+  #presenter-orb,
+  .paraslides-presenter-orb {
+    position: fixed;
+    bottom: calc(var(--dock-bottom) + 11.5px);
+    right: var(--dock-right);
+    z-index: calc(var(--z-dock) + 1);
+    width: var(--orb-size);
+    height: var(--orb-size);
+    flex-shrink: 0;
+    border-radius: 50%;
+    background-color: var(--orb-current-color, var(--orb-color-main));
+    box-shadow: 0 0 var(--orb-glow-spread) var(--orb-current-color, var(--orb-color-main));
+    cursor: pointer;
+    user-select: none;
+    pointer-events: auto;
+    animation: paraslides-orb-breathe 2.4s infinite ease-in-out;
+    transition: transform 0.3s var(--transition-timing),
+                background-color 0.3s ease,
+                box-shadow 0.3s ease,
+                opacity var(--transition-fast) ease;
+  }
+
+  .paraslides-dock #presenter-orb,
+  .paraslides-dock .paraslides-presenter-orb {
+    position: static;
+    bottom: auto;
+    right: auto;
+    z-index: auto;
+  }
+
+  #presenter-orb.is-hidden,
+  .paraslides-presenter-orb.is-hidden,
+  #presenter-orb[data-hidden="true"],
+  .paraslides-presenter-orb[data-hidden="true"] {
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.4);
+  }
+
+  .paraslides-dock #presenter-orb.is-hidden,
+  .paraslides-dock .paraslides-presenter-orb.is-hidden,
+  .paraslides-dock #presenter-orb[data-hidden="true"],
+  .paraslides-dock .paraslides-presenter-orb[data-hidden="true"] {
+    display: none;
+  }
+
+  #presenter-orb[data-status="normal"],
+  .paraslides-presenter-orb[data-status="normal"] {
+    --orb-current-color: var(--orb-color-main);
+    opacity: 0.72;
+  }
+
+  #presenter-orb[data-status="detour-available"],
+  .paraslides-presenter-orb[data-status="detour-available"],
+  #presenter-orb[data-status="in-detour"],
+  .paraslides-presenter-orb[data-status="in-detour"] {
+    --orb-current-color: var(--orb-color-detour);
+    opacity: 1;
+  }
+
+  #presenter-orb[data-status="section-end"],
+  .paraslides-presenter-orb[data-status="section-end"] {
+    --orb-current-color: var(--orb-color-section-end);
+    opacity: 0.95;
+  }
+
+  #presenter-orb[data-status="detour-and-section-end"],
+  .paraslides-presenter-orb[data-status="detour-and-section-end"] {
+    --orb-current-color: var(--orb-color-detour);
+    opacity: 1;
+    box-shadow: 0 0 7px var(--orb-color-detour), 0 0 14px var(--orb-color-section-end);
+    outline: 1.5px solid var(--orb-color-section-end);
+    outline-offset: 2px;
+  }
+
+  @keyframes hud-locked-shake {
+    10%, 90% { transform: translate3d(-1px, 0, 0); }
+    20%, 80% { transform: translate3d(2px, 0, 0); }
+    30%, 50%, 70% { transform: translate3d(-3px, 0, 0); }
+    40%, 60% { transform: translate3d(3px, 0, 0); }
+  }
+
+  @keyframes paraslides-orb-breathe {
+    0%, 100% {
+      transform: scale(1);
+      box-shadow: 0 0 var(--orb-glow-spread) var(--orb-current-color, var(--orb-color-main));
+    }
+    50% {
+      transform: scale(1.15);
+      box-shadow: 0 0 calc(var(--orb-glow-spread) + 4px) var(--orb-current-color, var(--orb-color-main));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #presenter-orb,
+    .paraslides-presenter-orb,
+    #hud.is-locked-pulse,
+    .paraslides-hud.is-locked-pulse {
+      animation: none;
+    }
+  }
+}
