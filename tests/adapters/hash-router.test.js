@@ -2,8 +2,7 @@ import test, { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHash, formatHash, attachHashRouter } from '../../src/adapters/input/hash-router.js';
 import { createDeckTopology } from '../../src/core/model.js';
-import { createCommandDispatcher } from '../../src/ports/input.js';
-import { COMMAND_NAVIGATE_TO, COMMAND_MOVE_RIGHT } from '../../src/core/navigator.js';
+import { createCommandDispatcher, COMMAND_NAVIGATE_TO, COMMAND_MOVE_RIGHT } from '../../src/ports/input.js';
 import { createMockDeck } from '../fixtures/deck-fixture.js';
 
 /**
@@ -201,6 +200,148 @@ describe('URL Hash Routing Adapter (src/adapters/input/hash-router.js)', () => {
       const dispatcher = createCommandDispatcher(topology);
       assert.throws(() => attachHashRouter(null, createMockWindow()), TypeError);
       assert.throws(() => attachHashRouter(dispatcher, null), TypeError);
+    });
+  });
+
+  describe('Hash Validation, Formatting Guards & Echo Prevention', () => {
+    const topology = createDeckTopology(createMockDeck());
+
+    it('rejects malformed segments with trailing characters or decimals in parseHash', () => {
+      assert.equal(parseHash('#1foo/2bar'), null);
+      assert.equal(parseHash('#1/2bar'), null);
+      assert.equal(parseHash('#1/2/3xyz'), null);
+      assert.equal(parseHash('#1.5/2'), null);
+      assert.equal(parseHash('#1e2/0'), null);
+      assert.equal(parseHash('#1/2/'), null);
+      assert.equal(parseHash('#0/1', { oneIndexed: true }), null);
+    });
+
+    it('guards formatHash against NaN, Infinity, negative, and non-numeric inputs', () => {
+      assert.equal(formatHash(NaN, Infinity, -Infinity), '#0/0');
+      assert.equal(formatHash(-3, -1, -2), '#0/0');
+      assert.equal(formatHash(1, 2, NaN), '#1/2');
+      assert.equal(formatHash(undefined, null, 'bad'), '#0/0');
+      assert.equal(formatHash(1.9, 2.7, 0), '#1/2');
+      assert.equal(formatHash(NaN, NaN, NaN, { alwaysIncludeZ: true }), '#0/0/0');
+    });
+
+    it('does not redundantly assign location.hash when history.replaceState already updated it', () => {
+      let hashSetterCalls = 0;
+      let currentHash = '';
+      const replaceStateCalls = [];
+
+      const mockWin = {
+        location: {
+          get hash() {
+            return currentHash;
+          },
+          set hash(val) {
+            hashSetterCalls++;
+            currentHash = val;
+          },
+          pathname: '/deck.html',
+          search: ''
+        },
+        history: {
+          replaceState(state, title, url) {
+            replaceStateCalls.push({ state, title, url });
+            const idx = url.indexOf('#');
+            if (idx !== -1) {
+              currentHash = url.slice(idx);
+            }
+          }
+        },
+        addEventListener() {},
+        removeEventListener() {}
+      };
+
+      const dispatcher = createCommandDispatcher(topology);
+      const router = attachHashRouter(dispatcher, mockWin, { useReplaceState: true });
+
+      dispatcher.dispatch(COMMAND_MOVE_RIGHT);
+      assert.ok(replaceStateCalls.length >= 2);
+      assert.equal(mockWin.location.hash, '#0/1');
+      assert.equal(hashSetterCalls, 0);
+
+      router.destroy();
+    });
+
+    it('syncs location.hash when mock history.replaceState does NOT mutate location.hash', () => {
+      let hashSetterCalls = 0;
+      let currentHash = '';
+
+      const mockWin = {
+        location: {
+          get hash() {
+            return currentHash;
+          },
+          set hash(val) {
+            hashSetterCalls++;
+            currentHash = val;
+          },
+          pathname: '/deck.html',
+          search: ''
+        },
+        history: {
+          replaceState() {
+            // Mock that does not mutate location.hash
+          }
+        },
+        addEventListener() {},
+        removeEventListener() {}
+      };
+
+      const dispatcher = createCommandDispatcher(topology);
+      const router = attachHashRouter(dispatcher, mockWin, { useReplaceState: true });
+
+      dispatcher.dispatch(COMMAND_MOVE_RIGHT);
+      assert.equal(mockWin.location.hash, '#0/1');
+      assert.ok(hashSetterCalls > 0);
+
+      router.destroy();
+    });
+
+    it('ignores async hashchange macrotask echoing our own write via lastWrittenHash', async () => {
+      const mockWin = createMockWindow('#0/0');
+      const listeners = new Set();
+      const dispatched = [];
+      let current = { y: 0, x: 0, z: 0 };
+
+      const spyDispatcher = {
+        dispatch(cmd) {
+          dispatched.push(cmd);
+        },
+        subscribe(fn) {
+          listeners.add(fn);
+          fn(current);
+          return () => listeners.delete(fn);
+        },
+        emit(next) {
+          current = next;
+          for (const fn of listeners) fn(next);
+        }
+      };
+
+      const router = attachHashRouter(spyDispatcher, mockWin, { echoWindowMs: 100 });
+      // Initial hydration from '#0/0' dispatches once
+      dispatched.length = 0;
+
+      // Internal state change updates hash to #0/1
+      spyDispatcher.emit({ y: 0, x: 1, z: 0 });
+      assert.equal(mockWin.location.hash, '#0/1');
+
+      // Simulate async browser hashchange macrotask firing for '#0/1'
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      mockWin.simulateEvent('hashchange');
+      assert.equal(dispatched.length, 0);
+
+      // External navigation to '#1/1' is processed immediately
+      mockWin.location.hash = '#1/1';
+      mockWin.simulateEvent('hashchange');
+      assert.equal(dispatched.length, 1);
+      assert.deepEqual(dispatched[0], { type: COMMAND_NAVIGATE_TO, y: 1, x: 1, z: 0 });
+
+      router.destroy();
     });
   });
 });

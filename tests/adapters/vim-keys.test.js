@@ -8,19 +8,28 @@ import assert from 'node:assert/strict';
 
 import {
   attachKeyboardAdapter,
-  KEY_BINDINGS
+  KEY_BINDINGS,
+  NAV_VIM_BINDINGS,
+  NAV_ARROW_BINDINGS,
+  CHROME_BINDINGS,
+  PRESENTER_BINDINGS,
+  KEY_BINDING_PRESETS,
+  composeKeyBindings
 } from '../../src/adapters/input/vim-keys.js';
 
 import {
+  createCommandDispatcher,
   COMMAND_MOVE_LEFT,
   COMMAND_MOVE_RIGHT,
   COMMAND_MOVE_UP,
   COMMAND_MOVE_DOWN,
   COMMAND_ENTER_DETOUR,
   COMMAND_EXIT_DETOUR,
+  COMMAND_RESET_DETOUR_MEMORY,
   COMMAND_JUMP_START,
   COMMAND_JUMP_END,
   COMMAND_TOGGLE_MAP,
+  COMMAND_TOGGLE_MENU,
   COMMAND_NEXT_SLIDE,
   COMMAND_JUMP_TOP_ROW,
   COMMAND_JUMP_BOTTOM_ROW,
@@ -31,9 +40,9 @@ import {
   COMMAND_TOGGLE_LASER,
   COMMAND_TOGGLE_TELESTRATOR,
   COMMAND_CLEAR_TELESTRATOR
-} from '../../src/core/navigator.js';
+} from '../../src/ports/input.js';
 
-import { createCommandDispatcher } from '../../src/ports/input.js';
+import { createUICoordinator } from '../../src/ports/ui.js';
 import { createMockElement } from '../fixtures/mock-dom.js';
 
 /**
@@ -777,6 +786,258 @@ describe('Keyboard Input Adapter (src/adapters/input/vim-keys.js)', () => {
       assert.strictEqual(dispatched[0], COMMAND_TOGGLE_MAP);
 
       handle.detach();
+    });
+  });
+
+  describe('Composable Presets, Menu & Detour Reset Bindings', () => {
+    it('exports frozen preset maps and KEY_BINDING_PRESETS registry', () => {
+      assert.ok(Object.isFrozen(NAV_VIM_BINDINGS));
+      assert.ok(Object.isFrozen(NAV_ARROW_BINDINGS));
+      assert.ok(Object.isFrozen(CHROME_BINDINGS));
+      assert.ok(Object.isFrozen(PRESENTER_BINDINGS));
+      assert.ok(Object.isFrozen(KEY_BINDING_PRESETS));
+
+      assert.strictEqual(KEY_BINDING_PRESETS.vim, NAV_VIM_BINDINGS);
+      assert.strictEqual(KEY_BINDING_PRESETS.arrows, NAV_ARROW_BINDINGS);
+      assert.strictEqual(KEY_BINDING_PRESETS.chrome, CHROME_BINDINGS);
+      assert.strictEqual(KEY_BINDING_PRESETS.presenter, PRESENTER_BINDINGS);
+
+      assert.strictEqual(NAV_VIM_BINDINGS.I, COMMAND_RESET_DETOUR_MEMORY);
+      assert.strictEqual(CHROME_BINDINGS.M, COMMAND_TOGGLE_MENU);
+      assert.strictEqual(CHROME_BINDINGS[':'], COMMAND_TOGGLE_MENU);
+      assert.strictEqual(KEY_BINDINGS.I, COMMAND_RESET_DETOUR_MEMORY);
+      assert.strictEqual(KEY_BINDINGS.M, COMMAND_TOGGLE_MENU);
+      assert.strictEqual(KEY_BINDINGS[':'], COMMAND_TOGGLE_MENU);
+    });
+
+    it('composeKeyBindings selects presets, merges overrides, unbinds nulls, and supports replaceBindings', () => {
+      const arrowsOnly = composeKeyBindings(['arrows']);
+      assert.ok(Object.isFrozen(arrowsOnly));
+      assert.strictEqual(arrowsOnly.ArrowRight, COMMAND_MOVE_RIGHT);
+      assert.strictEqual(arrowsOnly.l, undefined);
+      assert.strictEqual(arrowsOnly.m, undefined);
+
+      const withOverrides = composeKeyBindings(['vim', 'chrome'], { m: null, '?': 'CUSTOM_HELP' });
+      assert.strictEqual(withOverrides.m, undefined);
+      assert.strictEqual(withOverrides['?'], 'CUSTOM_HELP');
+      assert.strictEqual(withOverrides.l, COMMAND_MOVE_RIGHT);
+
+      const replaced = composeKeyBindings(['vim', 'arrows'], { x: COMMAND_MOVE_RIGHT }, true);
+      assert.deepStrictEqual(replaced, { x: COMMAND_MOVE_RIGHT });
+    });
+
+    it('supports presets, bindings, replaceBindings, and getBindings/destroy on handle', () => {
+      const mockTarget = createMockEventTarget();
+      const dispatched = [];
+      const mockDispatcher = { dispatch: (cmd) => dispatched.push(cmd) };
+
+      const handle = attachKeyboardAdapter(mockDispatcher, mockTarget, {
+        presets: ['arrows'],
+        bindings: { '?': 'CMD_HELP' }
+      });
+
+      assert.strictEqual(typeof handle.getBindings, 'function');
+      assert.strictEqual(typeof handle.destroy, 'function');
+      assert.strictEqual(handle.destroy, handle.detach);
+      assert.strictEqual(handle.getBindings().l, undefined);
+      assert.strictEqual(handle.getBindings().ArrowRight, COMMAND_MOVE_RIGHT);
+      assert.strictEqual(handle.getBindings()['?'], 'CMD_HELP');
+
+      mockTarget.dispatchEvent(createKeyEvent('l'));
+      mockTarget.dispatchEvent(createKeyEvent('G', { shiftKey: true }));
+      mockTarget.dispatchEvent(createKeyEvent('ArrowRight'));
+      mockTarget.dispatchEvent(createKeyEvent('?', { shiftKey: true }));
+
+      assert.deepStrictEqual(dispatched, [COMMAND_MOVE_RIGHT, 'CMD_HELP']);
+
+      handle.destroy();
+      mockTarget.dispatchEvent(createKeyEvent('ArrowRight'));
+      assert.strictEqual(dispatched.length, 2);
+    });
+
+    it('handles shifted keys M, :, I, B, G, $ and custom shifted bindings', () => {
+      const mockTarget = createMockEventTarget();
+      const dispatched = [];
+      const mockDispatcher = { dispatch: (cmd) => dispatched.push(cmd) };
+
+      const handle = attachKeyboardAdapter(mockDispatcher, mockTarget, {
+        bindings: { '!': 'CUSTOM_BANG' }
+      });
+
+      mockTarget.dispatchEvent(createKeyEvent('M', { shiftKey: true }));
+      mockTarget.dispatchEvent(createKeyEvent(':', { shiftKey: true }));
+      mockTarget.dispatchEvent(createKeyEvent('I', { shiftKey: true }));
+      mockTarget.dispatchEvent(createKeyEvent('B', { shiftKey: true }));
+      mockTarget.dispatchEvent(createKeyEvent('!', { shiftKey: true }));
+      // Unregistered shifted key is ignored
+      mockTarget.dispatchEvent(createKeyEvent('Z', { shiftKey: true }));
+
+      assert.deepStrictEqual(dispatched, [
+        COMMAND_TOGGLE_MENU,
+        COMMAND_TOGGLE_MENU,
+        COMMAND_RESET_DETOUR_MEMORY,
+        COMMAND_TOGGLE_ORB,
+        'CUSTOM_BANG'
+      ]);
+
+      handle.detach();
+    });
+  });
+
+  describe('Security, Repeat, Suspension & Focus Hardening', () => {
+    it('clamps numeric counts to maxCount (default 100 prevents 99999999l DoS)', () => {
+      const mockTarget = createMockEventTarget();
+      const dispatched = [];
+      const mockDispatcher = { dispatch: (cmd) => dispatched.push(cmd) };
+
+      const handle = attachKeyboardAdapter(mockDispatcher, mockTarget);
+
+      for (const ch of '99999999') {
+        mockTarget.dispatchEvent(createKeyEvent(ch));
+      }
+      mockTarget.dispatchEvent(createKeyEvent('l'));
+
+      assert.strictEqual(dispatched.length, 100);
+      assert.ok(dispatched.every((c) => c === COMMAND_MOVE_RIGHT));
+
+      handle.detach();
+    });
+
+    it('respects custom maxCount, enableCounts: false, and enableSequences: false', () => {
+      const mockTarget = createMockEventTarget();
+      const dispatched = [];
+      const mockDispatcher = { dispatch: (cmd) => dispatched.push(cmd) };
+
+      const handleMax = attachKeyboardAdapter(mockDispatcher, mockTarget, { maxCount: 4 });
+      mockTarget.dispatchEvent(createKeyEvent('9'));
+      mockTarget.dispatchEvent(createKeyEvent('l'));
+      assert.strictEqual(dispatched.length, 4);
+      handleMax.detach();
+
+      dispatched.length = 0;
+      const handleDisabled = attachKeyboardAdapter(mockDispatcher, mockTarget, {
+        enableCounts: false,
+        enableSequences: false
+      });
+      mockTarget.dispatchEvent(createKeyEvent('3'));
+      mockTarget.dispatchEvent(createKeyEvent('l'));
+      mockTarget.dispatchEvent(createKeyEvent('g'));
+      mockTarget.dispatchEvent(createKeyEvent('g'));
+
+      assert.deepStrictEqual(dispatched, [COMMAND_MOVE_RIGHT]);
+      handleDisabled.detach();
+    });
+
+    it('ignores event.repeat for TOGGLE_* and CLEAR_* commands but allows navigation repeats', () => {
+      const mockTarget = createMockEventTarget();
+      const dispatched = [];
+      const mockDispatcher = { dispatch: (cmd) => dispatched.push(cmd) };
+
+      const handle = attachKeyboardAdapter(mockDispatcher, mockTarget);
+
+      mockTarget.dispatchEvent(createKeyEvent('m', { repeat: false }));
+      mockTarget.dispatchEvent(createKeyEvent('m', { repeat: true }));
+      mockTarget.dispatchEvent(createKeyEvent(':', { shiftKey: true, repeat: true }));
+      mockTarget.dispatchEvent(createKeyEvent('p', { repeat: true }));
+      mockTarget.dispatchEvent(createKeyEvent('c', { repeat: true }));
+      mockTarget.dispatchEvent(createKeyEvent('l', { repeat: true }));
+
+      assert.deepStrictEqual(dispatched, [COMMAND_TOGGLE_MAP, COMMAND_MOVE_RIGHT]);
+
+      handle.detach();
+    });
+
+    it('suspends input via uiCoordinator.isInputSuspended() without falling back to #paraslides-map', () => {
+      const mapEl = createMockElement('div', { id: 'paraslides-map', className: 'is-open' });
+      const mockDoc = createMockElement('div');
+      mockDoc.appendChild(mapEl);
+      const mockTarget = createMockEventTarget({ document: mockDoc });
+
+      const uiCoordinator = createUICoordinator();
+      const dispatched = [];
+      const mockDispatcher = { dispatch: (cmd) => dispatched.push(cmd) };
+
+      const handle = attachKeyboardAdapter(mockDispatcher, mockTarget, { uiCoordinator });
+
+      // Even though #paraslides-map has .is-open, uiCoordinator is authoritative -> not suspended
+      mockTarget.dispatchEvent(createKeyEvent('l'));
+      assert.deepStrictEqual(dispatched, [COMMAND_MOVE_RIGHT]);
+
+      // Opening a suspending overlay blocks keyboard commands
+      uiCoordinator.openOverlay('menu');
+      mockTarget.dispatchEvent(createKeyEvent('l'));
+      assert.strictEqual(dispatched.length, 1);
+
+      // Closing overlay restores keyboard commands
+      uiCoordinator.closeOverlay('menu');
+      mockTarget.dispatchEvent(createKeyEvent('j'));
+      assert.deepStrictEqual(dispatched, [COMMAND_MOVE_RIGHT, COMMAND_MOVE_DOWN]);
+
+      // Non-suspending overlay allows keyboard commands
+      uiCoordinator.openOverlay('toast', { suspendDeckInput: false });
+      mockTarget.dispatchEvent(createKeyEvent('k'));
+      assert.deepStrictEqual(dispatched, [COMMAND_MOVE_RIGHT, COMMAND_MOVE_DOWN, COMMAND_MOVE_UP]);
+
+      handle.detach();
+    });
+
+    it('supports custom isSuspended predicate and falls back to #paraslides-map when neither is supplied', () => {
+      const mapEl = createMockElement('div', { id: 'paraslides-map', className: 'is-open' });
+      const mockDoc = createMockElement('div');
+      mockDoc.appendChild(mapEl);
+      const mockTarget = createMockEventTarget({ document: mockDoc });
+
+      const dispatched = [];
+      const mockDispatcher = { dispatch: (cmd) => dispatched.push(cmd) };
+
+      // Fallback mode: #paraslides-map.is-open blocks input
+      const fallbackHandle = attachKeyboardAdapter(mockDispatcher, mockTarget);
+      mockTarget.dispatchEvent(createKeyEvent('l'));
+      assert.strictEqual(dispatched.length, 0);
+      fallbackHandle.detach();
+
+      // Custom predicate mode: overrides fallback
+      let suspended = false;
+      const predicateHandle = attachKeyboardAdapter(mockDispatcher, mockTarget, {
+        isSuspended: () => suspended
+      });
+      mockTarget.dispatchEvent(createKeyEvent('l'));
+      assert.strictEqual(dispatched.length, 1);
+
+      suspended = true;
+      mockTarget.dispatchEvent(createKeyEvent('l'));
+      assert.strictEqual(dispatched.length, 1);
+
+      predicateHandle.detach();
+    });
+
+    it('detects [contenteditable="plaintext-only"] ancestors via closest() and target.ownerDocument.activeElement', () => {
+      const dispatched = [];
+      const mockDispatcher = { dispatch: (cmd) => dispatched.push(cmd) };
+
+      // Ancestor with contenteditable="plaintext-only"
+      const mockTarget1 = createMockEventTarget();
+      const handle1 = attachKeyboardAdapter(mockDispatcher, mockTarget1);
+
+      const ceContainer = createMockElement('div', {
+        attributes: { contenteditable: 'plaintext-only' }
+      });
+      const nestedChild = createMockElement('span');
+      ceContainer.appendChild(nestedChild);
+
+      mockTarget1.dispatchEvent(createKeyEvent('l', { target: nestedChild }));
+      assert.strictEqual(dispatched.length, 0);
+      handle1.detach();
+
+      // Target element with ownerDocument.activeElement set to an input
+      const inputEl = createMockElement('input');
+      const deckTarget = createMockElement('main');
+      deckTarget.ownerDocument = { activeElement: inputEl };
+
+      const handle2 = attachKeyboardAdapter(mockDispatcher, deckTarget);
+      deckTarget.dispatchEvent(createKeyEvent('h', { target: deckTarget }));
+      assert.strictEqual(dispatched.length, 0);
+      handle2.detach();
     });
   });
 });

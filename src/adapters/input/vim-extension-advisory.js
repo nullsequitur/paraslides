@@ -12,57 +12,56 @@
 /**
  * Known signatures and heuristics for popular Vim browser extensions.
  *
- * @constant {Array<{ name: string, test: (doc: Document|object, win: Window|object) => boolean }>}
+ * @constant {ReadonlyArray<Readonly<{ name: string, test: (doc: Document|object|null, win: Window|object|null) => boolean }>>}
  */
-export const EXTENSION_SIGNATURES = [
-  {
+export const EXTENSION_SIGNATURES = Object.freeze([
+  Object.freeze({
     name: 'Vimium / Vimium C',
     test: (doc, win) => {
-      if (!doc) return false;
-      if (typeof win !== 'undefined' && (win.vimium || win.VimiumInjector)) return true;
-      if (typeof doc.getElementById === 'function') {
+      if (win && (win.vimium || win.VimiumInjector)) return true;
+      if (doc && typeof doc.getElementById === 'function') {
         if (doc.getElementById('vimiumHUDFrame') || doc.getElementById('vimiumFlashHost')) return true;
       }
-      if (typeof doc.querySelector === 'function') {
+      if (doc && typeof doc.querySelector === 'function') {
         if (doc.querySelector('.vimiumReset, [data-vimium-installed]')) return true;
       }
       return false;
     }
-  },
-  {
+  }),
+  Object.freeze({
     name: 'Surfingkeys',
     test: (doc, win) => {
-      if (typeof win !== 'undefined' && (win.surfingkeys || win.Normal?.surfingkeys)) return true;
+      if (win && (win.surfingkeys || win.Normal?.surfingkeys)) return true;
       if (doc && typeof doc.querySelector === 'function') {
         if (doc.querySelector('#sk_hud, #sk_status, .sk_theme')) return true;
       }
       return false;
     }
-  },
-  {
+  }),
+  Object.freeze({
     name: 'cVim',
     test: (doc) => {
       if (!doc || typeof doc.querySelector !== 'function') return false;
       return Boolean(doc.querySelector('#cvim_hud, #cvim_status, #cvim_link_holder'));
     }
-  },
-  {
+  }),
+  Object.freeze({
     name: 'Tridactyl',
     test: (doc, win) => {
-      if (typeof win !== 'undefined' && win.tri) return true;
+      if (win && win.tri) return true;
       if (doc && typeof doc.querySelector === 'function') {
         return Boolean(doc.querySelector('.tridactyl_hint, #tridactyl-input'));
       }
       return false;
     }
-  }
-];
+  })
+]);
 
 /**
  * Inspects the document and window environment for installed Vim browser extensions.
  *
- * @param {Document|object} [doc=document] - Target document.
- * @param {Window|object} [win=window] - Target window.
+ * @param {Document|object|null} [doc=document] - Target document.
+ * @param {Window|object|null} [win=window] - Target window.
  * @returns {{ detected: boolean, name: string|null }}
  */
 export function detectVimExtension(
@@ -87,71 +86,79 @@ export function detectVimExtension(
 }
 
 /**
- * Base stylesheet for extension advisory banner, conforming to modular CSS variables.
+ * Base stylesheet for extension advisory banner, conforming to modular CSS variables
+ * and scoped inside `@layer paraslides-base`.
  * @constant {string}
  */
 export const ADVISORY_BASE_STYLES = `
-.paraslides-extension-advisory {
-  position: fixed;
-  top: 1rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10000;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 1rem;
-  max-width: 90vw;
-  background-color: var(--hud-bg, rgba(18, 20, 26, 0.9));
-  color: var(--hud-fg, #eef0f6);
-  border: 1px solid var(--hud-border, rgba(255, 255, 255, 0.15));
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.8rem;
-  line-height: 1.4;
-  user-select: none;
-  transition: opacity 0.25s ease, transform 0.25s ease;
-}
+@layer paraslides-base {
+  .paraslides-extension-advisory {
+    position: fixed;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    max-width: 90vw;
+    background-color: var(--hud-bg, rgba(18, 20, 26, 0.9));
+    color: var(--hud-fg, #eef0f6);
+    border: 1px solid var(--hud-border, rgba(255, 255, 255, 0.15));
+    border-left: 3px solid var(--hud-accent, var(--accent-detour, #ff8c5c));
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    user-select: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
 
-.paraslides-extension-advisory kbd {
-  display: inline-block;
-  padding: 0.1rem 0.35rem;
-  font-family: inherit;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--hud-fg, #fff);
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid var(--hud-border, rgba(255, 255, 255, 0.2));
-  border-radius: 4px;
-}
+  .paraslides-extension-advisory strong {
+    color: var(--hud-accent, var(--accent-detour, #ff8c5c));
+  }
 
-.paraslides-extension-advisory .advisory-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: none;
-  color: var(--hud-fg-dim, rgba(255, 255, 255, 0.5));
-  font-size: 1rem;
-  font-weight: 700;
-  cursor: pointer;
-  padding: 0 0.25rem;
-  border-radius: 4px;
-}
+  .paraslides-extension-advisory kbd {
+    display: inline-block;
+    padding: 0.1rem 0.35rem;
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--hud-fg, #fff);
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--hud-border, rgba(255, 255, 255, 0.2));
+    border-radius: 4px;
+  }
 
-.paraslides-extension-advisory .advisory-close:hover {
-  color: var(--hud-fg, #fff);
-  background: rgba(255, 255, 255, 0.1);
+  .paraslides-extension-advisory .advisory-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    color: var(--hud-fg-dim, rgba(255, 255, 255, 0.5));
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0 0.25rem;
+    border-radius: 4px;
+  }
+
+  .paraslides-extension-advisory .advisory-close:hover {
+    color: var(--hud-fg, #fff);
+    background: rgba(255, 255, 255, 0.1);
+  }
 }
 `.trim();
 
 /**
  * Injects advisory styles into the document head.
  *
- * @param {Document|object} [doc=document] - Target document.
+ * @param {Document|object|null} [doc=document] - Target document.
  * @returns {Element|null}
  */
 export function injectAdvisoryStyles(doc = (typeof document !== 'undefined' ? document : null)) {
@@ -170,30 +177,59 @@ export function injectAdvisoryStyles(doc = (typeof document !== 'undefined' ? do
 }
 
 /**
+ * Appends plain text safely to an element without using innerHTML.
+ *
+ * @param {Document|object} doc
+ * @param {Element|object} parentNode
+ * @param {string} text
+ */
+function appendSafeText(doc, parentNode, text) {
+  if (typeof doc.createTextNode === 'function') {
+    parentNode.appendChild(doc.createTextNode(text));
+  } else {
+    const span = doc.createElement('span');
+    span.textContent = text;
+    parentNode.appendChild(span);
+  }
+}
+
+/**
  * Attaches the Vim Extension Advisory Adapter to notify users if an extension is active.
  *
  * @param {Element|object} [container] - Container element to append advisory banner (defaults to document.body).
  * @param {object} [options={}] - Options.
- * @param {Document|object} [options.document] - Document override.
- * @param {Window|object} [options.window] - Window override.
+ * @param {Document|object|null} [options.document] - Document override.
+ * @param {Window|object|null} [options.window] - Window override.
  * @param {number} [options.autoDismissMs=10000] - Auto dismiss duration in ms (0 to disable).
  * @returns {{ check: () => boolean, dismiss: () => void, destroy: () => void }}
  */
 export function attachVimExtensionAdvisory(container, options = {}) {
-  const doc = options.document || (typeof document !== 'undefined' ? document : null);
-  const win = options.window || (typeof window !== 'undefined' ? window : null);
+  const doc = 'document' in options
+    ? options.document
+    : (typeof document !== 'undefined' ? document : null);
+  const win = 'window' in options
+    ? options.window
+    : (typeof window !== 'undefined' ? window : null);
   const parent = container || (doc && doc.body) || null;
 
   let advisoryEl = null;
+  let closeBtnEl = null;
   let dismissTimer = null;
+  let loadListenerAttached = false;
 
   function dismiss() {
     if (dismissTimer !== null) {
       clearTimeout(dismissTimer);
       dismissTimer = null;
     }
-    if (advisoryEl && advisoryEl.parentNode) {
-      advisoryEl.parentNode.removeChild(advisoryEl);
+    if (closeBtnEl) {
+      closeBtnEl.removeEventListener?.('click', dismiss);
+      closeBtnEl = null;
+    }
+    if (advisoryEl) {
+      if (advisoryEl.parentNode && typeof advisoryEl.parentNode.removeChild === 'function') {
+        advisoryEl.parentNode.removeChild(advisoryEl);
+      }
       advisoryEl = null;
     }
   }
@@ -209,19 +245,30 @@ export function attachVimExtensionAdvisory(container, options = {}) {
     }
     advisoryEl.setAttribute?.('role', 'alert');
     advisoryEl.setAttribute?.('aria-live', 'polite');
+    advisoryEl.setAttribute?.('data-paraslides-ui', 'true');
 
     const message = doc.createElement('span');
-    message.innerHTML = `<strong>${extensionName || 'Vim extension'} detected:</strong> If keys are intercepted, press <kbd>i</kbd> (Insert mode) or add an exclusion rule.`;
+    const strong = doc.createElement('strong');
+    strong.textContent = `${extensionName || 'Vim extension'} detected:`;
+    message.appendChild(strong);
+
+    appendSafeText(doc, message, ' If keys are intercepted, press ');
+
+    const kbd = doc.createElement('kbd');
+    kbd.textContent = 'i';
+    message.appendChild(kbd);
+
+    appendSafeText(doc, message, ' (Insert mode) or add an exclusion rule.');
     advisoryEl.appendChild(message);
 
-    const closeBtn = doc.createElement('button');
-    if (closeBtn.classList && typeof closeBtn.classList.add === 'function') {
-      closeBtn.classList.add('advisory-close');
+    closeBtnEl = doc.createElement('button');
+    if (closeBtnEl.classList && typeof closeBtnEl.classList.add === 'function') {
+      closeBtnEl.classList.add('advisory-close');
     }
-    closeBtn.textContent = '×';
-    closeBtn.setAttribute?.('aria-label', 'Dismiss notification');
-    closeBtn.addEventListener?.('click', dismiss);
-    advisoryEl.appendChild(closeBtn);
+    closeBtnEl.textContent = '×';
+    closeBtnEl.setAttribute?.('aria-label', 'Dismiss notification');
+    closeBtnEl.addEventListener?.('click', dismiss);
+    advisoryEl.appendChild(closeBtnEl);
 
     parent.appendChild(advisoryEl);
 
@@ -241,10 +288,11 @@ export function attachVimExtensionAdvisory(container, options = {}) {
   }
 
   // Initial check
-  check();
+  const initiallyDetected = check();
 
-  // Also check on window load if present and not yet detected
-  if (win && typeof win.addEventListener === 'function') {
+  // Only attach window load listener if extension was not already detected
+  if (!initiallyDetected && win && typeof win.addEventListener === 'function') {
+    loadListenerAttached = true;
     win.addEventListener('load', check, { once: true });
   }
 
@@ -253,8 +301,9 @@ export function attachVimExtensionAdvisory(container, options = {}) {
     dismiss,
     destroy() {
       dismiss();
-      if (win && typeof win.removeEventListener === 'function') {
+      if (loadListenerAttached && win && typeof win.removeEventListener === 'function') {
         win.removeEventListener('load', check);
+        loadListenerAttached = false;
       }
     }
   };

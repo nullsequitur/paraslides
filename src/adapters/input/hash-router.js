@@ -10,7 +10,22 @@
  * Pure ES module with zero external runtime dependencies.
  */
 
-import { COMMAND_NAVIGATE_TO } from '../../core/navigator.js';
+import { COMMAND_NAVIGATE_TO } from '../../ports/input.js';
+
+const DIGITS_ONLY = /^\d+$/;
+
+/**
+ * Normalizes a numeric coordinate to a non-negative finite integer.
+ *
+ * @param {unknown} value
+ * @returns {number}
+ */
+function normalizeCoordinate(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.max(0, Math.floor(value));
+}
 
 /**
  * Parses a URL hash string into coordinate integers { y, x, z }.
@@ -18,6 +33,8 @@ import { COMMAND_NAVIGATE_TO } from '../../core/navigator.js';
  * - `#y/x` (implicitly z = 0)
  * - `#y/x/z`
  * - `#/y/x/z`
+ *
+ * Every segment must consist strictly of ASCII digits (`/^\d+$/`).
  *
  * @param {string} hash - The raw hash string (e.g. `"#1/2/1"` or `"/0/3"`).
  * @param {object} [options={}] - Options.
@@ -40,11 +57,15 @@ export function parseHash(hash, options = {}) {
     return null;
   }
 
+  if (!parts.every((segment) => DIGITS_ONLY.test(segment))) {
+    return null;
+  }
+
   const rawY = Number.parseInt(parts[0], 10);
   const rawX = Number.parseInt(parts[1], 10);
   const rawZ = parts.length === 3 ? Number.parseInt(parts[2], 10) : 0;
 
-  if (!Number.isInteger(rawY) || !Number.isInteger(rawX) || !Number.isInteger(rawZ)) {
+  if (!Number.isSafeInteger(rawY) || !Number.isSafeInteger(rawX) || !Number.isSafeInteger(rawZ)) {
     return null;
   }
 
@@ -62,6 +83,7 @@ export function parseHash(hash, options = {}) {
 
 /**
  * Formats coordinates into a canonical URL hash string.
+ * Guards against NaN, non-finite, and negative coordinates.
  *
  * @param {number} y - Section index.
  * @param {number} x - Page index.
@@ -73,11 +95,15 @@ export function parseHash(hash, options = {}) {
  */
 export function formatHash(y, x, z = 0, options = {}) {
   const offset = options.oneIndexed ? 1 : 0;
-  const safeY = Math.max(0, y) + offset;
-  const safeX = Math.max(0, x) + offset;
-  const safeZ = Math.max(0, z) + offset;
+  const normY = normalizeCoordinate(y);
+  const normX = normalizeCoordinate(x);
+  const normZ = normalizeCoordinate(z);
 
-  if (z > 0 || options.alwaysIncludeZ) {
+  const safeY = normY + offset;
+  const safeX = normX + offset;
+  const safeZ = normZ + offset;
+
+  if (normZ > 0 || options.alwaysIncludeZ) {
     return `#${safeY}/${safeX}/${safeZ}`;
   }
 
@@ -94,7 +120,8 @@ export function formatHash(y, x, z = 0, options = {}) {
  * @param {boolean} [options.oneIndexed=false] - If true, treats URL coordinates as 1-indexed.
  * @param {boolean} [options.alwaysIncludeZ=false] - If true, always outputs 3 components `#y/x/z`.
  * @param {boolean} [options.useReplaceState=false] - If true, uses `history.replaceState` instead of direct `location.hash` assignment.
- * @returns {{ destroy: () => void } & (() => void)} Handle with callable `destroy()` method.
+ * @param {number} [options.echoWindowMs=50] - Duration (ms) to ignore echoing `hashchange` events matching our own write.
+ * @returns {(() => void) & { destroy: () => void }} Handle with callable `destroy()` method.
  * @throws {TypeError} If dispatcher is missing or invalid.
  */
 export function attachHashRouter(
@@ -112,8 +139,20 @@ export function attachHashRouter(
 
   const location = windowTarget.location || {};
   const history = windowTarget.history || {};
+  const echoWindowMs = (typeof options.echoWindowMs === 'number' && Number.isFinite(options.echoWindowMs) && options.echoWindowMs >= 0)
+    ? options.echoWindowMs
+    : 50;
 
-  let isInternalUpdate = false;
+  let lastWrittenHash = null;
+  let clearWriteTimer = null;
+  let isDestroyed = false;
+
+  function clearPendingTimer() {
+    if (clearWriteTimer !== null) {
+      clearTimeout(clearWriteTimer);
+      clearWriteTimer = null;
+    }
+  }
 
   /**
    * Reads the current location hash string.
@@ -128,36 +167,42 @@ export function attachHashRouter(
   /**
    * Sets the window location hash without triggering circular update loops.
    *
-   * @param {string} newHash - The formatted hash to set.
+   * @param {string} newHash - The formatted hash to set (always starts with `#`).
    */
   function setLocationHash(newHash) {
-    const currentHash = getCurrentHash();
-    if (currentHash === newHash || currentHash === `#${newHash}`) {
+    if (isDestroyed) {
       return;
     }
 
-    isInternalUpdate = true;
-    try {
-      if (options.useReplaceState && typeof history.replaceState === 'function') {
-        const fullUrl = (location.pathname || '') + (location.search || '') + newHash;
-        history.replaceState(null, '', fullUrl);
-        // Sync property on mock objects if needed
-        if (location.hash !== undefined) {
-          location.hash = newHash;
-        }
-      } else {
+    const currentHash = getCurrentHash();
+    if (currentHash === newHash) {
+      lastWrittenHash = newHash;
+      return;
+    }
+
+    lastWrittenHash = newHash;
+
+    if (options.useReplaceState && typeof history.replaceState === 'function') {
+      const fullUrl = (location.pathname || '') + (location.search || '') + newHash;
+      history.replaceState(null, '', fullUrl);
+      // Only sync property on mock objects where replaceState did not update location.hash
+      if (location.hash !== undefined && getCurrentHash() !== newHash) {
         location.hash = newHash;
       }
-    } finally {
-      // In asynchronous browser event queues, reset flag on next tick
-      if (typeof queueMicrotask === 'function') {
-        queueMicrotask(() => {
-          isInternalUpdate = false;
-        });
-      } else {
-        setTimeout(() => {
-          isInternalUpdate = false;
-        }, 0);
+    } else {
+      location.hash = newHash;
+    }
+
+    clearPendingTimer();
+    if (echoWindowMs > 0) {
+      clearWriteTimer = setTimeout(() => {
+        clearWriteTimer = null;
+        if (lastWrittenHash === newHash) {
+          lastWrittenHash = null;
+        }
+      }, echoWindowMs);
+      if (clearWriteTimer && typeof clearWriteTimer.unref === 'function') {
+        clearWriteTimer.unref();
       }
     }
   }
@@ -166,11 +211,22 @@ export function attachHashRouter(
    * Handles inbound browser hash change events (e.g. bookmark click, back/forward button).
    */
   function handleHashChange() {
-    if (isInternalUpdate) {
+    if (isDestroyed) {
       return;
     }
 
     const hash = getCurrentHash();
+
+    // Ignore async hashchange macrotasks echoing our own hash write
+    if (lastWrittenHash !== null && hash === lastWrittenHash) {
+      lastWrittenHash = null;
+      clearPendingTimer();
+      return;
+    }
+
+    lastWrittenHash = null;
+    clearPendingTimer();
+
     const coords = parseHash(hash, options);
     if (!coords) {
       return;
@@ -221,6 +277,13 @@ export function attachHashRouter(
    * Cleanup and unsubscribe.
    */
   const destroy = function destroy() {
+    if (isDestroyed) {
+      return;
+    }
+    isDestroyed = true;
+    lastWrittenHash = null;
+    clearPendingTimer();
+
     if (typeof windowTarget.removeEventListener === 'function') {
       windowTarget.removeEventListener('hashchange', handleHashChange);
       windowTarget.removeEventListener('popstate', handleHashChange);

@@ -3,8 +3,8 @@
  * @description Inbound Keyboard Input Adapter (Vim & Arrow Key Navigation).
  *
  * Listens for keyboard events on a target (e.g. window or container) and maps
- * standard Vim keys and arrow keys to abstract navigation commands accepted
- * by the NavigationCommandPort dispatcher.
+ * composable Vim, Arrow, Chrome, and Presenter keybinding presets to abstract
+ * commands accepted by the NavigationCommandPort dispatcher.
  * Pure ES module with zero external runtime dependencies.
  */
 
@@ -15,9 +15,11 @@ import {
   COMMAND_MOVE_DOWN,
   COMMAND_ENTER_DETOUR,
   COMMAND_EXIT_DETOUR,
+  COMMAND_RESET_DETOUR_MEMORY,
   COMMAND_JUMP_START,
   COMMAND_JUMP_END,
   COMMAND_TOGGLE_MAP,
+  COMMAND_TOGGLE_MENU,
   COMMAND_NEXT_SLIDE,
   COMMAND_JUMP_TOP_ROW,
   COMMAND_JUMP_BOTTOM_ROW,
@@ -28,58 +30,162 @@ import {
   COMMAND_TOGGLE_LASER,
   COMMAND_TOGGLE_TELESTRATOR,
   COMMAND_CLEAR_TELESTRATOR
-} from '../../core/navigator.js';
+} from '../../ports/input.js';
+
+import { createKeySequenceBuffer } from './key-sequence.js';
 
 /**
- * Standard key-to-command mappings specified in DOMAIN_SPEC.md and ROADMAP.md.
- *
- * Mappings:
- * - 'h', 'ArrowLeft'  -> COMMAND_MOVE_LEFT
- * - 'l', 'ArrowRight' -> COMMAND_MOVE_RIGHT
- * - 'j', 'ArrowDown'  -> COMMAND_MOVE_DOWN
- * - 'k', 'ArrowUp'    -> COMMAND_MOVE_UP
- * - 'i'               -> COMMAND_ENTER_DETOUR
- * - 'o', 'Escape'     -> COMMAND_EXIT_DETOUR
- * - '0'               -> COMMAND_JUMP_START
- * - '$'               -> COMMAND_JUMP_END
- * - 'm'               -> COMMAND_TOGGLE_MAP
- * - ' ', 'Enter'      -> COMMAND_NEXT_SLIDE
- * - 'G'               -> COMMAND_JUMP_BOTTOM_ROW
- *
+ * Core Vim spatial navigation keybindings.
  * @constant {Readonly<Record<string, string>>}
  */
-export const KEY_BINDINGS = Object.freeze({
+export const NAV_VIM_BINDINGS = Object.freeze({
   h: COMMAND_MOVE_LEFT,
-  ArrowLeft: COMMAND_MOVE_LEFT,
-  l: COMMAND_MOVE_RIGHT,
-  ArrowRight: COMMAND_MOVE_RIGHT,
   j: COMMAND_MOVE_DOWN,
-  ArrowDown: COMMAND_MOVE_DOWN,
   k: COMMAND_MOVE_UP,
-  ArrowUp: COMMAND_MOVE_UP,
+  l: COMMAND_MOVE_RIGHT,
   i: COMMAND_ENTER_DETOUR,
+  I: COMMAND_RESET_DETOUR_MEMORY,
   o: COMMAND_EXIT_DETOUR,
-  Escape: COMMAND_EXIT_DETOUR,
   '0': COMMAND_JUMP_START,
   $: COMMAND_JUMP_END,
-  m: COMMAND_TOGGLE_MAP,
-  ' ': COMMAND_NEXT_SLIDE,
-  Enter: COMMAND_NEXT_SLIDE,
   G: COMMAND_JUMP_BOTTOM_ROW,
+  Escape: COMMAND_EXIT_DETOUR,
+  ' ': COMMAND_NEXT_SLIDE,
+  Enter: COMMAND_NEXT_SLIDE
+});
+
+/**
+ * Standard directional arrow keybindings.
+ * @constant {Readonly<Record<string, string>>}
+ */
+export const NAV_ARROW_BINDINGS = Object.freeze({
+  ArrowLeft: COMMAND_MOVE_LEFT,
+  ArrowRight: COMMAND_MOVE_RIGHT,
+  ArrowUp: COMMAND_MOVE_UP,
+  ArrowDown: COMMAND_MOVE_DOWN
+});
+
+/**
+ * Presentation chrome, overlay, and HUD toggle keybindings.
+ * @constant {Readonly<Record<string, string>>}
+ */
+export const CHROME_BINDINGS = Object.freeze({
+  m: COMMAND_TOGGLE_MAP,
+  M: COMMAND_TOGGLE_MENU,
+  ':': COMMAND_TOGGLE_MENU,
   f: COMMAND_TOGGLE_FULLSCREEN,
   b: COMMAND_TOGGLE_HUD,
-  B: COMMAND_TOGGLE_ORB,
+  B: COMMAND_TOGGLE_ORB
+});
+
+/**
+ * Live presenter tool keybindings (laser spotlight and telestrator).
+ * @constant {Readonly<Record<string, string>>}
+ */
+export const PRESENTER_BINDINGS = Object.freeze({
   p: COMMAND_TOGGLE_LASER,
   t: COMMAND_TOGGLE_TELESTRATOR,
   c: COMMAND_CLEAR_TELESTRATOR
 });
 
+/**
+ * Registry of named composable keybinding presets.
+ * @constant {Readonly<Record<string, Readonly<Record<string, string>>>>}
+ */
+export const KEY_BINDING_PRESETS = Object.freeze({
+  vim: NAV_VIM_BINDINGS,
+  arrows: NAV_ARROW_BINDINGS,
+  chrome: CHROME_BINDINGS,
+  presenter: PRESENTER_BINDINGS
+});
+
+const DEFAULT_PRESET_NAMES = Object.freeze(['vim', 'arrows', 'chrome', 'presenter']);
+
+/**
+ * Composes keybinding presets and optional overrides into a frozen binding map.
+ * Setting an override value to `null`, `undefined`, or `false` unbinds that key.
+ *
+ * @param {Array<string|Record<string, string>>} [presets] - Preset names or binding maps (defaults to all 4 presets).
+ * @param {Record<string, string|null|false>} [overrides] - Custom bindings to merge or unbind.
+ * @param {boolean} [replaceBindings=false] - If true, skips presets and uses only `overrides`.
+ * @returns {Readonly<Record<string, string>>} Frozen composed keybinding dictionary.
+ */
+export function composeKeyBindings(presets = DEFAULT_PRESET_NAMES, overrides = null, replaceBindings = false) {
+  const result = {};
+
+  if (!replaceBindings) {
+    const presetList = Array.isArray(presets) ? presets : DEFAULT_PRESET_NAMES;
+    for (const entry of presetList) {
+      if (typeof entry === 'string') {
+        if (Object.prototype.hasOwnProperty.call(KEY_BINDING_PRESETS, entry)) {
+          Object.assign(result, KEY_BINDING_PRESETS[entry]);
+        }
+      } else if (entry && typeof entry === 'object') {
+        Object.assign(result, entry);
+      }
+    }
+  }
+
+  if (overrides && typeof overrides === 'object') {
+    for (const [key, value] of Object.entries(overrides)) {
+      if (value === null || value === undefined || value === false) {
+        delete result[key];
+      } else {
+        result[key] = value;
+      }
+    }
+  }
+
+  return Object.freeze(result);
+}
+
+/**
+ * Standard combined key-to-command mappings specified in DOMAIN_SPEC.md and ROADMAP.md.
+ *
+ * @constant {Readonly<Record<string, string>>}
+ */
+export const KEY_BINDINGS = composeKeyBindings();
+
+function hasOwn(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+/**
+ * Determines whether a single-character key can naturally be produced while Shift is held
+ * (uppercase ASCII letters and non-alphanumeric symbols excluding Space).
+ * Prevents accidental Shift chords on named keys (`Shift+ArrowLeft`) or lowercase letters (`Shift+h`).
+ *
+ * @param {string} key
+ * @returns {boolean}
+ */
+function isShiftedPrintableKey(key) {
+  if (typeof key !== 'string' || key.length !== 1) {
+    return false;
+  }
+  return !/^[a-z0-9 ]$/.test(key);
+}
+
+/**
+ * Checks whether a command is a toggle or clear command that should ignore auto-repeat keydown events.
+ *
+ * @param {string|{type: string}} command
+ * @returns {boolean}
+ */
+function isToggleOrClearCommand(command) {
+  const cmdType = typeof command === 'string'
+    ? command
+    : (command && typeof command === 'object' ? command.type : '');
+  return typeof cmdType === 'string' && (cmdType.startsWith('TOGGLE_') || cmdType.startsWith('CLEAR_'));
+}
+
 function isMapOverlayOpen(target) {
-  const doc = (target && target.document) || (typeof document !== 'undefined' ? document : null);
+  const doc = (target && target.document)
+    || (target && target.ownerDocument)
+    || (typeof document !== 'undefined' ? document : null);
   if (doc && typeof doc.querySelector === 'function') {
     const map = doc.querySelector('#paraslides-map, .paraslides-map-overlay');
     if (map) {
-      return map.classList?.contains?.('is-open') || map.getAttribute?.('data-open') === 'true';
+      return Boolean(map.classList?.contains?.('is-open') || map.getAttribute?.('data-open') === 'true');
     }
   }
   return false;
@@ -113,7 +219,7 @@ function isEditableElement(element) {
   }
 
   if (typeof element.closest === 'function') {
-    if (element.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) {
+    if (element.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]')) {
       return true;
     }
   }
@@ -126,7 +232,7 @@ function isEditableElement(element) {
  * or when the active focused document element is editable.
  *
  * @param {KeyboardEvent|object} event - Keyboard event.
- * @param {object} [target] - Event listener target (e.g. window or document).
+ * @param {object} [target] - Event listener target (e.g. window, document, or element).
  * @returns {boolean}
  */
 function shouldIgnoreDueToFocus(event, target) {
@@ -146,6 +252,8 @@ function shouldIgnoreDueToFocus(event, target) {
   }
 
   const activeElement = (target && target.document && target.document.activeElement)
+    || (target && target.ownerDocument && target.ownerDocument.activeElement)
+    || (event.target && event.target.ownerDocument && event.target.ownerDocument.activeElement)
     || (typeof document !== 'undefined' && document.activeElement)
     || null;
 
@@ -162,9 +270,19 @@ function shouldIgnoreDueToFocus(event, target) {
  * @param {object} dispatcher - Navigation command dispatcher with `dispatch(command)` method.
  * @param {EventTarget|object} [target] - Target receiving key events (defaults to window in browser).
  * @param {object} [options={}] - Optional configuration.
- * @param {Record<string, string>} [options.bindings] - Custom key bindings overriding or extending KEY_BINDINGS.
+ * @param {Array<string|Record<string, string>>} [options.presets] - Presets to compose (defaults to all 4).
+ * @param {Record<string, string|null|false>} [options.bindings] - Custom key bindings overriding or extending presets.
+ * @param {boolean} [options.replaceBindings=false] - If true, replaces presets entirely with `options.bindings`.
+ * @param {number} [options.countTimeoutMs=1500] - Inactivity timeout for count/sequence buffer (ms).
+ * @param {number} [options.bufferTimeout] - Legacy alias for `countTimeoutMs`.
+ * @param {number} [options.maxCount=100] - Maximum numeric count multiplier clamp.
+ * @param {boolean} [options.enableCounts=true] - Enable numeric count prefixes (e.g. `3l`).
+ * @param {boolean} [options.enableSequences=true] - Enable multi-key sequences (e.g. `gg`).
+ * @param {boolean} [options.capture=false] - Use capture phase on event listener.
+ * @param {object} [options.uiCoordinator] - Optional UI Coordinator port (`isInputSuspended()`).
+ * @param {(event: object, target: object) => boolean} [options.isSuspended] - Custom input suspension predicate.
  * @param {(key: string, command: string, result: object) => void} [options.onKeyHandled] - Callback invoked when a command is dispatched.
- * @returns {{ detach: () => void } & (() => void)} Detach cleanup handle.
+ * @returns {(() => void) & { detach: () => void, destroy: () => void, getBindings: () => Readonly<Record<string, string>>, resetBuffer: () => void }}
  * @throws {TypeError} If dispatcher or target is invalid.
  */
 export function attachKeyboardAdapter(
@@ -180,33 +298,40 @@ export function attachKeyboardAdapter(
     throw new TypeError('Target must implement addEventListener and removeEventListener.');
   }
 
-  const bindings = options.bindings
-    ? Object.freeze({ ...KEY_BINDINGS, ...options.bindings })
+  const bindings = (options.presets !== undefined || options.bindings !== undefined || options.replaceBindings)
+    ? composeKeyBindings(options.presets, options.bindings, Boolean(options.replaceBindings))
     : KEY_BINDINGS;
 
   const onKeyHandled = typeof options.onKeyHandled === 'function' ? options.onKeyHandled : null;
-  const bufferTimeout = typeof options.bufferTimeout === 'number' ? options.bufferTimeout : 2000;
+  const countTimeoutMs = typeof options.countTimeoutMs === 'number'
+    ? options.countTimeoutMs
+    : (typeof options.bufferTimeout === 'number' ? options.bufferTimeout : 1500);
+  const maxCount = typeof options.maxCount === 'number' ? options.maxCount : 100;
+  const enableCounts = options.enableCounts !== false;
+  const enableSequences = options.enableSequences !== false;
 
-  let countBuffer = '';
-  let pendingG = false;
-  let bufferTimer = null;
+  const uiCoordinator = options.uiCoordinator && typeof options.uiCoordinator.isInputSuspended === 'function'
+    ? options.uiCoordinator
+    : null;
+  const isSuspendedFn = typeof options.isSuspended === 'function' ? options.isSuspended : null;
+  const hasExplicitSuspension = Boolean(uiCoordinator || isSuspendedFn);
 
-  function clearBuffer() {
-    countBuffer = '';
-    pendingG = false;
-    if (bufferTimer !== null) {
-      clearTimeout(bufferTimer);
-      bufferTimer = null;
+  const seqBuffer = createKeySequenceBuffer({
+    timeoutMs: countTimeoutMs,
+    maxCount
+  });
+
+  function checkSuspended(event) {
+    if (hasExplicitSuspension) {
+      if (uiCoordinator && uiCoordinator.isInputSuspended()) {
+        return true;
+      }
+      if (isSuspendedFn && isSuspendedFn(event, target)) {
+        return true;
+      }
+      return false;
     }
-  }
-
-  function resetBufferTimer() {
-    if (bufferTimer !== null) {
-      clearTimeout(bufferTimer);
-    }
-    bufferTimer = setTimeout(() => {
-      clearBuffer();
-    }, bufferTimeout);
+    return isMapOverlayOpen(target);
   }
 
   function handleKeyDown(event) {
@@ -219,8 +344,9 @@ export function attachKeyboardAdapter(
       return;
     }
 
-    // Ignore events when overview map overlay is open (handled by map-mode adapter)
-    if (isMapOverlayOpen(target)) {
+    // Ignore events when input is suspended (e.g. modal overlay / map / menu open)
+    if (checkSuspended(event)) {
+      seqBuffer.reset();
       return;
     }
 
@@ -229,78 +355,80 @@ export function attachKeyboardAdapter(
       return;
     }
 
-    // Shift is permitted for '$' (Shift+4), 'G' (Shift+g), and 'B' (Shift+b); block other Shift chords
-    if (event.shiftKey && event.key !== '$' && event.key !== 'G' && event.key !== 'B') {
-      return;
+    // Allow Shift only for shifted printable keys explicitly registered in resolved bindings
+    if (event.shiftKey) {
+      if (!isShiftedPrintableKey(event.key) || !hasOwn(bindings, event.key)) {
+        return;
+      }
     }
 
     // Escape clears active count/sequence buffer without triggering EXIT_DETOUR
-    if (event.key === 'Escape' && (countBuffer.length > 0 || pendingG)) {
+    if (event.key === 'Escape' && seqBuffer.isActive()) {
       if (typeof event.preventDefault === 'function') {
         event.preventDefault();
       }
-      clearBuffer();
+      seqBuffer.reset();
       return;
     }
 
     // Numeric count buffer: digits '1'-'9' start a count; '0' appends if count already active
-    if (event.key >= '1' && event.key <= '9') {
-      if (typeof event.preventDefault === 'function') {
-        event.preventDefault();
+    if (enableCounts) {
+      if (event.key >= '1' && event.key <= '9') {
+        if (typeof event.preventDefault === 'function') {
+          event.preventDefault();
+        }
+        seqBuffer.pushDigit(event.key);
+        return;
       }
-      pendingG = false;
-      countBuffer += event.key;
-      resetBufferTimer();
-      return;
-    }
 
-    if (event.key === '0' && countBuffer.length > 0) {
-      if (typeof event.preventDefault === 'function') {
-        event.preventDefault();
+      if (event.key === '0' && seqBuffer.hasCount()) {
+        if (typeof event.preventDefault === 'function') {
+          event.preventDefault();
+        }
+        seqBuffer.pushDigit('0');
+        return;
       }
-      countBuffer += '0';
-      resetBufferTimer();
-      return;
     }
 
     // Two-key sequence 'gg' for top-of-presentation or [count]gg for row jump
-    if (event.key === 'g') {
-      if (typeof event.preventDefault === 'function') {
-        event.preventDefault();
-      }
-      if (pendingG) {
-        const count = countBuffer ? parseInt(countBuffer, 10) : 0;
-        clearBuffer();
-        let result;
-        if (count > 0) {
-          result = dispatcher.dispatch({ type: COMMAND_JUMP_ROW, targetY: count - 1 });
-          if (onKeyHandled) {
-            onKeyHandled('gg', COMMAND_JUMP_ROW, result);
-          }
-        } else {
-          result = dispatcher.dispatch(COMMAND_JUMP_TOP_ROW);
-          if (onKeyHandled) {
-            onKeyHandled('gg', COMMAND_JUMP_TOP_ROW, result);
-          }
+    if (enableSequences && !hasOwn(bindings, 'g')) {
+      if (event.key === 'g') {
+        if (typeof event.preventDefault === 'function') {
+          event.preventDefault();
         }
+        if (seqBuffer.getPendingKey() === 'g') {
+          const count = enableCounts ? seqBuffer.getCount() : 0;
+          seqBuffer.reset();
+          let result;
+          if (count > 0) {
+            result = dispatcher.dispatch({ type: COMMAND_JUMP_ROW, targetY: count - 1 });
+            if (onKeyHandled) {
+              onKeyHandled('gg', COMMAND_JUMP_ROW, result);
+            }
+          } else {
+            result = dispatcher.dispatch(COMMAND_JUMP_TOP_ROW);
+            if (onKeyHandled) {
+              onKeyHandled('gg', COMMAND_JUMP_TOP_ROW, result);
+            }
+          }
+          return;
+        }
+        seqBuffer.setPendingKey('g');
         return;
       }
-      pendingG = true;
-      resetBufferTimer();
-      return;
+
+      if (seqBuffer.getPendingKey() !== null) {
+        seqBuffer.reset();
+      }
     }
 
-    if (pendingG && event.key !== 'g') {
-      clearBuffer();
-    }
-
-    // 'G' for bottom-of-presentation or [count]G for row jump
-    if (event.key === 'G') {
+    // 'G' for bottom-of-presentation or [count]G for row jump (when mapped to JUMP_BOTTOM_ROW)
+    if (event.key === 'G' && hasOwn(bindings, 'G') && bindings.G === COMMAND_JUMP_BOTTOM_ROW) {
       if (typeof event.preventDefault === 'function') {
         event.preventDefault();
       }
-      const count = countBuffer ? parseInt(countBuffer, 10) : 0;
-      clearBuffer();
+      const count = enableCounts ? seqBuffer.getCount() : 0;
+      seqBuffer.reset();
       let result;
       if (count > 0) {
         result = dispatcher.dispatch({ type: COMMAND_JUMP_ROW, targetY: count - 1 });
@@ -316,9 +444,18 @@ export function attachKeyboardAdapter(
       return;
     }
 
-    const command = bindings[event.key];
+    const command = hasOwn(bindings, event.key) ? bindings[event.key] : null;
     if (!command) {
-      clearBuffer();
+      seqBuffer.reset();
+      return;
+    }
+
+    // Ignore auto-repeated keydown events for toggle/clear commands
+    if (event.repeat && isToggleOrClearCommand(command)) {
+      if (typeof event.preventDefault === 'function') {
+        event.preventDefault();
+      }
+      seqBuffer.reset();
       return;
     }
 
@@ -329,8 +466,8 @@ export function attachKeyboardAdapter(
       event.stopPropagation();
     }
 
-    const count = countBuffer ? parseInt(countBuffer, 10) : 1;
-    clearBuffer();
+    const count = enableCounts ? (seqBuffer.getCount() || 1) : 1;
+    seqBuffer.reset();
 
     const isRepeatable = command === COMMAND_MOVE_LEFT
       || command === COMMAND_MOVE_RIGHT
@@ -356,11 +493,14 @@ export function attachKeyboardAdapter(
   target.addEventListener('keydown', handleKeyDown, useCapture);
 
   const detach = () => {
-    clearBuffer();
+    seqBuffer.destroy();
     target.removeEventListener('keydown', handleKeyDown, useCapture);
   };
 
   detach.detach = detach;
+  detach.destroy = detach;
+  detach.getBindings = () => bindings;
+  detach.resetBuffer = () => seqBuffer.reset();
 
   return detach;
 }
