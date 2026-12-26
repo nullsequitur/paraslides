@@ -6,10 +6,12 @@
  * state changes with the DOM hierarchy:
  * - Updates root `#deck` dataset attributes (`data-mode`, `data-active-y/x/z`)
  * - Manages `.is-active` and `data-active="true"` on the current slide
+ * - Marks parent `.slide-main` with `.is-detour-parent` during DETOUR mode for depth retreat
  * - Updates `.is-active-section` and `.is-active-page` on active containers
  * - Ensures `.has-detour` visual indicators on primary slides with detours
  * - Sets CSS custom properties (`--active-x`, `--active-y`, `--active-z`) for 3D transforms
- * - Exports base CSS styles conforming to HTML_SCHEMA.md Section 3
+ * - Supports per-section `--bg-main` / `--fg-main` / `--accent-main` overrides
+ * - Exports base CSS styles scoped in `@layer paraslides-base`
  *
  * Pure ES module with zero external runtime dependencies.
  */
@@ -18,147 +20,163 @@ import { loadDeckFromDOM } from '../parsers/dom-loader.js';
 
 /**
  * Base stylesheet template conforming to HTML_SCHEMA.md.
- * Implements two-state color theming, active slide visibility, and 3D spatial transforms.
+ * Implements two-state color theming, per-section overrides, active slide visibility,
+ * detour parent depth retreat, and 3D spatial transforms inside `@layer paraslides-base`.
  *
  * @constant {string}
  */
 export const VIEWPORT_BASE_STYLES = `
-:root {
-  --bg-main: #12141a;
-  --fg-main: #eef0f6;
-  --accent-main: #5c9eff;
+@layer paraslides-base {
+  #deck {
+    --slide-width: 100vw;
+    --slide-height: 100vh;
+    --transition-speed: 0.5s;
+    --transition-timing: cubic-bezier(0.25, 1, 0.5, 1);
+    position: relative;
+    width: var(--slide-width, 100vw);
+    height: var(--slide-height, 100vh);
+    overflow: hidden;
+    background-color: var(--bg-current, var(--bg-main, #171723));
+    color: var(--fg-current, var(--fg-main, #EBEBF5));
+    perspective: 1200px;
+    transform-style: preserve-3d;
+    transition: background-color var(--transition-speed) ease,
+                color var(--transition-speed) ease;
+  }
 
-  --bg-detour: #1c141c;
-  --fg-detour: #f6eef6;
-  --accent-detour: #ff8c5c;
+  #deck[data-mode="MAIN"],
+  #deck[data-mode="MAIN"] .deck-section,
+  #deck[data-mode="MAIN"] .slide {
+    --bg-current: var(--bg-main, #171723);
+    --fg-current: var(--fg-main, #EBEBF5);
+    --accent-current: var(--accent-main, #A68CD6);
+  }
 
-  --slide-width: 100vw;
-  --slide-height: 100vh;
-  --transition-speed: 0.5s;
-  --transition-timing: cubic-bezier(0.25, 1, 0.5, 1);
-}
+  #deck[data-mode="DETOUR"],
+  #deck[data-mode="DETOUR"] .deck-section,
+  #deck[data-mode="DETOUR"] .slide {
+    --bg-current: var(--bg-detour, #11111C);
+    --fg-current: var(--fg-detour, #EBEBF5);
+    --accent-current: var(--accent-detour, #EB9772);
+  }
 
-#deck {
-  position: relative;
-  width: 100vw;
-  height: 100vh;
-  overflow: hidden;
-  background-color: var(--bg-main);
-  color: var(--fg-main);
-  perspective: 1200px;
-  transform-style: preserve-3d;
-  transition: background-color var(--transition-speed) ease,
-              color var(--transition-speed) ease;
-}
+  #deck[data-mode="MAIN"] {
+    background-color: var(--bg-current);
+    color: var(--fg-current);
+  }
 
-#deck[data-mode="MAIN"] {
-  --bg-current: var(--bg-main);
-  --fg-current: var(--fg-main);
-  --accent-current: var(--accent-main);
-  background-color: var(--bg-main);
-  color: var(--fg-main);
-}
+  #deck[data-mode="DETOUR"] {
+    background-color: var(--bg-current);
+    color: var(--fg-current);
+  }
 
-#deck[data-mode="DETOUR"] {
-  --bg-current: var(--bg-detour);
-  --fg-current: var(--fg-detour);
-  --accent-current: var(--accent-detour);
-  background-color: var(--bg-detour);
-  color: var(--fg-detour);
-}
+  .deck-section {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: var(--bg-current);
+    color: var(--fg-current);
+    transform-style: preserve-3d;
+    transition: transform var(--transition-speed) var(--transition-timing),
+                opacity var(--transition-speed) ease,
+                background-color var(--transition-speed) ease,
+                color var(--transition-speed) ease;
+    transform: translateY(calc((var(--y, 0) - var(--active-y, 0)) * 100vh));
+    visibility: hidden;
+    pointer-events: none;
+  }
 
-.deck-section {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  transition: transform var(--transition-speed) var(--transition-timing),
-              opacity var(--transition-speed) ease;
-  transform: translateY(calc((var(--y, 0) - var(--active-y, 0)) * 100vh));
-  visibility: hidden;
-  pointer-events: none;
-}
+  .deck-section.is-active-section,
+  .deck-section[data-active="true"] {
+    visibility: visible;
+    pointer-events: auto;
+  }
 
-.deck-section.is-active-section,
-.deck-section[data-active="true"] {
-  visibility: visible;
-  pointer-events: auto;
-}
+  .deck-page {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform var(--transition-speed) var(--transition-timing),
+                opacity var(--transition-speed) ease;
+    transform: translateX(calc((var(--x, 0) - var(--active-x, 0)) * 100vw));
+    visibility: hidden;
+    pointer-events: none;
+  }
 
-.deck-page {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  transition: transform var(--transition-speed) var(--transition-timing),
-              opacity var(--transition-speed) ease;
-  transform: translateX(calc((var(--x, 0) - var(--active-x, 0)) * 100vw));
-  visibility: hidden;
-  pointer-events: none;
-}
+  .deck-page.is-active-page,
+  .deck-page[data-active="true"] {
+    visibility: visible;
+    pointer-events: auto;
+  }
 
-.deck-page.is-active-page,
-.deck-page[data-active="true"] {
-  visibility: visible;
-  pointer-events: auto;
-}
+  .slide {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 4rem 6rem;
+    opacity: 0;
+    pointer-events: none;
+    transform-style: preserve-3d;
+    transition: opacity var(--transition-speed) ease,
+                transform var(--transition-speed) var(--transition-timing);
+  }
 
-.slide {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding: 4rem 6rem;
-  opacity: 0;
-  pointer-events: none;
-  transform-style: preserve-3d;
-  transition: opacity var(--transition-speed) ease,
-              transform var(--transition-speed) var(--transition-timing);
-}
+  /* Primary slide styling and mild depth retreat in DETOUR mode */
+  .slide.slide-main {
+    transform: translateZ(0) scale(1);
+  }
 
-/* Primary slide styling and mild depth retreat in DETOUR mode */
-.slide.slide-main {
-  transform: translateZ(0) scale(1);
-}
+  #deck[data-mode="DETOUR"] .slide.slide-main,
+  .slide.slide-main.is-detour-parent {
+    transform: translateZ(-150px) scale(0.95);
+    opacity: 0;
+    pointer-events: none;
+  }
 
-#deck[data-mode="DETOUR"] .slide.slide-main {
-  transform: translateZ(-150px) scale(0.95);
-  opacity: 0;
-  pointer-events: none;
-}
+  /* Detour slide layout: scrubs horizontally relative to active z */
+  .slide.slide-detour {
+    transform: translateX(calc((var(--z, 1) - var(--active-z, 1)) * 100vw));
+    opacity: 0;
+    pointer-events: none;
+  }
 
-/* Detour slide layout: scrubs horizontally relative to active z */
-.slide.slide-detour {
-  transform: translateX(calc((var(--z, 1) - var(--active-z, 1)) * 100vw));
-  opacity: 0;
-  pointer-events: none;
-}
+  #deck[data-mode="MAIN"] .slide.slide-detour {
+    transform: translateZ(-150px) scale(0.95);
+    opacity: 0;
+    pointer-events: none;
+  }
 
-#deck[data-mode="MAIN"] .slide.slide-detour {
-  transform: translateZ(-150px) scale(0.95);
-  opacity: 0;
-  pointer-events: none;
-}
+  .slide.is-active,
+  .slide[data-active="true"] {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1) !important;
+  }
 
-.slide.is-active,
-.slide[data-active="true"] {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translate3d(0, 0, 0) scale(1) !important;
-}
+  .slide.slide-main.has-detour {
+    /* Detour availability is displayed cleanly by HUD & Orb indicators */
+  }
 
-.slide.slide-main.has-detour {
-  /* Detour availability is displayed cleanly by HUD indicator */
+  @media (prefers-reduced-motion: reduce) {
+    #deck,
+    .deck-section,
+    .deck-page,
+    .slide {
+      transition: none !important;
+    }
+  }
 }
 `.trim();
 
@@ -291,6 +309,7 @@ function resolveRootElement(input) {
  * @param {Element|string} rootElement - Root `#deck` element or container selector.
  * @param {object} [options={}] - Optional configuration.
  * @param {object} [options.slideMap] - Pre-built slide lookup map. If omitted, constructed via `loadDeckFromDOM(rootElement)`.
+ * @param {Document|object} [options.document] - Optional document override for style injection.
  * @param {boolean} [options.injectStyles=false] - Whether to automatically inject default CSS styles into document head.
  * @param {(event: object) => void} [options.onRender] - Optional callback executed on each render pass.
  * @returns {{ destroy: () => void } & (() => void)} Handle with callable `destroy()` method.
@@ -311,15 +330,29 @@ export function attachViewportRenderer(dispatcher, rootElement, options = {}) {
   }
 
   if (options.injectStyles) {
-    injectViewportStyles();
+    const targetDoc = options.document
+      || root.ownerDocument
+      || (typeof document !== 'undefined' ? document : null);
+    injectViewportStyles(targetDoc);
   }
 
   // Pre-annotate sections, pages, and slides with coordinate attributes
   initializeCoordinateMetadata(slideMap);
 
   let previousActiveSlide = null;
+  let previousDetourParent = null;
   let previousActiveSection = null;
   let previousActivePage = null;
+
+  function getSlideAt(y, x, z) {
+    if (typeof slideMap.getSlide === 'function') {
+      return slideMap.getSlide(y, x, z);
+    }
+    if (typeof slideMap.getSlideElement === 'function') {
+      return slideMap.getSlideElement(y, x, z);
+    }
+    return null;
+  }
 
   /**
    * State subscriber callback triggered on every state transition and initial hydration.
@@ -375,9 +408,7 @@ export function attachViewportRenderer(dispatcher, rootElement, options = {}) {
     }
 
     // 5. Update active Slide
-    const nextSlide = slideMap.getSlide ? slideMap.getSlide(y, x, z) : (
-      slideMap.getSlideElement ? slideMap.getSlideElement(y, x, z) : null
-    );
+    const nextSlide = getSlideAt(y, x, z);
 
     if (previousActiveSlide && previousActiveSlide !== nextSlide) {
       previousActiveSlide.classList?.remove('is-active');
@@ -387,6 +418,20 @@ export function attachViewportRenderer(dispatcher, rootElement, options = {}) {
       nextSlide.classList?.add('is-active');
       nextSlide.setAttribute?.('data-active', 'true');
       previousActiveSlide = nextSlide;
+    }
+
+    // 6. Mark parent .slide-main with .is-detour-parent during DETOUR mode
+    const nextDetourParent = (mode === 'DETOUR' || z > 0) ? getSlideAt(y, x, 0) : null;
+    if (previousDetourParent && previousDetourParent !== nextDetourParent) {
+      previousDetourParent.classList?.remove('is-detour-parent');
+      previousDetourParent.removeAttribute?.('data-detour-parent');
+    }
+    if (nextDetourParent) {
+      nextDetourParent.classList?.add('is-detour-parent');
+      nextDetourParent.setAttribute?.('data-detour-parent', 'true');
+      previousDetourParent = nextDetourParent;
+    } else {
+      previousDetourParent = null;
     }
 
     // Optional user callback
@@ -399,12 +444,33 @@ export function attachViewportRenderer(dispatcher, rootElement, options = {}) {
   let unsubscribe = dispatcher.subscribe(handleStateChange);
 
   /**
-   * Unsubscribes from the command dispatcher and cleans up references.
+   * Unsubscribes from the command dispatcher and cleans up stale element states and references.
    */
   const destroy = function destroy() {
     if (unsubscribe) {
       unsubscribe();
       unsubscribe = null;
+    }
+
+    if (previousActiveSlide) {
+      previousActiveSlide.classList?.remove('is-active');
+      previousActiveSlide.removeAttribute?.('data-active');
+      previousActiveSlide = null;
+    }
+    if (previousDetourParent) {
+      previousDetourParent.classList?.remove('is-detour-parent');
+      previousDetourParent.removeAttribute?.('data-detour-parent');
+      previousDetourParent = null;
+    }
+    if (previousActiveSection) {
+      previousActiveSection.classList?.remove('is-active-section');
+      previousActiveSection.removeAttribute?.('data-active');
+      previousActiveSection = null;
+    }
+    if (previousActivePage) {
+      previousActivePage.classList?.remove('is-active-page');
+      previousActivePage.removeAttribute?.('data-active');
+      previousActivePage = null;
     }
   };
 

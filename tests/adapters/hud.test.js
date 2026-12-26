@@ -13,7 +13,7 @@ import {
 } from '../../src/adapters/render/hud.js';
 
 import { loadDeckFromDOM } from '../../src/adapters/parsers/dom-loader.js';
-import { createCommandDispatcher } from '../../src/ports/input.js';
+import { createCommandDispatcher, COMMAND_TOGGLE_MENU } from '../../src/ports/input.js';
 import {
   createMockElement,
   createStandardMockDeckDOM
@@ -21,7 +21,7 @@ import {
 
 describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
   describe('Initial State Hydration & Accessibility', () => {
-    it('initializes accessibility attributes and renders initial coordinates in MAIN mode', () => {
+    it('initializes scoped accessibility attributes and renders initial coordinates in MAIN mode', () => {
       const deckElement = createStandardMockDeckDOM();
       const { topology } = loadDeckFromDOM(deckElement);
       const dispatcher = createCommandDispatcher(topology);
@@ -29,9 +29,10 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       const hudContainer = createMockElement('aside', { id: 'hud' });
       const renderer = attachHudRenderer(dispatcher, hudContainer);
 
-      // Accessibility attributes
-      assert.strictEqual(hudContainer.getAttribute('role'), 'status');
-      assert.strictEqual(hudContainer.getAttribute('aria-live'), 'polite');
+      // Container landmark (aria-live belongs strictly on .hud-coordinates, not whole #hud)
+      assert.strictEqual(hudContainer.getAttribute('role'), 'region');
+      assert.strictEqual(hudContainer.getAttribute('aria-live'), null);
+      assert.strictEqual(hudContainer.getAttribute('data-paraslides-ui'), 'true');
       assert.ok(hudContainer.classList.contains('paraslides-hud'));
 
       // Root dataset attributes
@@ -40,38 +41,73 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       assert.strictEqual(hudContainer.getAttribute('data-active-x'), '0');
       assert.strictEqual(hudContainer.getAttribute('data-active-z'), '0');
 
-      // Coordinate readout at (0, 0, 0)
+      // Coordinate readout at (0, 0, 0) carries aria-live="polite"
       const coordEl = hudContainer.querySelector('.hud-coordinates');
       assert.ok(coordEl);
+      assert.strictEqual(coordEl.getAttribute('aria-live'), 'polite');
+      assert.strictEqual(coordEl.getAttribute('role'), 'status');
       assert.strictEqual(coordEl.textContent, 'Col 1/2 · Row 1/3');
 
-      // Detour cue displays dimmed i at (0, 0, 0) since it has 0 detours
+      // Detour cue displays dimmed i with tabindex="-1" at (0, 0, 0) since it has 0 detours
       const cueEl = hudContainer.querySelector('.hud-detour-cue');
       assert.ok(cueEl);
       assert.strictEqual(cueEl.textContent, 'i');
       assert.strictEqual(cueEl.getAttribute('data-visible'), 'true');
       assert.ok(cueEl.classList.contains('is-disabled'));
       assert.strictEqual(cueEl.getAttribute('aria-disabled'), 'true');
+      assert.strictEqual(cueEl.getAttribute('tabindex'), '-1');
 
-      // Radar hints at (0, 0, 0): can only move Down and Right
+      // Radar hints are non-widget spans: visual classes + data-enabled, NO aria-disabled
       const hintUp = hudContainer.querySelector('.hud-hint-up');
       const hintDown = hudContainer.querySelector('.hud-hint-down');
       const hintLeft = hudContainer.querySelector('.hud-hint-left');
       const hintRight = hudContainer.querySelector('.hud-hint-right');
 
       assert.ok(hintUp.classList.contains('is-disabled'));
-      assert.strictEqual(hintUp.getAttribute('aria-disabled'), 'true');
+      assert.strictEqual(hintUp.getAttribute('data-enabled'), 'false');
+      assert.strictEqual(hintUp.getAttribute('aria-disabled'), null);
+      assert.strictEqual(hintUp.getAttribute('aria-hidden'), 'true');
 
       assert.ok(hintLeft.classList.contains('is-disabled'));
-      assert.strictEqual(hintLeft.getAttribute('aria-disabled'), 'true');
+      assert.strictEqual(hintLeft.getAttribute('aria-disabled'), null);
 
       assert.ok(hintDown.classList.contains('is-active'));
-      assert.strictEqual(hintDown.getAttribute('aria-disabled'), 'false');
+      assert.strictEqual(hintDown.getAttribute('data-enabled'), 'true');
+      assert.strictEqual(hintDown.getAttribute('aria-disabled'), null);
 
       assert.ok(hintRight.classList.contains('is-active'));
-      assert.strictEqual(hintRight.getAttribute('aria-disabled'), 'false');
+      assert.strictEqual(hintRight.getAttribute('data-enabled'), 'true');
+      assert.strictEqual(hintRight.getAttribute('aria-disabled'), null);
 
       renderer.destroy();
+    });
+
+    it('renders optional Menu button dispatching COMMAND_TOGGLE_MENU', () => {
+      const deckElement = createStandardMockDeckDOM();
+      const { topology } = loadDeckFromDOM(deckElement);
+      const dispatcher = createCommandDispatcher(topology);
+
+      let menuToggled = 0;
+      dispatcher.subscribe((ev) => {
+        if (ev.feedback?.toggleMenu) menuToggled++;
+      });
+
+      const hudContainer = createMockElement('aside', { id: 'hud' });
+      const renderer = attachHudRenderer(dispatcher, hudContainer);
+
+      const menuBtn = hudContainer.querySelector('.hud-menu-btn');
+      assert.ok(menuBtn);
+      assert.strictEqual(menuBtn.textContent, 'M');
+      menuBtn.click();
+      assert.strictEqual(menuToggled, 1);
+
+      renderer.destroy();
+
+      // Can be disabled via showMenuButton: false
+      const hudNoMenu = createMockElement('aside', { id: 'hud-no-menu' });
+      const r2 = attachHudRenderer(dispatcher, hudNoMenu, { showMenuButton: false });
+      assert.strictEqual(hudNoMenu.querySelector('.hud-menu-btn'), null);
+      r2.destroy();
     });
 
     it('reuses existing child elements if already present in container', () => {
@@ -105,19 +141,17 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       const hintRight = hudContainer.querySelector('.hud-hint-right');
       const hintLeft = hudContainer.querySelector('.hud-hint-left');
 
-      // Navigate to Section 1, Page 0 (1, 0, 0) - 0 detours
       dispatcher.dispatch('MOVE_DOWN');
       assert.strictEqual(cueEl.textContent, 'i');
       assert.strictEqual(cueEl.getAttribute('data-visible'), 'true');
       assert.ok(cueEl.classList.contains('is-disabled'));
       assert.strictEqual(cueEl.getAttribute('aria-disabled'), 'true');
+      assert.strictEqual(cueEl.getAttribute('tabindex'), '-1');
 
-      // Prev section wrapping cue: at (1, 0, 0) hintLeft should show ↰
       assert.strictEqual(hintLeft.textContent, '↰');
       assert.ok(hintLeft.classList.contains('is-active'));
       assert.ok(hintLeft.classList.contains('is-wrap-hint'));
 
-      // Lookahead indicators are removed
       assert.strictEqual(hintRight.classList.contains('has-detour-lookahead'), false);
       assert.strictEqual(hintLeft.classList.contains('has-detour-lookahead'), false);
 
@@ -128,14 +162,15 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       assert.strictEqual(cueEl.classList.contains('is-disabled'), false);
       assert.strictEqual(cueEl.textContent, 'i');
       assert.strictEqual(cueEl.getAttribute('aria-disabled'), 'false');
+      assert.strictEqual(cueEl.getAttribute('tabindex'), '0');
 
-      // Navigate to Page 2 (1, 2, 0) - 0 detours (last page of Section 1)
+      // Navigate to Page 2 (1, 2, 0) - 0 detours
       dispatcher.dispatch('MOVE_RIGHT');
       assert.strictEqual(cueEl.textContent, 'i');
       assert.ok(cueEl.classList.contains('is-disabled'));
       assert.strictEqual(cueEl.getAttribute('aria-disabled'), 'true');
+      assert.strictEqual(cueEl.getAttribute('tabindex'), '-1');
 
-      // Next section wrapping cue: at (1, 2, 0) hintRight should show ↳
       assert.strictEqual(hintRight.textContent, '↳');
       assert.ok(hintRight.classList.contains('is-active'));
       assert.ok(hintRight.classList.contains('is-wrap-hint'));
@@ -160,7 +195,6 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       const hintLeft = hudContainer.querySelector('.hud-hint-left');
       const hintRight = hudContainer.querySelector('.hud-hint-right');
 
-      // Move to page with detours: (1, 1, 0)
       dispatcher.dispatch('MOVE_DOWN');
       dispatcher.dispatch('MOVE_RIGHT');
 
@@ -168,7 +202,6 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       assert.strictEqual(cueEl.textContent, 'i');
       assert.ok(cueEl.classList.contains('is-active'));
 
-      // Enter Detour Mode
       dispatcher.dispatch('ENTER_DETOUR');
 
       assert.strictEqual(hudContainer.getAttribute('data-mode'), 'DETOUR');
@@ -177,25 +210,20 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       assert.strictEqual(cueEl.textContent, 'o');
       assert.ok(cueEl.classList.contains('is-active'));
       assert.strictEqual(cueEl.getAttribute('aria-disabled'), 'false');
+      assert.strictEqual(cueEl.getAttribute('tabindex'), '0');
 
-      // Vertical radar directions strictly locked/disabled in detour mode
       assert.ok(hintUp.classList.contains('is-disabled'));
       assert.ok(hintDown.classList.contains('is-disabled'));
-
-      // At z = 1, can scrub right but not left
       assert.ok(hintLeft.classList.contains('is-disabled'));
       assert.ok(hintRight.classList.contains('is-active'));
 
-      // Scrub forward to z = 2
       dispatcher.dispatch('MOVE_RIGHT');
 
       assert.strictEqual(coordEl.textContent, 'Col 2/3 · Dep 2/2');
       assert.strictEqual(hudContainer.getAttribute('data-active-z'), '2');
-      // At z = 2 (max), can scrub left but not right
       assert.ok(hintLeft.classList.contains('is-active'));
       assert.ok(hintRight.classList.contains('is-disabled'));
 
-      // Exit detour mode
       dispatcher.dispatch('EXIT_DETOUR');
 
       assert.strictEqual(hudContainer.getAttribute('data-mode'), 'MAIN');
@@ -225,7 +253,7 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       renderer.destroy();
     });
 
-    it('allows entering and exiting detour via clicking detour cue button', () => {
+    it('allows entering and exiting detour via clicking or pressing Enter/Space on detour cue button', () => {
       const deckElement = createStandardMockDeckDOM();
       const { topology } = loadDeckFromDOM(deckElement);
       const dispatcher = createCommandDispatcher(topology);
@@ -235,23 +263,41 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
 
       const cueEl = hudContainer.querySelector('.hud-detour-cue');
 
-      // At (0, 0, 0) clicking disabled i is a no-op
       cueEl.dispatchEvent({ type: 'click' });
       assert.strictEqual(hudContainer.getAttribute('data-mode'), 'MAIN');
 
-      // Navigate to (1, 1, 0) where detours exist
       dispatcher.dispatch('MOVE_DOWN');
       dispatcher.dispatch('MOVE_RIGHT');
 
-      // Click active i button
-      cueEl.dispatchEvent({ type: 'click' });
+      // Keyboard Enter enters detour and stops propagation
+      let prevented = false;
+      let stopped = false;
+      cueEl.dispatchEvent({
+        type: 'keydown',
+        key: 'Enter',
+        preventDefault: () => { prevented = true; },
+        stopPropagation: () => { stopped = true; }
+      });
+      assert.strictEqual(prevented, true);
+      assert.strictEqual(stopped, true);
       assert.strictEqual(hudContainer.getAttribute('data-mode'), 'DETOUR');
       assert.strictEqual(cueEl.textContent, 'o');
 
-      // Click active o button to return
-      cueEl.dispatchEvent({ type: 'click' });
+      // Keyboard Space exits detour
+      cueEl.dispatchEvent({
+        type: 'keydown',
+        key: ' ',
+        preventDefault: () => {},
+        stopPropagation: () => {}
+      });
       assert.strictEqual(hudContainer.getAttribute('data-mode'), 'MAIN');
       assert.strictEqual(cueEl.textContent, 'i');
+
+      // Click still works
+      cueEl.dispatchEvent({ type: 'click' });
+      assert.strictEqual(hudContainer.getAttribute('data-mode'), 'DETOUR');
+      cueEl.dispatchEvent({ type: 'click' });
+      assert.strictEqual(hudContainer.getAttribute('data-mode'), 'MAIN');
 
       renderer.destroy();
     });
@@ -266,7 +312,6 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       const hudContainer = createMockElement('aside', { id: 'hud' });
       const renderer = attachHudRenderer(dispatcher, hudContainer, { pulseDuration: 200 });
 
-      // Navigate to detour
       dispatcher.dispatch('MOVE_DOWN');
       dispatcher.dispatch('MOVE_RIGHT');
       dispatcher.dispatch('ENTER_DETOUR');
@@ -274,19 +319,16 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       assert.strictEqual(hudContainer.classList.contains('is-locked-pulse'), false);
       assert.strictEqual(hudContainer.getAttribute('data-locked-attempt'), null);
 
-      // Attempt MOVE_DOWN (locked)
       dispatcher.dispatch('MOVE_DOWN');
 
       assert.ok(hudContainer.classList.contains('is-locked-pulse'));
       assert.strictEqual(hudContainer.getAttribute('data-locked-attempt'), 'true');
 
-      // Valid horizontal scrub clears locked pulse immediately
       dispatcher.dispatch('MOVE_RIGHT');
 
       assert.strictEqual(hudContainer.classList.contains('is-locked-pulse'), false);
       assert.strictEqual(hudContainer.getAttribute('data-locked-attempt'), null);
 
-      // Attempt MOVE_UP (locked)
       dispatcher.dispatch('MOVE_UP');
 
       assert.ok(hudContainer.classList.contains('is-locked-pulse'));
@@ -307,11 +349,9 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       dispatcher.dispatch('MOVE_RIGHT');
       dispatcher.dispatch('ENTER_DETOUR');
 
-      // Trigger lock attempt
       dispatcher.dispatch('MOVE_DOWN');
       assert.ok(hudContainer.classList.contains('is-locked-pulse'));
 
-      // Wait for pulse timeout
       await new Promise((resolve) => setTimeout(resolve, 80));
 
       assert.strictEqual(hudContainer.classList.contains('is-locked-pulse'), false);
@@ -335,11 +375,9 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
 
       renderer.destroy();
 
-      // Dispatching after destroy should not update HUD
       dispatcher.dispatch('MOVE_RIGHT');
       assert.strictEqual(coordEl.textContent, 'Col 1/2 · Row 1/3');
 
-      // Multiple destroy calls are idempotent
       assert.doesNotThrow(() => renderer.destroy());
       assert.doesNotThrow(() => renderer());
     });
@@ -364,8 +402,11 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
   });
 
   describe('CSS Styles & Helpers', () => {
-    it('exports HUD_BASE_STYLES with essential floating and animation selectors', () => {
+    it('exports layered HUD_BASE_STYLES using semantic tokens, dock rules, and reduced motion', () => {
       assert.ok(HUD_BASE_STYLES);
+      assert.ok(HUD_BASE_STYLES.includes('@layer paraslides-base'));
+      assert.ok(!HUD_BASE_STYLES.includes(':root'));
+      assert.ok(HUD_BASE_STYLES.includes('.paraslides-dock'));
       assert.ok(HUD_BASE_STYLES.includes('.paraslides-hud'));
       assert.ok(HUD_BASE_STYLES.includes('.hud-coordinates'));
       assert.ok(HUD_BASE_STYLES.includes('.hud-detour-cue'));
@@ -373,6 +414,10 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       assert.ok(HUD_BASE_STYLES.includes('.is-locked-pulse'));
       assert.ok(HUD_BASE_STYLES.includes('--hud-accent'));
       assert.ok(HUD_BASE_STYLES.includes('--hud-accent-detour'));
+      assert.ok(HUD_BASE_STYLES.includes('--hud-lock-color'));
+      assert.ok(HUD_BASE_STYLES.includes('color-mix('));
+      assert.ok(HUD_BASE_STYLES.includes('var(--z-dock, 1000)'));
+      assert.ok(HUD_BASE_STYLES.includes('prefers-reduced-motion: reduce'));
     });
 
     it('injectHudStyles appends style element to document head', () => {
@@ -399,7 +444,6 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       assert.strictEqual(appended.length, 1);
       assert.strictEqual(appended[0], styleEl);
 
-      // Re-injection returns existing element without creating duplicate
       mockDoc.getElementById = (id) => (id === 'paraslides-hud-styles' ? styleEl : null);
       const secondCall = injectHudStyles(mockDoc);
       assert.strictEqual(secondCall, styleEl);
@@ -429,7 +473,6 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       assert.strictEqual(renderer.isVisible(), true);
       assert.strictEqual(hudContainer.classList.contains('is-hidden'), false);
 
-      // Dispatch TOGGLE_HUD
       dispatcher.dispatch('TOGGLE_HUD');
 
       assert.strictEqual(renderer.isVisible(), false);
@@ -437,7 +480,6 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       assert.strictEqual(hudContainer.getAttribute('data-hidden'), 'true');
       assert.strictEqual(visibleEvent, false);
 
-      // Dispatch TOGGLE_HUD again to restore
       dispatcher.dispatch('TOGGLE_HUD');
 
       assert.strictEqual(renderer.isVisible(), true);
@@ -445,7 +487,6 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       assert.strictEqual(hudContainer.getAttribute('data-hidden'), null);
       assert.strictEqual(visibleEvent, true);
 
-      // Methods show/hide
       renderer.hide();
       assert.strictEqual(renderer.isVisible(), false);
       renderer.show();

@@ -1,9 +1,9 @@
-import test, { describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { attachMapMode, injectMapStyles, MAP_BASE_STYLES } from '../../src/adapters/render/map-mode.js';
 import { createDeckTopology } from '../../src/core/model.js';
-import { createCommandDispatcher } from '../../src/ports/input.js';
-import { COMMAND_TOGGLE_MAP } from '../../src/core/navigator.js';
+import { createCommandDispatcher, COMMAND_TOGGLE_MAP } from '../../src/ports/input.js';
+import { createUICoordinator } from '../../src/ports/ui.js';
 import { createMockDeck } from '../fixtures/deck-fixture.js';
 import { createMockElement } from '../fixtures/mock-dom.js';
 
@@ -11,7 +11,7 @@ describe('Overview / Map Mode Adapter (src/adapters/render/map-mode.js)', () => 
   const topology = createDeckTopology(createMockDeck());
 
   describe('Initialization & Overlay Structure', () => {
-    it('creates #paraslides-map container with accessibility attributes', () => {
+    it('creates #paraslides-map container with accessibility and data-paraslides-ui attributes', () => {
       const root = createMockElement('div', { id: 'deck' });
       const dispatcher = createCommandDispatcher(topology);
       const mapMode = attachMapMode(dispatcher, root);
@@ -21,11 +21,25 @@ describe('Overview / Map Mode Adapter (src/adapters/render/map-mode.js)', () => 
       assert.ok(overlay);
       assert.equal(overlay.getAttribute('role'), 'dialog');
       assert.equal(overlay.getAttribute('aria-modal'), 'true');
+      assert.equal(overlay.getAttribute('aria-hidden'), 'true');
+      assert.equal(overlay.getAttribute('data-paraslides-ui'), 'true');
 
       mapMode.destroy();
     });
 
-    it('injectMapStyles appends stylesheet to document head', () => {
+    it('preserves pre-existing #paraslides-map element on destroy when not created by adapter', () => {
+      const root = createMockElement('div', { id: 'deck' });
+      const preExisting = createMockElement('div', { id: 'paraslides-map' });
+      root.appendChild(preExisting);
+      const dispatcher = createCommandDispatcher(topology);
+
+      const mapMode = attachMapMode(dispatcher, root);
+      mapMode.destroy();
+
+      assert.strictEqual(root.querySelector('#paraslides-map'), preExisting);
+    });
+
+    it('injectMapStyles appends layered semantic stylesheet with zero hardcoded hex colors', () => {
       const appended = [];
       const mockDoc = {
         createElement: (tag) => ({ tagName: tag, id: '', textContent: '' }),
@@ -34,16 +48,32 @@ describe('Overview / Map Mode Adapter (src/adapters/render/map-mode.js)', () => 
       const styleEl = injectMapStyles(mockDoc);
       assert.ok(styleEl);
       assert.equal(appended.length, 1);
+      assert.ok(MAP_BASE_STYLES.includes('@layer paraslides-base'));
       assert.ok(MAP_BASE_STYLES.includes('#paraslides-map'));
+      assert.ok(MAP_BASE_STYLES.includes('var(--z-map, 2000)'));
+      assert.ok(MAP_BASE_STYLES.includes('var(--surface-panel'));
+      assert.ok(MAP_BASE_STYLES.includes('var(--surface-card)'));
+      assert.ok(MAP_BASE_STYLES.includes('var(--accent-detour)'));
+      assert.ok(MAP_BASE_STYLES.includes('prefers-reduced-motion: reduce'));
+      assert.strictEqual(/#[0-9a-f]{3,8}\b/i.test(MAP_BASE_STYLES), false, 'MAP_BASE_STYLES must contain zero hardcoded hex colors');
+      assert.strictEqual(/rgba?\(/i.test(MAP_BASE_STYLES), false, 'MAP_BASE_STYLES must contain zero hardcoded rgba() colors');
     });
   });
 
-  describe('Open, Close, and Toggle Operations', () => {
-    it('opens, closes, and toggles overlay state', () => {
+  describe('Open, Close, Focus Management, and Coordinator Integration', () => {
+    it('toggles aria-hidden, restores previous focus, and invokes onToggle', () => {
       const root = createMockElement('div', { id: 'deck' });
+      let restoredFocus = false;
+      const priorEl = { focus: () => { restoredFocus = true; } };
+      const mockDoc = {
+        activeElement: priorEl,
+        head: createMockElement('head')
+      };
+
       const dispatcher = createCommandDispatcher(topology);
       let toggledState = null;
       const mapMode = attachMapMode(dispatcher, root, {
+        document: mockDoc,
         onToggle: (open) => {
           toggledState = open;
         }
@@ -52,17 +82,20 @@ describe('Overview / Map Mode Adapter (src/adapters/render/map-mode.js)', () => 
       const overlay = root.querySelector('#paraslides-map');
 
       assert.equal(mapMode.isOpen(), false);
-      assert.equal(overlay.getAttribute('data-open'), null);
+      assert.equal(overlay.getAttribute('aria-hidden'), 'true');
 
       mapMode.open();
       assert.equal(mapMode.isOpen(), true);
       assert.equal(overlay.getAttribute('data-open'), 'true');
+      assert.equal(overlay.getAttribute('aria-hidden'), 'false');
       assert.ok(overlay.classList.contains('is-open'));
       assert.equal(toggledState, true);
 
       mapMode.close();
       assert.equal(mapMode.isOpen(), false);
       assert.equal(overlay.getAttribute('data-open'), 'false');
+      assert.equal(overlay.getAttribute('aria-hidden'), 'true');
+      assert.equal(restoredFocus, true);
       assert.equal(toggledState, false);
 
       mapMode.toggle();
@@ -70,6 +103,35 @@ describe('Overview / Map Mode Adapter (src/adapters/render/map-mode.js)', () => 
 
       mapMode.toggle();
       assert.equal(mapMode.isOpen(), false);
+
+      mapMode.destroy();
+    });
+
+    it('integrates with uiCoordinator and auto-closes when another exclusive overlay opens', () => {
+      const root = createMockElement('div', { id: 'deck' });
+      const dispatcher = createCommandDispatcher(topology);
+      const uiCoordinator = createUICoordinator();
+      const mapMode = attachMapMode(dispatcher, root, { uiCoordinator });
+
+      mapMode.open();
+      assert.equal(mapMode.isOpen(), true);
+      assert.equal(uiCoordinator.isOverlayOpen('map'), true);
+      assert.equal(uiCoordinator.isInputSuspended(), true);
+
+      // Opening menu overlay automatically closes map
+      uiCoordinator.openOverlay('menu');
+      assert.equal(mapMode.isOpen(), false);
+      assert.equal(uiCoordinator.isOverlayOpen('map'), false);
+      assert.equal(uiCoordinator.isOverlayOpen('menu'), true);
+
+      // Opening map again closes menu
+      mapMode.open();
+      assert.equal(mapMode.isOpen(), true);
+      assert.equal(uiCoordinator.isOverlayOpen('map'), true);
+      assert.equal(uiCoordinator.isOverlayOpen('menu'), false);
+
+      mapMode.close();
+      assert.equal(uiCoordinator.isOverlayOpen('map'), false);
 
       mapMode.destroy();
     });
@@ -91,7 +153,7 @@ describe('Overview / Map Mode Adapter (src/adapters/render/map-mode.js)', () => 
     });
   });
 
-  describe('2D Grid Matrix & Slide Selection', () => {
+  describe('2D Grid Matrix & Delegated Slide Selection', () => {
     it('renders sections, page cards, detour badges, and active state highlights', () => {
       const root = createMockElement('div', { id: 'deck' });
       const dispatcher = createCommandDispatcher(topology);
@@ -102,23 +164,17 @@ describe('Overview / Map Mode Adapter (src/adapters/render/map-mode.js)', () => 
       const overlay = root.querySelector('#paraslides-map');
       assert.ok(overlay);
 
-      // Section titles
       const sectionTitles = overlay.querySelectorAll('.paraslides-map-section-title');
       assert.equal(sectionTitles.length, 3);
       assert.equal(sectionTitles[0].textContent, 'Section 0: Introduction');
       assert.equal(sectionTitles[1].textContent, 'Section 1: Architecture Deep Dive');
 
-      // Cards
       const cards = overlay.querySelectorAll('.paraslides-map-card');
-      // Section 0 has 2 pages, Section 1 has 3 pages, Section 2 has 1 page = 6 cards total
       assert.equal(cards.length, 6);
 
-      // Card 0 at (0, 0) is initial active slide
       assert.ok(cards[0].classList.contains('is-active-card'));
       assert.equal(cards[0].getAttribute('data-active'), 'true');
 
-      // Page (1, 1) has 2 detours -> should have detour stack and badge
-      // Cards order: (0,0), (0,1), (1,0), (1,1), (1,2), (2,0)
       const detourCard = cards[3];
       assert.equal(detourCard.getAttribute('data-y'), '1');
       assert.equal(detourCard.getAttribute('data-x'), '1');
@@ -131,7 +187,7 @@ describe('Overview / Map Mode Adapter (src/adapters/render/map-mode.js)', () => 
       mapMode.destroy();
     });
 
-    it('clicking on a page card dispatches NAVIGATE_TO and closes map', () => {
+    it('delegates click on page card (or its inner title) to dispatch NAVIGATE_TO and close map', () => {
       const root = createMockElement('div', { id: 'deck' });
       const dispatcher = createCommandDispatcher(topology);
       const mapMode = attachMapMode(dispatcher, root);
@@ -144,20 +200,24 @@ describe('Overview / Map Mode Adapter (src/adapters/render/map-mode.js)', () => 
       const overlay = root.querySelector('#paraslides-map');
       const cards = overlay.querySelectorAll('.paraslides-map-card');
 
-      // Click card for Section 1, Page 2
       const targetCard = cards[4];
       assert.equal(targetCard.getAttribute('data-y'), '1');
       assert.equal(targetCard.getAttribute('data-x'), '2');
 
       targetCard.click();
 
-      // Core state updated
       const state = dispatcher.getState();
       assert.equal(state.y, 1);
       assert.equal(state.x, 2);
       assert.equal(state.z, 0);
+      assert.equal(mapMode.isOpen(), false);
 
-      // Map automatically closed
+      // Also verify bubbling from nested title inside card
+      mapMode.open();
+      const nestedTitle = overlay.querySelectorAll('.paraslides-map-card')[1].querySelector('.paraslides-map-card-title');
+      nestedTitle.click();
+      assert.equal(dispatcher.getState().y, 0);
+      assert.equal(dispatcher.getState().x, 1);
       assert.equal(mapMode.isOpen(), false);
 
       mapMode.destroy();
@@ -208,6 +268,7 @@ describe('Overview / Map Mode Adapter (src/adapters/render/map-mode.js)', () => 
       target.dispatchEvent({
         type: 'keydown',
         key,
+        target: extra.target || null,
         ctrlKey: Boolean(extra.ctrlKey),
         metaKey: Boolean(extra.metaKey),
         altKey: Boolean(extra.altKey),
@@ -227,35 +288,27 @@ describe('Overview / Map Mode Adapter (src/adapters/render/map-mode.js)', () => 
       mapMode.open();
       assert.deepEqual(mapMode.getSelected(), { y: 0, x: 0 });
 
-      // Move right within Section 0 (2 pages: index 0 and 1)
       pressKey(keyTarget, 'l');
       assert.deepEqual(mapMode.getSelected(), { y: 0, x: 1 });
 
-      // Moving right at edge of section 0 does NOT wrap to section 1
       pressKey(keyTarget, 'l');
       assert.deepEqual(mapMode.getSelected(), { y: 0, x: 1 });
 
-      // Move down to Section 1 (3 pages)
       pressKey(keyTarget, 'j');
       assert.deepEqual(mapMode.getSelected(), { y: 1, x: 1 });
 
-      // Move right to Section 1, page 2
       pressKey(keyTarget, 'l');
       assert.deepEqual(mapMode.getSelected(), { y: 1, x: 2 });
 
-      // Move down to Section 2 (only 1 page, index 0): x is clamped to 0
       pressKey(keyTarget, 'j');
       assert.deepEqual(mapMode.getSelected(), { y: 2, x: 0 });
 
-      // Move down at bottom edge remains at section 2
       pressKey(keyTarget, 'j');
       assert.deepEqual(mapMode.getSelected(), { y: 2, x: 0 });
 
-      // Move up back to Section 1
       pressKey(keyTarget, 'k');
       assert.deepEqual(mapMode.getSelected(), { y: 1, x: 0 });
 
-      // Moving left at start of row does NOT wrap to previous row
       pressKey(keyTarget, 'h');
       assert.deepEqual(mapMode.getSelected(), { y: 1, x: 0 });
 
@@ -270,24 +323,19 @@ describe('Overview / Map Mode Adapter (src/adapters/render/map-mode.js)', () => 
 
       mapMode.open();
 
-      // Jump to last page of current section with $
       pressKey(keyTarget, '$');
       assert.deepEqual(mapMode.getSelected(), { y: 0, x: 1 });
 
-      // Jump to start of row with 0
       pressKey(keyTarget, '0');
       assert.deepEqual(mapMode.getSelected(), { y: 0, x: 0 });
 
-      // Jump to bottom section with G
       pressKey(keyTarget, 'G');
       assert.deepEqual(mapMode.getSelected(), { y: 2, x: 0 });
 
-      // Jump to top section with gg
       pressKey(keyTarget, 'g');
       pressKey(keyTarget, 'g');
       assert.deepEqual(mapMode.getSelected(), { y: 0, x: 0 });
 
-      // Move down with count prefix: 2j -> Section 2
       pressKey(keyTarget, '2');
       pressKey(keyTarget, 'j');
       assert.deepEqual(mapMode.getSelected(), { y: 2, x: 0 });
@@ -295,39 +343,32 @@ describe('Overview / Map Mode Adapter (src/adapters/render/map-mode.js)', () => 
       mapMode.destroy();
     });
 
-    it('confirms selection and updates core state with Enter and Space', () => {
+    it('confirms focused or selected card on Enter and Space', () => {
       const root = createMockElement('div', { id: 'deck' });
       const keyTarget = createMockEventTarget();
       const dispatcher = createCommandDispatcher(topology);
       const mapMode = attachMapMode(dispatcher, root, { keyTarget });
 
-      assert.equal(dispatcher.getState().y, 0);
-      assert.equal(dispatcher.getState().x, 0);
-
       mapMode.open();
-      // Navigate to (1, 2)
       pressKey(keyTarget, 'j');
       pressKey(keyTarget, '2');
       pressKey(keyTarget, 'l');
       assert.deepEqual(mapMode.getSelected(), { y: 1, x: 2 });
 
-      // While in map mode, core state is NOT changed yet
       assert.equal(dispatcher.getState().y, 0);
 
-      // Confirm with Enter
       pressKey(keyTarget, 'Enter');
 
-      // Core state updated to selected slide and map is closed
       assert.equal(dispatcher.getState().y, 1);
       assert.equal(dispatcher.getState().x, 2);
       assert.equal(mapMode.isOpen(), false);
 
-      // Re-open and confirm with Space
+      // Confirm a specifically focused card via event.target on Space
       mapMode.open();
-      pressKey(keyTarget, 'k'); // Move to (0, 1) - clamped to 1
-      assert.deepEqual(mapMode.getSelected(), { y: 0, x: 1 });
+      const overlay = root.querySelector('#paraslides-map');
+      const card01 = overlay.querySelectorAll('.paraslides-map-card')[1];
+      pressKey(keyTarget, ' ', { target: card01 });
 
-      pressKey(keyTarget, ' ');
       assert.equal(dispatcher.getState().y, 0);
       assert.equal(dispatcher.getState().x, 1);
       assert.equal(mapMode.isOpen(), false);
@@ -342,19 +383,15 @@ describe('Overview / Map Mode Adapter (src/adapters/render/map-mode.js)', () => 
       const mapMode = attachMapMode(dispatcher, root, { keyTarget });
 
       mapMode.open();
-      // Move around
       pressKey(keyTarget, 'j');
       pressKey(keyTarget, 'l');
       assert.deepEqual(mapMode.getSelected(), { y: 1, x: 1 });
 
-      // Abort with Escape
       pressKey(keyTarget, 'Escape');
       assert.equal(mapMode.isOpen(), false);
-      // Core state was never modified
       assert.equal(dispatcher.getState().y, 0);
       assert.equal(dispatcher.getState().x, 0);
 
-      // Re-open, move, and abort with m
       mapMode.open();
       pressKey(keyTarget, 'j');
       pressKey(keyTarget, 'm');

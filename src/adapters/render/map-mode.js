@@ -5,202 +5,227 @@
  * Implements a zoomed-out 2D matrix view of all sections and pages:
  * - Visually flags pages that have attached detour sequences.
  * - Highlights active slide coordinate (y, x).
- * - Clicking or activating any slide cell directly navigates core state to that page and closes the map.
- * - Reacts to COMMAND_TOGGLE_MAP ('m' / 'Space') and 'Escape'.
+ * - Uses delegated click handling on `.paraslides-map-grid` for O(1) listener overhead.
+ * - Integrates with optional UI Coordinator Port (`openOverlay('map')` / `closeOverlay('map')`).
+ * - Manages `aria-hidden`, dialog focus, and previous `activeElement` focus restoration.
+ * - Zero hardcoded colors; themed via semantic tokens inside `@layer paraslides-base`.
  *
  * Pure ES module with zero external runtime dependencies.
  */
 
-import { COMMAND_NAVIGATE_TO } from '../../core/navigator.js';
+import { COMMAND_NAVIGATE_TO } from '../../ports/input.js';
 import { getSectionCount, getPageCount, getZMax, getSection, getPage } from '../../core/model.js';
 
 /**
  * Base stylesheet for the 2D Overview Map Mode overlay.
- * Conforms to the project visual aesthetic and accessibility standards.
+ * Uses semantic theme tokens exclusively inside `@layer paraslides-base`.
  *
  * @constant {string}
  */
 export const MAP_BASE_STYLES = `
-#paraslides-map,
-.paraslides-map-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 2000;
-  display: flex;
-  flex-direction: column;
-  background-color: rgba(18, 20, 26, 0.94);
-  color: #eef0f6;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  padding: 2.5rem;
-  box-sizing: border-box;
-  opacity: 0;
-  pointer-events: none;
-  visibility: hidden;
-  transition: opacity 0.25s ease, visibility 0.25s ease;
-  overflow-y: auto;
-}
+@layer paraslides-base {
+  #paraslides-map,
+  .paraslides-map-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-map, 2000);
+    display: flex;
+    flex-direction: column;
+    background-color: color-mix(in srgb, var(--surface-panel, var(--bg-main)) 94%, transparent);
+    color: var(--fg-main);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    padding: 2.5rem;
+    box-sizing: border-box;
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition: opacity 0.25s ease, visibility 0.25s ease;
+    overflow-y: auto;
+  }
 
-#paraslides-map.is-open,
-.paraslides-map-overlay.is-open,
-#paraslides-map[data-open="true"],
-.paraslides-map-overlay[data-open="true"] {
-  opacity: 1;
-  pointer-events: auto;
-  visibility: visible;
-}
+  #paraslides-map.is-open,
+  .paraslides-map-overlay.is-open,
+  #paraslides-map[data-open="true"],
+  .paraslides-map-overlay[data-open="true"] {
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
+  }
 
-.paraslides-map-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 2rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  padding-bottom: 1rem;
-}
+  .paraslides-map-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--border-subtle);
+    padding-bottom: 1rem;
+  }
 
-.paraslides-map-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  margin: 0;
-}
+  .paraslides-map-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0;
+    color: var(--fg-main);
+  }
 
-.paraslides-map-help {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.85rem;
-  color: rgba(255, 255, 255, 0.6);
-}
+  .paraslides-map-help {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-size: 0.85rem;
+    color: var(--fg-muted);
+  }
 
-.paraslides-map-close-btn {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #eef0f6;
-  font-size: 1.25rem;
-  line-height: 1;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 6px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.15s ease;
-}
+  .paraslides-map-close-btn {
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    color: var(--fg-main);
+    font-size: 1.25rem;
+    line-height: 1;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
 
-.paraslides-map-close-btn:hover {
-  background: rgba(255, 255, 255, 0.25);
-}
+  .paraslides-map-close-btn:hover,
+  .paraslides-map-close-btn:focus-visible {
+    background: var(--surface-hover, color-mix(in srgb, var(--surface-card) 80%, var(--fg-main)));
+    border-color: var(--accent-main);
+    outline: none;
+  }
 
-.paraslides-map-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
-}
+  .paraslides-map-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+  }
 
-.paraslides-map-section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
+  .paraslides-map-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
 
-.paraslides-map-section-title {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #5c9eff;
-  margin: 0;
-}
+  .paraslides-map-section-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--accent-main);
+    margin: 0;
+  }
 
-.paraslides-map-pages {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.25rem;
-}
+  .paraslides-map-pages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+  }
 
-.paraslides-map-card {
-  position: relative;
-  width: 13rem;
-  height: 8rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 8px;
-  padding: 1rem;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  cursor: pointer;
-  text-align: left;
-  color: inherit;
-  font-family: inherit;
-  transition: transform 0.2s cubic-bezier(0.25, 1, 0.5, 1),
-              border-color 0.2s ease,
-              box-shadow 0.2s ease,
-              background-color 0.2s ease;
-  user-select: none;
-}
+  .paraslides-map-card {
+    position: relative;
+    width: 13rem;
+    height: 8rem;
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 1rem;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    cursor: pointer;
+    text-align: left;
+    color: inherit;
+    font-family: inherit;
+    transition: transform 0.2s cubic-bezier(0.25, 1, 0.5, 1),
+                border-color 0.2s ease,
+                box-shadow 0.2s ease,
+                background-color 0.2s ease;
+    user-select: none;
+  }
 
-.paraslides-map-card:hover {
-  transform: translateY(-3px);
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.35);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-}
+  .paraslides-map-card:hover,
+  .paraslides-map-card:focus-visible {
+    transform: translateY(-3px);
+    background: var(--surface-hover, color-mix(in srgb, var(--surface-card) 85%, var(--accent-main)));
+    border-color: var(--border-muted, var(--accent-main));
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--surface-panel) 60%, transparent);
+    outline: none;
+  }
 
-.paraslides-map-card.is-active-card,
-.paraslides-map-card.is-selected-card,
-.paraslides-map-card[data-active="true"],
-.paraslides-map-card[data-selected="true"] {
-  border-color: #5c9eff;
-  box-shadow: 0 0 0 2px rgba(92, 158, 255, 0.4), 0 8px 20px rgba(0, 0, 0, 0.4);
-  background: rgba(92, 158, 255, 0.12);
-}
+  .paraslides-map-card.is-active-card,
+  .paraslides-map-card.is-selected-card,
+  .paraslides-map-card[data-active="true"],
+  .paraslides-map-card[data-selected="true"] {
+    border-color: var(--accent-main);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-main) 45%, transparent),
+                0 8px 20px color-mix(in srgb, var(--surface-panel) 50%, transparent);
+    background: color-mix(in srgb, var(--accent-main) 14%, var(--surface-card));
+  }
 
-.paraslides-map-card-number {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.5);
-  font-weight: 600;
-}
+  .paraslides-map-card-number {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.75rem;
+    color: var(--fg-muted);
+    font-weight: 600;
+  }
 
-.paraslides-map-card-title {
-  font-size: 0.9rem;
-  font-weight: 600;
-  line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
+  .paraslides-map-card-title {
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
 
-.paraslides-map-card.has-detour-stack::before {
-  content: "";
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 100%;
-  height: 100%;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 140, 92, 0.35);
-  background: rgba(255, 140, 92, 0.05);
-  z-index: -1;
-  pointer-events: none;
-}
+  .paraslides-map-card.has-detour-stack::before {
+    content: "";
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 100%;
+    height: 100%;
+    border-radius: 8px;
+    border: 1px solid color-mix(in srgb, var(--accent-detour) 45%, transparent);
+    background: color-mix(in srgb, var(--accent-detour) 8%, transparent);
+    z-index: -1;
+    pointer-events: none;
+  }
 
-.paraslides-map-detour-badge {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.15rem 0.45rem;
-  border-radius: 4px;
-  background: rgba(255, 140, 92, 0.2);
-  color: #ff8c5c;
-  font-size: 0.75rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-weight: 600;
+  .paraslides-map-detour-badge {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--accent-detour) 20%, transparent);
+    color: var(--accent-detour);
+    font-size: 0.75rem;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-weight: 600;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #paraslides-map,
+    .paraslides-map-overlay,
+    .paraslides-map-close-btn,
+    .paraslides-map-card {
+      transition: none;
+    }
+
+    .paraslides-map-card:hover,
+    .paraslides-map-card:focus-visible {
+      transform: none;
+    }
+  }
 }
 `.trim();
 
@@ -229,7 +254,8 @@ export function injectMapStyles(target = (typeof document !== 'undefined' ? docu
 }
 
 /**
- * Creates a lightweight fallback DOM element for headless or mock test environments.
+ * Creates a lightweight fallback DOM element with event bubbling and `closest()`
+ * for headless or mock test environments.
  *
  * @private
  * @param {string} tagName - Tag name.
@@ -354,12 +380,60 @@ function createFallbackElement(tagName) {
       }
     },
 
-    click() {
-      if (eventListeners.has('click')) {
-        for (const handler of eventListeners.get('click')) {
-          handler({ type: 'click', target: el });
+    dispatchEvent(event) {
+      const ev = typeof event === 'string'
+        ? { type: event, target: el }
+        : { ...event, target: event?.target || el };
+      let stopped = false;
+      const origStop = ev.stopPropagation;
+      ev.stopPropagation = () => {
+        stopped = true;
+        if (typeof origStop === 'function') origStop.call(ev);
+      };
+
+      let node = el;
+      while (node && !stopped) {
+        const set = node === el ? eventListeners.get(ev.type) : null;
+        if (set) {
+          for (const handler of [...set]) {
+            handler(ev);
+          }
+        } else if (node !== el && typeof node._invokeLocalListeners === 'function') {
+          node._invokeLocalListeners(ev);
+        }
+        node = node.parentNode || node.parentElement;
+      }
+      return true;
+    },
+
+    _invokeLocalListeners(ev) {
+      const set = eventListeners.get(ev.type);
+      if (set) {
+        for (const handler of [...set]) {
+          handler(ev);
         }
       }
+    },
+
+    click() {
+      el.dispatchEvent({ type: 'click', target: el });
+    },
+
+    focus() {
+      el._focused = true;
+    },
+
+    closest(selector) {
+      const trimmed = selector.trim();
+      const cls = trimmed.startsWith('.') ? trimmed.slice(1) : null;
+      const id = trimmed.startsWith('#') ? trimmed.slice(1) : null;
+      let current = el;
+      while (current) {
+        if (cls && current.classList?.contains?.(cls)) return current;
+        if (id && (current.id === id || current.getAttribute?.('id') === id)) return current;
+        current = current.parentElement || current.parentNode;
+      }
+      return null;
     },
 
     querySelector(selector) {
@@ -375,7 +449,7 @@ function createFallbackElement(tagName) {
       if (trimmed.startsWith('#')) {
         const id = trimmed.slice(1);
         for (const child of children) {
-          if (child.getAttribute?.('id') === id) return child;
+          if (child.id === id || child.getAttribute?.('id') === id) return child;
           const nested = child.querySelector?.(selector);
           if (nested) return nested;
         }
@@ -401,6 +475,17 @@ function createFallbackElement(tagName) {
     }
   };
 
+  Object.defineProperty(el, 'id', {
+    get() {
+      return attrs.get('id') || '';
+    },
+    set(val) {
+      if (val) attrs.set('id', String(val));
+      else attrs.delete('id');
+    },
+    enumerable: true
+  });
+
   return el;
 }
 
@@ -410,10 +495,11 @@ function createFallbackElement(tagName) {
  * @private
  * @param {Element|object} container
  * @param {string} tagName
+ * @param {Document|object|null} [docOverride]
  * @returns {Element|object}
  */
-function createElement(container, tagName) {
-  const doc = container.ownerDocument || (typeof document !== 'undefined' ? document : null);
+function createElement(container, tagName, docOverride = null) {
+  const doc = docOverride || container.ownerDocument || (typeof document !== 'undefined' ? document : null);
   if (doc && typeof doc.createElement === 'function') {
     return doc.createElement(tagName);
   }
@@ -428,12 +514,16 @@ function createElement(container, tagName) {
  * @param {object} [options={}] - Options.
  * @param {boolean} [options.injectStyles=false] - Whether to automatically inject MAP_BASE_STYLES.
  * @param {object} [options.topology] - Deck topology. If omitted, derived from `dispatcher.getTopology()`.
+ * @param {object} [options.uiCoordinator] - Optional UI Coordinator Port for exclusive overlay coordination.
+ * @param {Document|object} [options.document] - Document override.
+ * @param {EventTarget|object} [options.keyTarget] - Keyboard event target override.
  * @param {(isOpen: boolean) => void} [options.onToggle] - Callback invoked when map open state changes.
  * @returns {{
  *   open: () => void,
  *   close: () => void,
  *   toggle: () => void,
  *   isOpen: () => boolean,
+ *   getSelected: () => { y: number, x: number },
  *   destroy: () => void
  * } & (() => void)}
  */
@@ -457,30 +547,38 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
     throw new TypeError('A valid root DOM element or target is required.');
   }
 
+  const doc = options.document || root.ownerDocument || (typeof document !== 'undefined' ? document : null);
+  const uiCoordinator = options.uiCoordinator || null;
+
   if (options.injectStyles) {
-    injectMapStyles();
+    injectMapStyles(doc);
   }
 
   // Resolve or create #paraslides-map container
   let mapContainer = root.querySelector ? root.querySelector('#paraslides-map') : null;
+  let created = false;
   if (!mapContainer) {
-    mapContainer = createElement(root, 'div');
+    mapContainer = createElement(root, 'div', doc);
     mapContainer.id = 'paraslides-map';
     mapContainer.classList?.add('paraslides-map-overlay');
-    mapContainer.setAttribute?.('role', 'dialog');
-    mapContainer.setAttribute?.('aria-modal', 'true');
-    mapContainer.setAttribute?.('aria-label', 'Presentation Overview Map');
     root.appendChild(mapContainer);
+    created = true;
   }
+
+  mapContainer.setAttribute?.('role', 'dialog');
+  mapContainer.setAttribute?.('aria-modal', 'true');
+  mapContainer.setAttribute?.('aria-label', 'Presentation Overview Map');
+  mapContainer.setAttribute?.('aria-hidden', 'true');
+  mapContainer.setAttribute?.('data-paraslides-ui', 'true');
 
   let isMapOpen = false;
   let activeY = 0;
   let activeX = 0;
-  let originalY = 0;
-  let originalX = 0;
   let selectedY = 0;
   let selectedX = 0;
   let cardElements = [];
+  let previousFocusedElement = null;
+  let currentGridEl = null;
 
   let countBuffer = '';
   let pendingG = false;
@@ -507,16 +605,76 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
 
   const topology = options.topology || (typeof dispatcher.getTopology === 'function' ? dispatcher.getTopology() : null);
 
+  function findCardFromTarget(target) {
+    if (!target || typeof target !== 'object') return null;
+    if (typeof target.closest === 'function') {
+      return target.closest('.paraslides-map-card');
+    }
+    let current = target;
+    while (current) {
+      if (current.classList?.contains?.('paraslides-map-card')) return current;
+      current = current.parentElement || current.parentNode;
+    }
+    return null;
+  }
+
+  function navigateToCard(y, x) {
+    selectedY = y;
+    selectedX = x;
+    dispatcher.dispatch({
+      type: COMMAND_NAVIGATE_TO,
+      y,
+      x,
+      z: 0
+    });
+    close();
+  }
+
+  /**
+   * Delegated click handler bound once on `.paraslides-map-grid`.
+   */
+  function handleGridClick(event) {
+    const card = findCardFromTarget(event?.target);
+    if (!card) return;
+    const yAttr = card.getAttribute?.('data-y');
+    const xAttr = card.getAttribute?.('data-x');
+    if (yAttr === null || xAttr === null) return;
+    const y = parseInt(yAttr, 10);
+    const x = parseInt(xAttr, 10);
+    if (Number.isInteger(y) && Number.isInteger(x)) {
+      navigateToCard(y, x);
+    }
+  }
+
+  /**
+   * Keeps visual selection synchronized when a user tabs through cards.
+   */
+  function handleGridFocusIn(event) {
+    const card = findCardFromTarget(event?.target);
+    if (!card) return;
+    const y = parseInt(card.getAttribute?.('data-y'), 10);
+    const x = parseInt(card.getAttribute?.('data-x'), 10);
+    if (Number.isInteger(y) && Number.isInteger(x)) {
+      selectedY = y;
+      selectedX = x;
+      updateSelectionHighlight({ moveFocus: false });
+    }
+  }
+
   /**
    * Updates card active and selected highlighting when selection cursor moves.
+   *
+   * @param {{ moveFocus?: boolean }} [opts={}]
    */
-  function updateSelectionHighlight() {
+  function updateSelectionHighlight({ moveFocus = true } = {}) {
+    let selectedEl = null;
     for (const item of cardElements) {
       if (item.y === selectedY && item.x === selectedX) {
         item.element.classList?.add('is-active-card');
         item.element.classList?.add('is-selected-card');
         item.element.setAttribute?.('data-active', 'true');
         item.element.setAttribute?.('data-selected', 'true');
+        selectedEl = item.element;
         if (typeof item.element.scrollIntoView === 'function') {
           item.element.scrollIntoView({ block: 'nearest' });
         }
@@ -527,33 +685,43 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
         item.element.removeAttribute?.('data-selected');
       }
     }
+    if (moveFocus && selectedEl && typeof selectedEl.focus === 'function') {
+      selectedEl.focus();
+    }
   }
 
   /**
    * Renders the 2D grid matrix of sections, pages, and detour indicators.
    */
   function renderGrid() {
+    if (currentGridEl && typeof currentGridEl.removeEventListener === 'function') {
+      currentGridEl.removeEventListener('click', handleGridClick);
+      currentGridEl.removeEventListener('focusin', handleGridFocusIn);
+      currentGridEl = null;
+    }
+
     cardElements = [];
     while (mapContainer.children && mapContainer.children.length > 0) {
       mapContainer.removeChild(mapContainer.children[0]);
     }
 
     // Header
-    const header = createElement(mapContainer, 'div');
+    const header = createElement(mapContainer, 'div', doc);
     header.classList?.add('paraslides-map-header');
 
-    const title = createElement(mapContainer, 'h2');
+    const title = createElement(mapContainer, 'h2', doc);
     title.classList?.add('paraslides-map-title');
     title.textContent = 'Overview Map';
     header.appendChild(title);
 
-    const help = createElement(mapContainer, 'span');
+    const help = createElement(mapContainer, 'span', doc);
     help.classList?.add('paraslides-map-help');
     help.textContent = '[h/j/k/l] Move · [Enter/Space] Select · [m/Esc] Cancel';
     header.appendChild(help);
 
-    const closeBtn = createElement(mapContainer, 'button');
+    const closeBtn = createElement(mapContainer, 'button', doc);
     closeBtn.classList?.add('paraslides-map-close-btn');
+    closeBtn.setAttribute?.('type', 'button');
     closeBtn.setAttribute?.('aria-label', 'Close Overview Map');
     closeBtn.textContent = '✕';
     closeBtn.addEventListener?.('click', () => {
@@ -563,24 +731,27 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
 
     mapContainer.appendChild(header);
 
-    // Grid Container
-    const grid = createElement(mapContainer, 'div');
+    // Grid Container (single delegated event listener for all cards)
+    const grid = createElement(mapContainer, 'div', doc);
     grid.classList?.add('paraslides-map-grid');
+    grid.addEventListener?.('click', handleGridClick);
+    grid.addEventListener?.('focusin', handleGridFocusIn);
+    currentGridEl = grid;
 
     const sectionCount = topology ? getSectionCount(topology) : 0;
 
     for (let y = 0; y < sectionCount; y++) {
       const sectionObj = getSection(topology, y);
-      const sectionEl = createElement(grid, 'div');
+      const sectionEl = createElement(grid, 'div', doc);
       sectionEl.classList?.add('paraslides-map-section');
       sectionEl.setAttribute?.('data-y', String(y));
 
-      const sectionTitle = createElement(sectionEl, 'h3');
+      const sectionTitle = createElement(sectionEl, 'h3', doc);
       sectionTitle.classList?.add('paraslides-map-section-title');
       sectionTitle.textContent = sectionObj?.title || `Section ${y + 1}`;
       sectionEl.appendChild(sectionTitle);
 
-      const pagesRow = createElement(sectionEl, 'div');
+      const pagesRow = createElement(sectionEl, 'div', doc);
       pagesRow.classList?.add('paraslides-map-pages');
 
       const pageCount = getPageCount(topology, y);
@@ -588,26 +759,26 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
         const pageObj = getPage(topology, y, x);
         const detourCount = getZMax(topology, y, x);
 
-        const card = createElement(pagesRow, 'div');
+        const card = createElement(pagesRow, 'div', doc);
         card.classList?.add('paraslides-map-card');
         card.setAttribute?.('data-y', String(y));
         card.setAttribute?.('data-x', String(x));
         card.setAttribute?.('role', 'button');
         card.setAttribute?.('tabindex', '0');
 
-        const cardNumber = createElement(card, 'span');
+        const cardNumber = createElement(card, 'span', doc);
         cardNumber.classList?.add('paraslides-map-card-number');
         cardNumber.textContent = `${y + 1}.${x + 1}`;
         card.appendChild(cardNumber);
 
-        const cardTitle = createElement(card, 'div');
+        const cardTitle = createElement(card, 'div', doc);
         cardTitle.classList?.add('paraslides-map-card-title');
         cardTitle.textContent = pageObj?.title || `Page ${x + 1}`;
         card.appendChild(cardTitle);
 
         if (detourCount > 0) {
           card.classList?.add('has-detour-stack');
-          const badge = createElement(card, 'span');
+          const badge = createElement(card, 'span', doc);
           badge.classList?.add('paraslides-map-detour-badge');
           badge.textContent = `Detour (+${detourCount})`;
           card.appendChild(badge);
@@ -619,19 +790,6 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
           card.setAttribute?.('data-active', 'true');
           card.setAttribute?.('data-selected', 'true');
         }
-
-        // On card click: jump to slide and close map
-        card.addEventListener?.('click', () => {
-          selectedY = y;
-          selectedX = x;
-          dispatcher.dispatch({
-            type: COMMAND_NAVIGATE_TO,
-            y,
-            x,
-            z: 0
-          });
-          close();
-        });
 
         pagesRow.appendChild(card);
         cardElements.push({ element: card, y, x });
@@ -647,31 +805,63 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
   /**
    * Opens the Overview Map overlay.
    */
-  function open() {
+  function open({ fromCoordinator = false } = {}) {
     if (isMapOpen) return;
     isMapOpen = true;
-    originalY = activeY;
-    originalX = activeX;
     selectedY = activeY;
     selectedX = activeX;
+    previousFocusedElement = (doc && doc.activeElement) ? doc.activeElement : null;
+
     clearBuffer();
     renderGrid();
+
     mapContainer.classList?.add('is-open');
     mapContainer.setAttribute?.('data-open', 'true');
+    mapContainer.setAttribute?.('aria-hidden', 'false');
+
+    if (!fromCoordinator && uiCoordinator && typeof uiCoordinator.openOverlay === 'function') {
+      uiCoordinator.openOverlay('map', { exclusive: true, suspendDeckInput: true });
+    }
+
+    // Move focus to the selected card (or close button fallback)
+    const selectedItem = cardElements.find((item) => item.y === selectedY && item.x === selectedX);
+    if (selectedItem && typeof selectedItem.element.focus === 'function') {
+      selectedItem.element.focus();
+    } else {
+      const closeBtn = mapContainer.querySelector?.('.paraslides-map-close-btn');
+      closeBtn?.focus?.();
+    }
+
     if (typeof options.onToggle === 'function') {
       options.onToggle(true);
     }
   }
 
   /**
-   * Closes the Overview Map overlay.
+   * Closes the Overview Map overlay and restores prior focus.
    */
-  function close() {
+  function close({ fromCoordinator = false } = {}) {
     if (!isMapOpen) return;
     isMapOpen = false;
     clearBuffer();
+
     mapContainer.classList?.remove('is-open');
     mapContainer.setAttribute?.('data-open', 'false');
+    mapContainer.setAttribute?.('aria-hidden', 'true');
+
+    if (!fromCoordinator && uiCoordinator && typeof uiCoordinator.closeOverlay === 'function') {
+      uiCoordinator.closeOverlay('map');
+    }
+
+    if (previousFocusedElement && typeof previousFocusedElement.focus === 'function') {
+      try {
+        previousFocusedElement.focus();
+      } catch {
+        // Ignore detached focus target
+      }
+    }
+    previousFocusedElement = null;
+
     if (typeof options.onToggle === 'function') {
       options.onToggle(false);
     }
@@ -691,6 +881,17 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
    */
   function isOpen() {
     return isMapOpen;
+  }
+
+  // Subscribe to UI coordinator so opening another exclusive overlay (e.g., Menu) closes Map
+  let unsubscribeUI = null;
+  if (uiCoordinator && typeof uiCoordinator.subscribe === 'function') {
+    unsubscribeUI = uiCoordinator.subscribe((snapshot) => {
+      if (!snapshot || !Array.isArray(snapshot.openOverlays)) return;
+      if (isMapOpen && !snapshot.openOverlays.includes('map')) {
+        close({ fromCoordinator: true });
+      }
+    });
   }
 
   // Subscribe to dispatcher events
@@ -717,12 +918,8 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
 
     // Cancel commands: 'm' or 'Escape'
     if (event.key === 'Escape' || event.key === 'm') {
-      if (typeof event.preventDefault === 'function') {
-        event.preventDefault();
-      }
-      if (typeof event.stopImmediatePropagation === 'function') {
-        event.stopImmediatePropagation();
-      }
+      event.preventDefault?.();
+      event.stopImmediatePropagation?.();
       if (countBuffer.length > 0 || pendingG) {
         clearBuffer();
         return;
@@ -733,20 +930,31 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
 
     // Confirm commands: 'Enter' or ' ' (Space)
     if (event.key === 'Enter' || event.key === ' ') {
-      if (typeof event.preventDefault === 'function') {
-        event.preventDefault();
+      // Allow Enter/Space on the close button to simply close
+      if (event.target?.classList?.contains?.('paraslides-map-close-btn')) {
+        event.preventDefault?.();
+        event.stopImmediatePropagation?.();
+        close();
+        return;
       }
-      if (typeof event.stopImmediatePropagation === 'function') {
-        event.stopImmediatePropagation();
-      }
+
+      event.preventDefault?.();
+      event.stopImmediatePropagation?.();
       clearBuffer();
-      dispatcher.dispatch({
-        type: COMMAND_NAVIGATE_TO,
-        y: selectedY,
-        x: selectedX,
-        z: 0
-      });
-      close();
+
+      // If focus is on a specific card, activate that focused card; else activate selectedY/selectedX
+      const focusedCard = findCardFromTarget(event.target)
+        || findCardFromTarget(doc && doc.activeElement);
+      if (focusedCard) {
+        const fy = parseInt(focusedCard.getAttribute?.('data-y'), 10);
+        const fx = parseInt(focusedCard.getAttribute?.('data-x'), 10);
+        if (Number.isInteger(fy) && Number.isInteger(fx)) {
+          navigateToCard(fy, fx);
+          return;
+        }
+      }
+
+      navigateToCard(selectedY, selectedX);
       return;
     }
 
@@ -754,8 +962,8 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
 
     // Numeric count prefix: '1'-'9', or '0' if count buffer is active
     if (event.key >= '1' && event.key <= '9') {
-      if (typeof event.preventDefault === 'function') event.preventDefault();
-      if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+      event.preventDefault?.();
+      event.stopImmediatePropagation?.();
       pendingG = false;
       countBuffer += event.key;
       resetBufferTimer();
@@ -763,13 +971,12 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
     }
 
     if (event.key === '0') {
-      if (typeof event.preventDefault === 'function') event.preventDefault();
-      if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+      event.preventDefault?.();
+      event.stopImmediatePropagation?.();
       if (countBuffer.length > 0) {
         countBuffer += '0';
         resetBufferTimer();
       } else {
-        // Strict Vim jump to start of line/row
         selectedX = 0;
         updateSelectionHighlight();
       }
@@ -778,8 +985,8 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
 
     // '$' jump to end of line/row
     if (event.key === '$') {
-      if (typeof event.preventDefault === 'function') event.preventDefault();
-      if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+      event.preventDefault?.();
+      event.stopImmediatePropagation?.();
       clearBuffer();
       const pageCount = topology ? getPageCount(topology, selectedY) : 1;
       selectedX = Math.max(0, pageCount - 1);
@@ -789,8 +996,8 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
 
     // 'gg' or [count]gg jump to row
     if (event.key === 'g') {
-      if (typeof event.preventDefault === 'function') event.preventDefault();
-      if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+      event.preventDefault?.();
+      event.stopImmediatePropagation?.();
       if (pendingG) {
         const count = countBuffer ? parseInt(countBuffer, 10) : 0;
         clearBuffer();
@@ -815,8 +1022,8 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
 
     // 'G' or [count]G jump to row
     if (event.key === 'G') {
-      if (typeof event.preventDefault === 'function') event.preventDefault();
-      if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+      event.preventDefault?.();
+      event.stopImmediatePropagation?.();
       const count = countBuffer ? parseInt(countBuffer, 10) : 0;
       clearBuffer();
       if (count > 0) {
@@ -837,8 +1044,8 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
     const isDown = event.key === 'j' || event.key === 'ArrowDown';
 
     if (isLeft || isRight || isUp || isDown) {
-      if (typeof event.preventDefault === 'function') event.preventDefault();
-      if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+      event.preventDefault?.();
+      event.stopImmediatePropagation?.();
 
       const count = countBuffer ? parseInt(countBuffer, 10) : 1;
       clearBuffer();
@@ -846,10 +1053,8 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
       const pageCount = topology ? getPageCount(topology, selectedY) : 1;
 
       if (isLeft) {
-        // Strict Vim movement: NO section wrap inside menu!
         selectedX = Math.max(0, selectedX - count);
       } else if (isRight) {
-        // Strict Vim movement: NO section wrap inside menu!
         selectedX = Math.min(Math.max(0, pageCount - 1), selectedX + count);
       } else if (isUp) {
         selectedY = Math.max(0, selectedY - count);
@@ -869,7 +1074,7 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
   };
 
   const keyTarget = options.keyTarget
-    || (root && root.ownerDocument ? root.ownerDocument.defaultView : null)
+    || (doc && doc.defaultView)
     || (typeof window !== 'undefined' ? window : null);
 
   if (keyTarget && typeof keyTarget.addEventListener === 'function') {
@@ -877,21 +1082,30 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
   }
 
   /**
-   * Cleans up event listeners and DOM elements.
+   * Cleans up event listeners and DOM elements (only removing mapContainer if created by this adapter).
    */
   const destroy = function destroy() {
     close();
+    if (currentGridEl && typeof currentGridEl.removeEventListener === 'function') {
+      currentGridEl.removeEventListener('click', handleGridClick);
+      currentGridEl.removeEventListener('focusin', handleGridFocusIn);
+      currentGridEl = null;
+    }
     if (keyTarget && typeof keyTarget.removeEventListener === 'function') {
       keyTarget.removeEventListener('keydown', handleKeydown, true);
     }
+    if (unsubscribeUI) {
+      unsubscribeUI();
+      unsubscribeUI = null;
+    }
     unsubscribe();
-    if (mapContainer && mapContainer.parentNode && typeof mapContainer.parentNode.removeChild === 'function') {
+    if (created && mapContainer && mapContainer.parentNode && typeof mapContainer.parentNode.removeChild === 'function') {
       mapContainer.parentNode.removeChild(mapContainer);
     }
   };
 
-  destroy.open = open;
-  destroy.close = close;
+  destroy.open = () => open();
+  destroy.close = () => close();
   destroy.toggle = toggle;
   destroy.isOpen = isOpen;
   destroy.getSelected = () => ({ y: selectedY, x: selectedX });

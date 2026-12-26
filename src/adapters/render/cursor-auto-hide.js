@@ -15,13 +15,22 @@ import { isFullscreen } from './fullscreen.js';
  * @constant {string}
  */
 export const CURSOR_AUTO_HIDE_STYLES = `
-.is-cursor-hidden,
-[data-cursor-hidden="true"],
-.is-cursor-hidden *,
-[data-cursor-hidden="true"] * {
-  cursor: none !important;
+@layer paraslides-base {
+  .is-cursor-hidden,
+  [data-cursor-hidden="true"],
+  .is-cursor-hidden *,
+  [data-cursor-hidden="true"] * {
+    cursor: none !important;
+  }
 }
 `.trim();
+
+const FULLSCREEN_CHANGE_EVENTS = [
+  'fullscreenchange',
+  'webkitfullscreenchange',
+  'mozfullscreenchange',
+  'MSFullscreenChange'
+];
 
 /**
  * Injects cursor auto-hide CSS styles into the document head if not already present.
@@ -102,6 +111,13 @@ export function attachCursorAutoHide(targetElement, options = {}) {
     return isFullscreen(doc);
   }
 
+  function clearTimer() {
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+  }
+
   function onInactivityTimeout() {
     timerId = null;
     if (shouldHide()) {
@@ -109,95 +125,88 @@ export function attachCursorAutoHide(targetElement, options = {}) {
     }
   }
 
-  function scheduleInactivity() {
-    if (timerId !== null) {
-      clearTimeout(timerId);
-      timerId = null;
+  function resetTimer() {
+    if (fullscreenOnly && !isFullscreen(doc)) {
+      clearTimer();
+      return;
     }
+    clearTimer();
     if (delayMs > 0) {
       timerId = setTimeout(onInactivityTimeout, delayMs);
     }
   }
 
   function handleActivity() {
+    if (fullscreenOnly && !isFullscreen(doc)) {
+      if (isHidden) setCursorHidden(false);
+      return;
+    }
     if (isHidden) {
       setCursorHidden(false);
     }
-    scheduleInactivity();
+    resetTimer();
   }
 
   function handleFullscreenChange() {
     if (fullscreenOnly) {
       if (!isFullscreen(doc)) {
-        if (timerId !== null) {
-          clearTimeout(timerId);
-          timerId = null;
-        }
+        clearTimer();
         setCursorHidden(false);
       } else {
-        scheduleInactivity();
+        resetTimer();
       }
     }
   }
 
-  // Event listeners for activity
-  const eventTypes = ['pointermove', 'mousemove', 'pointerdown', 'mousedown', 'keydown'];
-  const listenerTargets = [element, doc].filter(Boolean);
+  // Bind activity listeners on document only (falling back to element if doc unavailable)
+  const eventTypes = ['pointermove', 'mousemove', 'pointerdown', 'keydown'];
+  const listenerTarget = (doc && typeof doc.addEventListener === 'function') ? doc : element;
 
-  for (const target of listenerTargets) {
-    if (typeof target.addEventListener === 'function') {
-      for (const evt of eventTypes) {
-        target.addEventListener(evt, handleActivity, { passive: true });
-      }
+  if (listenerTarget && typeof listenerTarget.addEventListener === 'function') {
+    for (const evt of eventTypes) {
+      listenerTarget.addEventListener(evt, handleActivity, { passive: true });
     }
   }
 
   if (doc && typeof doc.addEventListener === 'function') {
-    doc.addEventListener('fullscreenchange', handleFullscreenChange);
-    doc.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    for (const fsEvt of FULLSCREEN_CHANGE_EVENTS) {
+      doc.addEventListener(fsEvt, handleFullscreenChange);
+    }
   }
 
   // Initial schedule
   if (shouldHide()) {
-    scheduleInactivity();
+    resetTimer();
   }
 
   const destroy = function destroy() {
-    if (timerId !== null) {
-      clearTimeout(timerId);
-      timerId = null;
-    }
-
+    clearTimer();
     setCursorHidden(false);
 
-    for (const target of listenerTargets) {
-      if (typeof target.removeEventListener === 'function') {
-        for (const evt of eventTypes) {
-          target.removeEventListener(evt, handleActivity);
-        }
+    if (listenerTarget && typeof listenerTarget.removeEventListener === 'function') {
+      for (const evt of eventTypes) {
+        listenerTarget.removeEventListener(evt, handleActivity);
       }
     }
 
     if (doc && typeof doc.removeEventListener === 'function') {
-      doc.removeEventListener('fullscreenchange', handleFullscreenChange);
-      doc.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      for (const fsEvt of FULLSCREEN_CHANGE_EVENTS) {
+        doc.removeEventListener(fsEvt, handleFullscreenChange);
+      }
     }
   };
 
   destroy.show = () => {
     setCursorHidden(false);
-    scheduleInactivity();
+    resetTimer();
   };
 
   destroy.hide = () => {
-    if (timerId !== null) {
-      clearTimeout(timerId);
-      timerId = null;
-    }
+    clearTimer();
     setCursorHidden(true);
   };
 
-  destroy.reset = scheduleInactivity;
+  destroy.reset = resetTimer;
   destroy.isHidden = () => isHidden;
   destroy.destroy = destroy;
 

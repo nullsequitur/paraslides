@@ -12,75 +12,130 @@ import { MODE_MAIN, MODE_DETOUR } from '../../core/state.js';
 
 /**
  * Base stylesheet for the Ephemeral Telestrator Canvas overlay.
+ * Scoped inside `@layer paraslides-base` so theme tokens on `:root` / `[data-theme]`
+ * are never clobbered.
  *
  * @constant {string}
  */
 export const TELESTRATOR_BASE_STYLES = `
-:root {
-  --telestrator-color: var(--accent-main, #5c9eff);
-  --telestrator-stroke-width: 3.5px;
-  --telestrator-pointer-size: 14px;
-}
+@layer paraslides-base {
+  #telestrator-canvas,
+  .paraslides-telestrator-canvas {
+    --telestrator-color: var(--accent-main, #A68CD6);
+    --telestrator-core: var(--fg-main, #ffffff);
+    --telestrator-stroke-width: 3.5px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: var(--z-telestrator, 1500);
+    display: block;
+    user-select: none;
+    touch-action: none;
+  }
 
-#telestrator-canvas,
-.paraslides-telestrator-canvas {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
-  z-index: 999;
-  display: block;
-  user-select: none;
-  touch-action: none;
-}
+  #telestrator-canvas.is-active,
+  .paraslides-telestrator-canvas.is-active {
+    pointer-events: auto !important;
+    cursor: none !important;
+  }
 
-#telestrator-canvas.is-active,
-.paraslides-telestrator-canvas.is-active {
-  pointer-events: auto !important;
-  cursor: none !important;
-}
+  #telestrator-canvas[data-mode="DETOUR"],
+  .paraslides-telestrator-canvas[data-mode="DETOUR"] {
+    --telestrator-color: var(--accent-detour, #EB9772);
+  }
 
-#telestrator-canvas[data-mode="DETOUR"],
-.paraslides-telestrator-canvas[data-mode="DETOUR"] {
-  --telestrator-color: var(--accent-detour, #ff8c5c);
-}
+  #telestrator-pointer,
+  .paraslides-telestrator-pointer {
+    --telestrator-color: var(--accent-main, #A68CD6);
+    --telestrator-pointer-size: 14px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: var(--telestrator-pointer-size, 14px);
+    height: var(--telestrator-pointer-size, 14px);
+    border-radius: 50%;
+    background-color: var(--telestrator-current-color, var(--telestrator-color));
+    box-shadow: 0 0 8px var(--telestrator-current-color, var(--telestrator-color)),
+                0 0 18px var(--telestrator-current-color, var(--telestrator-color));
+    pointer-events: none;
+    z-index: var(--z-pointer, 4000);
+    transform: translate3d(-100px, -100px, 0);
+    opacity: 0;
+    transition: opacity 0.15s ease, transform 0.03s ease-out;
+    will-change: transform, opacity;
+  }
 
-#telestrator-pointer,
-.paraslides-telestrator-pointer {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: var(--telestrator-pointer-size, 14px);
-  height: var(--telestrator-pointer-size, 14px);
-  border-radius: 50%;
-  background-color: var(--telestrator-current-color, var(--telestrator-color));
-  box-shadow: 0 0 8px var(--telestrator-current-color, var(--telestrator-color)),
-              0 0 18px var(--telestrator-current-color, var(--telestrator-color));
-  pointer-events: none;
-  z-index: 10001;
-  transform: translate3d(-100px, -100px, 0);
-  opacity: 0;
-  transition: opacity 0.15s ease, transform 0.03s ease-out;
-  will-change: transform, opacity;
-}
+  #telestrator-pointer.is-active,
+  .paraslides-telestrator-pointer.is-active {
+    opacity: 1;
+  }
 
-#telestrator-pointer.is-active,
-.paraslides-telestrator-pointer.is-active {
-  opacity: 1;
-}
+  #telestrator-pointer[data-mode="DETOUR"],
+  .paraslides-telestrator-pointer[data-mode="DETOUR"] {
+    --telestrator-current-color: var(--accent-detour, #EB9772);
+  }
 
-#telestrator-pointer[data-mode="DETOUR"],
-.paraslides-telestrator-pointer[data-mode="DETOUR"] {
-  --telestrator-current-color: var(--accent-detour, #ff8c5c);
-}
+  body.is-cursor-hidden #telestrator-pointer,
+  body[data-cursor-hidden="true"] #telestrator-pointer {
+    opacity: 0 !important;
+  }
 
-body.is-cursor-hidden #telestrator-pointer,
-body[data-cursor-hidden="true"] #telestrator-pointer {
-  opacity: 0 !important;
+  @media (prefers-reduced-motion: reduce) {
+    #telestrator-pointer,
+    .paraslides-telestrator-pointer {
+      transition: none;
+    }
+  }
 }
 `.trim();
+
+/**
+ * Safely sets a CSS property or transform on a real DOM element or mock DOM element
+ * without ever concatenating inline style declarations without `;` separators.
+ *
+ * @private
+ * @param {Element|object|null} el - Target element.
+ * @param {string} prop - CSS property name (e.g., `'transform'` or `'--telestrator-pointer-size'`).
+ * @param {string} value - CSS value.
+ */
+function setElementStyleProperty(el, prop, value) {
+  if (!el) return;
+  const strValue = String(value);
+
+  if (el.style && typeof el.style.setProperty === 'function') {
+    if (prop === 'transform' && 'transform' in el.style) {
+      el.style.transform = strValue;
+    } else {
+      el.style.setProperty(prop, strValue);
+    }
+    return;
+  }
+
+  // Semicolon-safe fallback for mock DOM elements exposing only getAttribute/setAttribute('style')
+  const existing = el.getAttribute?.('style') || '';
+  const entries = new Map();
+  for (const part of existing.split(';')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const colonIdx = trimmed.indexOf(':');
+    if (colonIdx === -1) continue;
+    const key = trimmed.slice(0, colonIdx).trim();
+    const val = trimmed.slice(colonIdx + 1).trim();
+    if (key) {
+      entries.set(key.toLowerCase(), { key, value: val });
+    }
+  }
+
+  entries.set(prop.toLowerCase(), { key: prop, value: strValue });
+  const serialized = Array.from(entries.values())
+    .map(({ key, value: val }) => `${key}: ${val}`)
+    .join('; ');
+
+  el.setAttribute?.('style', serialized ? `${serialized};` : '');
+}
 
 /**
  * Injects telestrator CSS styles into the document head if not already present.
@@ -113,6 +168,8 @@ export function injectTelestratorStyles(doc = (typeof document !== 'undefined' ?
  * @param {number} [options.strokeWidth=3.5] - Pen stroke thickness in px.
  * @param {number} [options.pointerSize=14] - Cursor tip glowing dot diameter in px.
  * @param {string|null} [options.color=null] - Fixed stroke color override. If null, adopts active presentation accent.
+ * @param {() => number} [options.now] - Unified monotonic/epoch clock function (defaults to `() => Date.now()`).
+ * @param {object} [options.uiCoordinator] - Optional UI Coordinator Port for pointer tool mutual exclusion.
  * @param {Document|object} [options.document] - Target document override.
  * @param {Window|object} [options.window] - Target window override.
  * @param {boolean} [options.injectStyles=false] - Whether to inject stylesheet into head.
@@ -132,9 +189,13 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
     throw new TypeError('Dispatcher must provide a subscribe() function.');
   }
 
-  const doc = options.document || (typeof document !== 'undefined' ? document : null);
+  const doc = options.document
+    || (container && container.ownerDocument)
+    || (typeof document !== 'undefined' ? document : null);
   const win = options.window || (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
   const parent = container || (doc && doc.body) || null;
+  const uiCoordinator = options.uiCoordinator || null;
+  const nowFn = typeof options.now === 'function' ? options.now : () => Date.now();
 
   const fadeDurationMs = typeof options.fadeDurationMs === 'number' ? Math.max(0, options.fadeDurationMs) : 3000;
   const strokeWidth = typeof options.strokeWidth === 'number' ? Math.max(1, options.strokeWidth) : 3.5;
@@ -155,8 +216,11 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
     canvas.classList?.add?.('paraslides-telestrator-canvas');
     canvas.setAttribute?.('aria-hidden', 'true');
     canvas.setAttribute?.('data-mode', 'MAIN');
+    canvas.setAttribute?.('data-paraslides-ui', 'true');
     parent.appendChild(canvas);
     created = true;
+  } else if (canvas) {
+    canvas.setAttribute?.('data-paraslides-ui', 'true');
   }
 
   // Create or locate pointer element (glowing pen tip dot)
@@ -169,11 +233,18 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
     pointerEl.classList?.add?.('paraslides-telestrator-pointer');
     pointerEl.setAttribute?.('aria-hidden', 'true');
     pointerEl.setAttribute?.('data-mode', 'MAIN');
-    if (explicitColor) {
-      pointerEl.setAttribute?.('style', `--telestrator-current-color: ${explicitColor}`);
-    }
+    pointerEl.setAttribute?.('data-paraslides-ui', 'true');
     parent.appendChild(pointerEl);
     pointerCreated = true;
+  } else if (pointerEl) {
+    pointerEl.setAttribute?.('data-paraslides-ui', 'true');
+  }
+
+  if (pointerEl) {
+    setElementStyleProperty(pointerEl, '--telestrator-pointer-size', `${pointerSize}px`);
+    if (explicitColor) {
+      setElementStyleProperty(pointerEl, '--telestrator-current-color', explicitColor);
+    }
   }
 
   const ctx = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
@@ -186,48 +257,53 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
   let animFrameId = null;
 
   function updatePointerPosition(e) {
-    if (!pointerEl || !e) return;
+    if (!isActive || !pointerEl || !e) return;
     const clientX = e.clientX ?? 0;
     const clientY = e.clientY ?? 0;
     const half = pointerSize / 2;
-    const transformStyle = `transform: translate3d(${clientX - half}px, ${clientY - half}px, 0);`;
-
-    const existingStyle = pointerEl.getAttribute?.('style') || '';
-    const cleanedStyle = existingStyle.replace(/transform:[^;]+;?/gi, '').trim();
-    const newStyle = cleanedStyle ? `${cleanedStyle} ${transformStyle}` : transformStyle;
-    pointerEl.setAttribute?.('style', newStyle);
+    setElementStyleProperty(
+      pointerEl,
+      'transform',
+      `translate3d(${clientX - half}px, ${clientY - half}px, 0)`
+    );
   }
-
-  function resizeCanvas() {
-    if (!canvas) return;
-    const width = (win && win.innerWidth) || 1920;
-    const height = (win && win.innerHeight) || 1080;
-    const dpr = (win && win.devicePixelRatio) || 1;
-
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-
-    if (ctx && typeof ctx.scale === 'function') {
-      ctx.scale(dpr, dpr);
-    }
-  }
-
-  resizeCanvas();
 
   function getStrokeColor() {
     if (explicitColor) return explicitColor;
-    if (doc && typeof doc.defaultView?.getComputedStyle === 'function' && canvas) {
+    const computedView = (doc && doc.defaultView) || win;
+    if (computedView && typeof computedView.getComputedStyle === 'function' && canvas) {
       try {
-        const computed = doc.defaultView.getComputedStyle(canvas).getPropertyValue('--telestrator-color').trim();
+        const style = computedView.getComputedStyle(canvas);
+        const computed = style.getPropertyValue('--telestrator-color').trim();
         if (computed) return computed;
       } catch {
         // Fallback
       }
     }
-    return currentMode === MODE_DETOUR ? '#ff8c5c' : '#5c9eff';
+    return currentMode === MODE_DETOUR ? '#EB9772' : '#A68CD6';
   }
 
-  function renderStrokes(now = Date.now()) {
+  function getCoreColor() {
+    const computedView = (doc && doc.defaultView) || win;
+    if (computedView && typeof computedView.getComputedStyle === 'function' && canvas) {
+      try {
+        const style = computedView.getComputedStyle(canvas);
+        const core = style.getPropertyValue('--telestrator-core').trim()
+          || style.getPropertyValue('--fg-main').trim();
+        if (core) return core;
+      } catch {
+        // Fallback
+      }
+    }
+    return '#ffffff';
+  }
+
+  function onAnimationFrame() {
+    animFrameId = null;
+    renderStrokes(nowFn());
+  }
+
+  function renderStrokes(now = nowFn()) {
     if (!canvas || !ctx) return;
     const width = (win && win.innerWidth) || 1920;
     const height = (win && win.innerHeight) || 1080;
@@ -236,7 +312,8 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
       ctx.clearRect(0, 0, width, height);
     }
 
-    let hasActiveStrokes = false;
+    let hasFadingStrokes = false;
+    const coreColor = getCoreColor();
 
     for (let i = strokes.length - 1; i >= 0; i--) {
       const stroke = strokes[i];
@@ -245,12 +322,12 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
         continue;
       }
 
-      // Calculate stroke alpha decay with animated easing
+      // Calculate stroke alpha decay using unified clock epoch
       let alpha = 1;
       if (fadeDurationMs > 0 && stroke.endTime !== null) {
-        const age = now - stroke.endTime;
-        const progress = Math.min(1, Math.max(0, age / fadeDurationMs));
-        // Ease-out curve for smooth, organic phosphor dissolve (not a hard delete)
+        const age = Math.max(0, now - stroke.endTime);
+        const progress = Math.min(1, age / fadeDurationMs);
+        // Ease-out curve for smooth, organic phosphor dissolve
         alpha = Math.max(0, Math.pow(1 - progress, 1.4));
       }
 
@@ -260,7 +337,9 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
         continue;
       }
 
-      hasActiveStrokes = true;
+      if (fadeDurationMs > 0 && stroke.endTime !== null) {
+        hasFadingStrokes = true;
+      }
 
       const points = stroke.points;
       const buildPath = () => {
@@ -299,11 +378,11 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
       buildPath();
       ctx.stroke?.();
 
-      // Pass 2: Intense radiant core beam
+      // Pass 2: Theme-legible core beam
       if (ctx.shadowBlur !== undefined) {
         ctx.shadowBlur = 0;
       }
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = stroke.coreColor || coreColor;
       ctx.lineWidth = Math.max(1, stroke.width * 0.35);
       ctx.globalAlpha = alpha * 0.85;
       buildPath();
@@ -312,21 +391,47 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
       ctx.restore?.();
     }
 
-    // Continue loop if active fading strokes remain
-    if (hasActiveStrokes && fadeDurationMs > 0) {
-      if (win && typeof win.requestAnimationFrame === 'function') {
-        animFrameId = win.requestAnimationFrame(renderStrokes);
+    // Continue rAF loop strictly while fading strokes remain
+    if (hasFadingStrokes && fadeDurationMs > 0) {
+      if (animFrameId === null && win && typeof win.requestAnimationFrame === 'function') {
+        animFrameId = win.requestAnimationFrame(onAnimationFrame);
       }
-    } else {
+    } else if (animFrameId !== null && win && typeof win.cancelAnimationFrame === 'function') {
+      win.cancelAnimationFrame(animFrameId);
       animFrameId = null;
     }
   }
 
   function startAnimationLoop() {
+    if (fadeDurationMs <= 0) return;
     if (animFrameId === null && win && typeof win.requestAnimationFrame === 'function') {
-      animFrameId = win.requestAnimationFrame(renderStrokes);
+      animFrameId = win.requestAnimationFrame(onAnimationFrame);
     }
   }
+
+  function resizeCanvas() {
+    if (!canvas) return;
+    const width = (win && win.innerWidth) || 1920;
+    const height = (win && win.innerHeight) || 1080;
+    const dpr = (win && win.devicePixelRatio) || 1;
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+
+    if (ctx) {
+      if (typeof ctx.setTransform === 'function') {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      } else if (typeof ctx.scale === 'function') {
+        ctx.scale(dpr, dpr);
+      }
+    }
+
+    if (strokes.length > 0) {
+      renderStrokes(nowFn());
+    }
+  }
+
+  resizeCanvas();
 
   function handlePointerDown(e) {
     if (!isActive) return;
@@ -334,37 +439,41 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
     isDrawing = true;
     const clientX = e.clientX ?? 0;
     const clientY = e.clientY ?? 0;
-    const now = Date.now();
+    const now = nowFn();
 
     currentStroke = {
       startTime: now,
       endTime: null,
       color: getStrokeColor(),
+      coreColor: getCoreColor(),
       width: strokeWidth,
       points: [{ x: clientX, y: clientY, time: now }]
     };
     strokes.push(currentStroke);
-    renderStrokes();
+    renderStrokes(now);
   }
 
   function handlePointerMove(e) {
+    if (!isActive) return;
     updatePointerPosition(e);
-    if (!isActive || !isDrawing || !currentStroke) return;
+    if (!isDrawing || !currentStroke) return;
     const clientX = e.clientX ?? 0;
     const clientY = e.clientY ?? 0;
+    const now = nowFn();
 
-    currentStroke.points.push({ x: clientX, y: clientY, time: Date.now() });
-    renderStrokes();
-    startAnimationLoop();
+    currentStroke.points.push({ x: clientX, y: clientY, time: now });
+    renderStrokes(now);
   }
 
   function handlePointerUp() {
     if (!isDrawing) return;
     isDrawing = false;
+    const now = nowFn();
     if (currentStroke) {
-      currentStroke.endTime = Date.now();
+      currentStroke.endTime = now;
       currentStroke = null;
     }
+    renderStrokes(now);
     startAnimationLoop();
   }
 
@@ -383,7 +492,7 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
     }
   }
 
-  function setTelestratorActive(active) {
+  function setTelestratorActive(active, { fromCoordinator = false } = {}) {
     const next = Boolean(active);
     if (isActive === next) return;
     isActive = next;
@@ -396,6 +505,11 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
         canvas.classList?.remove?.('is-active');
         canvas.removeAttribute?.('data-active');
         isDrawing = false;
+        if (currentStroke) {
+          currentStroke.endTime = nowFn();
+          currentStroke = null;
+          startAnimationLoop();
+        }
       }
     }
 
@@ -409,6 +523,10 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
       }
     }
 
+    if (!fromCoordinator && uiCoordinator && typeof uiCoordinator.setToolActive === 'function') {
+      uiCoordinator.setToolActive('telestrator', isActive, { exclusiveGroup: 'pointer' });
+    }
+
     if (typeof options.onToggle === 'function') {
       options.onToggle(isActive);
     }
@@ -420,7 +538,7 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
     return isActive;
   }
 
-  // Pointer drawing event listeners
+  // Pointer drawing event listeners on canvas
   if (canvas && typeof canvas.addEventListener === 'function') {
     canvas.addEventListener('pointerdown', handlePointerDown);
     canvas.addEventListener('pointermove', handlePointerMove);
@@ -428,18 +546,35 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
     canvas.addEventListener('pointercancel', handlePointerUp);
   }
 
-  // Pointer move tracking across window and document
-  const moveTargets = [doc, parent].filter(Boolean);
-  for (const target of moveTargets) {
-    if (typeof target.addEventListener === 'function') {
-      target.addEventListener('pointermove', updatePointerPosition, { passive: true });
-      target.addEventListener('mousemove', updatePointerPosition, { passive: true });
-    }
+  // Attach single pointer movement listener on document only (prefer pointermove, fallback to mousemove)
+  const moveTarget = (doc && typeof doc.addEventListener === 'function') ? doc : parent;
+  const preferPointerMove = !win
+    || 'PointerEvent' in win
+    || 'onpointermove' in win
+    || !('onmousemove' in win);
+  const moveEventName = preferPointerMove ? 'pointermove' : 'mousemove';
+
+  if (moveTarget && typeof moveTarget.addEventListener === 'function') {
+    moveTarget.addEventListener(moveEventName, updatePointerPosition, { passive: true });
   }
 
   // Window resize listener
   if (win && typeof win.addEventListener === 'function') {
     win.addEventListener('resize', resizeCanvas);
+  }
+
+  // Subscribe to UI coordinator for mutual exclusion (e.g., Laser Spotlight vs Telestrator)
+  let unsubscribeUI = null;
+  if (uiCoordinator && typeof uiCoordinator.subscribe === 'function') {
+    unsubscribeUI = uiCoordinator.subscribe((snapshot) => {
+      if (!snapshot || !snapshot.activeTools) return;
+      if (Object.prototype.hasOwnProperty.call(snapshot.activeTools, 'telestrator')) {
+        const coordActive = Boolean(snapshot.activeTools.telestrator);
+        if (coordActive !== isActive) {
+          setTelestratorActive(coordActive, { fromCoordinator: true });
+        }
+      }
+    });
   }
 
   // Subscribe to command dispatcher
@@ -476,11 +611,8 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
       canvas.removeEventListener('pointercancel', handlePointerUp);
     }
 
-    for (const target of moveTargets) {
-      if (typeof target.removeEventListener === 'function') {
-        target.removeEventListener('pointermove', updatePointerPosition);
-        target.removeEventListener('mousemove', updatePointerPosition);
-      }
+    if (moveTarget && typeof moveTarget.removeEventListener === 'function') {
+      moveTarget.removeEventListener(moveEventName, updatePointerPosition);
     }
 
     if (win && typeof win.removeEventListener === 'function') {
@@ -493,6 +625,11 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
 
     if (pointerCreated && pointerEl && pointerEl.parentNode) {
       pointerEl.parentNode.removeChild(pointerEl);
+    }
+
+    if (unsubscribeUI) {
+      unsubscribeUI();
+      unsubscribeUI = null;
     }
 
     if (unsubscribe) {

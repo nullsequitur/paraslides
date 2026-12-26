@@ -29,6 +29,9 @@ describe('Fullscreen Adapter (src/adapters/render/fullscreen.js)', () => {
       get fullscreenElement() {
         return currentFullscreenElement;
       },
+      set fullscreenElement(val) {
+        currentFullscreenElement = val;
+      },
       exitFullscreen() {
         currentFullscreenElement = null;
         this.dispatchEvent({ type: 'fullscreenchange' });
@@ -62,7 +65,7 @@ describe('Fullscreen Adapter (src/adapters/render/fullscreen.js)', () => {
 
     mockDoc.documentElement = mockElement;
 
-    return { mockDoc, mockElement };
+    return { mockDoc, mockElement, listeners };
   }
 
   it('detects fullscreen state via isFullscreen', () => {
@@ -85,29 +88,43 @@ describe('Fullscreen Adapter (src/adapters/render/fullscreen.js)', () => {
     assert.equal(isFullscreen(mockDoc), false);
   });
 
-  it('attaches adapter to dispatcher and responds to COMMAND_TOGGLE_FULLSCREEN', () => {
-    const { mockDoc, mockElement } = createMockFullscreenEnvironment();
+  it('attaches adapter to dispatcher, listens to all vendor fullscreen events, and cleans up on destroy', () => {
+    const { mockDoc, mockElement, listeners } = createMockFullscreenEnvironment();
     const dispatcher = createCommandDispatcher(topology);
 
-    let changedState = null;
+    const changes = [];
     const adapter = attachFullscreenAdapter(dispatcher, mockElement, {
       document: mockDoc,
       onChange: (fs) => {
-        changedState = fs;
+        changes.push(fs);
       }
     });
+
+    assert.equal(listeners.get('fullscreenchange')?.size, 1);
+    assert.equal(listeners.get('webkitfullscreenchange')?.size, 1);
+    assert.equal(listeners.get('mozfullscreenchange')?.size, 1);
+    assert.equal(listeners.get('MSFullscreenChange')?.size, 1);
 
     assert.equal(adapter.isFullscreen(), false);
 
     dispatcher.dispatch(COMMAND_TOGGLE_FULLSCREEN);
     assert.equal(adapter.isFullscreen(), true);
-    assert.equal(changedState, true);
+    assert.equal(changes[changes.length - 1], true);
 
-    dispatcher.dispatch(COMMAND_TOGGLE_FULLSCREEN);
-    assert.equal(adapter.isFullscreen(), false);
-    assert.equal(changedState, false);
+    // Vendor-prefixed events also notify onChange
+    mockDoc.fullscreenElement = null;
+    mockDoc.dispatchEvent({ type: 'mozfullscreenchange' });
+    assert.equal(changes[changes.length - 1], false);
+
+    mockDoc.fullscreenElement = mockElement;
+    mockDoc.dispatchEvent({ type: 'MSFullscreenChange' });
+    assert.equal(changes[changes.length - 1], true);
 
     adapter.destroy();
+    assert.equal(listeners.get('fullscreenchange')?.size || 0, 0);
+    assert.equal(listeners.get('webkitfullscreenchange')?.size || 0, 0);
+    assert.equal(listeners.get('mozfullscreenchange')?.size || 0, 0);
+    assert.equal(listeners.get('MSFullscreenChange')?.size || 0, 0);
   });
 
   it('throws TypeError if dispatcher is invalid', () => {

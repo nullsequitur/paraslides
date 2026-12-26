@@ -11,7 +11,7 @@ import {
   injectLaserPointerStyles,
   LASER_POINTER_BASE_STYLES
 } from '../../src/adapters/render/laser-pointer.js';
-import { COMMAND_TOGGLE_LASER } from '../../src/core/navigator.js';
+import { createUICoordinator } from '../../src/ports/ui.js';
 import { MODE_MAIN, MODE_DETOUR } from '../../src/core/state.js';
 import { createMockElement } from '../fixtures/mock-dom.js';
 
@@ -55,9 +55,13 @@ describe('Glowing Laser Spotlight Adapter (src/adapters/render/laser-pointer.js)
     return { mockDoc, headEl, bodyEl, listeners };
   }
 
-  it('provides base stylesheet containing spotlight styling and custom properties', () => {
+  it('provides layered base stylesheet with cursor-hidden suppression and z-pointer layer', () => {
     assert.ok(typeof LASER_POINTER_BASE_STYLES === 'string');
+    assert.ok(LASER_POINTER_BASE_STYLES.includes('@layer paraslides-base'));
+    assert.ok(!LASER_POINTER_BASE_STYLES.includes(':root'));
     assert.ok(LASER_POINTER_BASE_STYLES.includes('--laser-color'));
+    assert.ok(LASER_POINTER_BASE_STYLES.includes('var(--z-pointer, 4000)'));
+    assert.ok(LASER_POINTER_BASE_STYLES.includes('body.is-cursor-hidden #laser-spotlight'));
     assert.ok(LASER_POINTER_BASE_STYLES.includes('paraslides-laser-spotlight'));
   });
 
@@ -75,21 +79,16 @@ describe('Glowing Laser Spotlight Adapter (src/adapters/render/laser-pointer.js)
     assert.strictEqual(second, style);
   });
 
-  it('initializes inactive and mounts laser spotlight element into container', () => {
+  it('initializes inactive and mounts laser spotlight with data-paraslides-ui', () => {
     const { mockDoc, bodyEl } = createMockEnvironment();
-    const subscribers = [];
-    const mockDispatcher = {
-      subscribe: (fn) => {
-        subscribers.push(fn);
-        return () => {};
-      }
-    };
+    const mockDispatcher = { subscribe: () => () => {} };
 
     const laser = attachLaserPointer(mockDispatcher, bodyEl, { document: mockDoc });
 
     assert.strictEqual(laser.isEnabled(), false);
     const laserEl = bodyEl.querySelector('#laser-spotlight');
     assert.ok(laserEl);
+    assert.strictEqual(laserEl.getAttribute('data-paraslides-ui'), 'true');
     assert.strictEqual(laserEl.classList.contains('is-active'), false);
     assert.strictEqual(bodyEl.classList.contains('has-laser-active'), false);
 
@@ -116,14 +115,12 @@ describe('Glowing Laser Spotlight Adapter (src/adapters/render/laser-pointer.js)
 
     const laserEl = bodyEl.querySelector('#laser-spotlight');
 
-    // Trigger toggle via feedback
     subscriber({ feedback: { toggleLaser: true }, mode: MODE_MAIN, z: 0 });
     assert.strictEqual(laser.isEnabled(), true);
     assert.strictEqual(laserEl.classList.contains('is-active'), true);
     assert.strictEqual(bodyEl.classList.contains('has-laser-active'), true);
     assert.strictEqual(toggledState, true);
 
-    // Toggle off
     subscriber({ feedback: { toggleLaser: true }, mode: MODE_MAIN, z: 0 });
     assert.strictEqual(laser.isEnabled(), false);
     assert.strictEqual(laserEl.classList.contains('is-active'), false);
@@ -133,24 +130,87 @@ describe('Glowing Laser Spotlight Adapter (src/adapters/render/laser-pointer.js)
     laser.destroy();
   });
 
-  it('updates position accurately on pointermove', () => {
-    const { mockDoc, bodyEl } = createMockEnvironment();
-    const mockDispatcher = {
-      subscribe: () => () => {}
-    };
+  it('short-circuits pointermove while inactive and writes semicolon-safe style declarations when active', () => {
+    const { mockDoc, bodyEl, listeners } = createMockEnvironment();
+    const mockDispatcher = { subscribe: () => () => {} };
 
     const laser = attachLaserPointer(mockDispatcher, bodyEl, {
       document: mockDoc,
-      size: 20
+      size: 20,
+      glowSpread: 18,
+      color: '#ff3344'
     });
 
     const laserEl = bodyEl.querySelector('#laser-spotlight');
-    laser.enable();
 
-    // Dispatch pointermove on doc
+    // Single listener on doc only
+    assert.strictEqual(listeners.get('pointermove')?.size, 1);
+    assert.strictEqual(listeners.get('mousemove'), undefined);
+
+    // Inactive short-circuit
+    mockDoc.dispatchEvent({ type: 'pointermove', clientX: 300, clientY: 200 });
+    assert.strictEqual((laserEl.getAttribute('style') || '').includes('translate3d'), false);
+
+    laser.enable();
     mockDoc.dispatchEvent({ type: 'pointermove', clientX: 300, clientY: 200 });
 
-    assert.ok(laserEl.getAttribute('style')?.includes('translate3d(290px, 190px, 0)'));
+    const style = laserEl.getAttribute('style') || '';
+    assert.ok(style.includes('--laser-size: 20px;'), `Missing --laser-size: ${style}`);
+    assert.ok(style.includes('--laser-glow: 18px;'), `Missing --laser-glow: ${style}`);
+    assert.ok(style.includes('--laser-current-color: #ff3344;'), `Missing color: ${style}`);
+    assert.ok(style.includes('transform: translate3d(290px, 190px, 0);'), `Missing transform: ${style}`);
+    // Ensure declarations are never concatenated without ';'
+    assert.strictEqual(/#ff3344\s+transform:/i.test(style), false);
+
+    laser.destroy();
+  });
+
+  it('uses native element.style.setProperty / style.transform when available', () => {
+    const { mockDoc, bodyEl } = createMockEnvironment();
+    const styleProps = new Map();
+    const origCreate = mockDoc.createElement;
+    mockDoc.createElement = (tag) => {
+      const el = origCreate(tag);
+      el.style = {
+        transform: '',
+        setProperty(k, v) {
+          styleProps.set(k, v);
+        }
+      };
+      return el;
+    };
+
+    const laser = attachLaserPointer({ subscribe: () => () => {} }, bodyEl, {
+      document: mockDoc,
+      size: 24,
+      color: '#00ff88'
+    });
+
+    const laserEl = bodyEl.querySelector('#laser-spotlight');
+    assert.strictEqual(styleProps.get('--laser-size'), '24px');
+    assert.strictEqual(styleProps.get('--laser-current-color'), '#00ff88');
+
+    laser.enable();
+    mockDoc.dispatchEvent({ type: 'pointermove', clientX: 112, clientY: 212 });
+    assert.strictEqual(laserEl.style.transform, 'translate3d(100px, 200px, 0)');
+
+    laser.destroy();
+  });
+
+  it('deactivates automatically when another pointer tool activates via uiCoordinator', () => {
+    const { mockDoc, bodyEl } = createMockEnvironment();
+    const uiCoordinator = createUICoordinator();
+    const laser = attachLaserPointer({ subscribe: () => () => {} }, bodyEl, {
+      document: mockDoc,
+      uiCoordinator
+    });
+
+    laser.enable();
+    assert.strictEqual(laser.isEnabled(), true);
+    assert.strictEqual(uiCoordinator.isToolActive('laser'), true);
+
+    uiCoordinator.setToolActive('telestrator', true, { exclusiveGroup: 'pointer' });
+    assert.strictEqual(laser.isEnabled(), false);
 
     laser.destroy();
   });
@@ -194,6 +254,7 @@ describe('Glowing Laser Spotlight Adapter (src/adapters/render/laser-pointer.js)
     laser.destroy();
 
     assert.strictEqual(unsubscribed, true);
+    assert.strictEqual(listeners.get('pointermove')?.size || 0, 0);
     assert.strictEqual(bodyEl.querySelector('#laser-spotlight'), null);
     assert.strictEqual(bodyEl.classList.contains('has-laser-active'), false);
   });

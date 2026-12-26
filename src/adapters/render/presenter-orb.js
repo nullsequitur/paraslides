@@ -2,131 +2,142 @@
  * @file presenter-orb.js
  * @description Outbound Presenter Status Orb Adapter for paraslides.
  *
- * Renders an ambient, non-intrusive glowing status orb at the bottom-right corner:
- * - Normal State: Subtle ambient glow in primary accent (`var(--accent-main)`).
- * - Detour Available State: Gentle pulsating glow in detour accent (`var(--accent-detour)`).
- * - In Detour State: Glowing in detour accent (`var(--accent-detour)`).
- * - End of Section State: Gentle pulsating glow in section-end accent (`var(--orb-color-section-end)`),
- *   indicating the next linear step wraps into the next row.
- * - Non-overlapping: Dynamically shifts position above `#hud` when `#hud` is visible,
- *   and nests cleanly at the bottom-right when `#hud` is hidden.
+ * Renders an ambient, non-intrusive glowing status orb:
+ * - Normal State: Subtle ambient glow in primary accent (`var(--orb-color-main)` / `var(--accent-main)`).
+ * - Detour Available State: Gentle pulsating glow in detour accent (`var(--orb-color-detour)`).
+ * - In Detour State: Glowing in detour accent (`var(--orb-color-detour)`).
+ * - End of Section State: Gentle pulsating glow in section-end accent (`var(--orb-color-section-end)`).
+ * - Combined State (`detour-and-section-end`): Dual-ring glow preserved through breathing animation.
+ * - Shared `.paraslides-dock` flex support alongside standalone fixed positioning fallback.
+ * - Keyboard accessible (`role="button"`, `tabindex="0"`, `Enter`/`Space`).
  * - Toggled via `COMMAND_TOGGLE_ORB` (<kbd>B</kbd>).
- * - Clickable: Clicking when a detour is available enters detour; clicking inside detour returns.
  *
  * Pure ES module with zero external runtime dependencies.
  */
 
 import { MODE_MAIN, MODE_DETOUR } from '../../core/state.js';
-import { COMMAND_ENTER_DETOUR, COMMAND_EXIT_DETOUR } from '../../core/navigator.js';
+import { COMMAND_ENTER_DETOUR, COMMAND_EXIT_DETOUR } from '../../ports/input.js';
 
 /**
  * Base stylesheet for the Presenter Status Orb.
- * Uses CSS custom properties exclusively (zero hardcoded colors).
+ * Scoped inside `@layer paraslides-base` using semantic theme tokens exclusively.
  *
  * @constant {string}
  */
 export const ORB_BASE_STYLES = `
-:root {
-  --dock-bottom: 1.75rem;
-  --dock-right: 2rem;
-  --orb-size: 11px;
-  --dock-gap: 0.85rem;
-  --orb-color-normal: var(--accent-main, #5c9eff);
-  --orb-color-detour: var(--accent-detour, #ff8c5c);
-  --orb-color-section-end: #c084fc;
-  --orb-glow-spread: 8px;
-}
-
-#presenter-orb,
-.paraslides-presenter-orb {
-  position: fixed;
-  bottom: calc(var(--dock-bottom) + 11.5px);
-  right: var(--dock-right);
-  z-index: 1001;
-  width: var(--orb-size);
-  height: var(--orb-size);
-  border-radius: 50%;
-  background-color: var(--orb-current-color, var(--orb-color-normal));
-  box-shadow: 0 0 var(--orb-glow-spread) var(--orb-current-color, var(--orb-color-normal));
-  cursor: pointer;
-  user-select: none;
-  pointer-events: auto;
-  box-sizing: border-box;
-  animation: paraslides-orb-breathe 2.4s infinite ease-in-out;
-  transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1),
-              background-color 0.3s ease,
-              box-shadow 0.3s ease,
-              opacity 0.25s ease;
-}
-
-/* When the orb is active and visible on the page, shift the HUD navigation bar to its left on the same horizontal line */
-#hud.has-orb-adjacent,
-body:has(#presenter-orb:not(.is-hidden)) #hud,
-.paraslides-hud.has-orb-adjacent {
-  right: calc(var(--dock-right) + var(--orb-size) + var(--dock-gap)) !important;
-}
-
-/* Hidden state when toggled off with B */
-#presenter-orb.is-hidden,
-.paraslides-presenter-orb.is-hidden,
-#presenter-orb[data-hidden="true"],
-.paraslides-presenter-orb[data-hidden="true"] {
-  opacity: 0 !important;
-  pointer-events: none !important;
-  transform: scale(0.4) !important;
-}
-
-/* Fullscreen support */
-:fullscreen #presenter-orb,
-:-webkit-full-screen #presenter-orb {
-  z-index: 10001;
-}
-
-/* Status variants */
-#presenter-orb[data-status="normal"],
-.paraslides-presenter-orb[data-status="normal"] {
-  --orb-current-color: var(--orb-color-normal);
-  opacity: 0.7;
-}
-
-#presenter-orb[data-status="detour-available"],
-.paraslides-presenter-orb[data-status="detour-available"] {
-  --orb-current-color: var(--orb-color-detour);
-  opacity: 1;
-}
-
-#presenter-orb[data-status="in-detour"],
-.paraslides-presenter-orb[data-status="in-detour"] {
-  --orb-current-color: var(--orb-color-detour);
-  opacity: 1;
-}
-
-#presenter-orb[data-status="section-end"],
-.paraslides-presenter-orb[data-status="section-end"] {
-  --orb-current-color: var(--orb-color-section-end);
-  opacity: 0.95;
-}
-
-/* When both detour is available and it is the last slide in the section:
-   Detour is primary (core color), encircled by a subtle section-end halo ring! */
-#presenter-orb[data-status="detour-and-section-end"],
-.paraslides-presenter-orb[data-status="detour-and-section-end"] {
-  --orb-current-color: var(--orb-color-detour);
-  opacity: 1;
-  box-shadow: 0 0 7px var(--orb-color-detour), 0 0 14px var(--orb-color-section-end);
-  outline: 1.5px solid var(--orb-color-section-end);
-  outline-offset: 2px;
-}
-
-/* Always-on subtle, gentle breathing pulse */
-@keyframes paraslides-orb-breathe {
-  0%, 100% {
-    transform: scale(1);
+@layer paraslides-base {
+  #presenter-orb,
+  .paraslides-presenter-orb {
+    --orb-size: 11px;
+    --orb-glow-spread: 8px;
+    --orb-color-normal: var(--orb-color-main, var(--accent-main, #A68CD6));
+    --orb-base-opacity: 0.9;
+    position: fixed;
+    bottom: calc(var(--dock-bottom, 1.75rem) + 11.5px);
+    right: var(--dock-right, 2rem);
+    z-index: var(--z-dock, 1000);
+    width: var(--orb-size);
+    height: var(--orb-size);
+    border-radius: 50%;
+    background-color: var(--orb-current-color, var(--orb-color-normal));
     box-shadow: 0 0 var(--orb-glow-spread) var(--orb-current-color, var(--orb-color-normal));
+    cursor: pointer;
+    user-select: none;
+    pointer-events: auto;
+    box-sizing: border-box;
+    animation: paraslides-orb-breathe 2.4s infinite ease-in-out;
+    transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1),
+                background-color 0.3s ease,
+                box-shadow 0.3s ease,
+                opacity 0.25s ease;
   }
-  50% {
-    transform: scale(1.15);
-    box-shadow: 0 0 calc(var(--orb-glow-spread) + 4px) var(--orb-current-color, var(--orb-color-normal));
+
+  #presenter-orb:focus-visible,
+  .paraslides-presenter-orb:focus-visible {
+    outline: 2px solid var(--orb-current-color, var(--orb-color-normal));
+    outline-offset: 4px;
+  }
+
+  /* Inside shared .paraslides-dock flex container, participate cleanly in flow */
+  .paraslides-dock #presenter-orb,
+  .paraslides-dock .paraslides-presenter-orb {
+    position: static;
+    bottom: auto;
+    right: auto;
+    z-index: auto;
+    flex-shrink: 0;
+  }
+
+  /* Backward-compatible standalone positioning when mounted outside .paraslides-dock */
+  #hud.has-orb-adjacent,
+  .paraslides-hud.has-orb-adjacent {
+    right: calc(var(--dock-right, 2rem) + var(--orb-size, 11px) + var(--dock-gap, 0.85rem));
+  }
+
+  /* Hidden state when toggled off with B */
+  #presenter-orb.is-hidden,
+  .paraslides-presenter-orb.is-hidden,
+  #presenter-orb[data-hidden="true"],
+  .paraslides-presenter-orb[data-hidden="true"] {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: scale(0.4) !important;
+  }
+
+  /* Status variants */
+  #presenter-orb[data-status="normal"],
+  .paraslides-presenter-orb[data-status="normal"] {
+    --orb-current-color: var(--orb-color-normal);
+    --orb-base-opacity: 0.7;
+  }
+
+  #presenter-orb[data-status="detour-available"],
+  .paraslides-presenter-orb[data-status="detour-available"] {
+    --orb-current-color: var(--orb-color-detour, var(--accent-detour, #EB9772));
+    --orb-base-opacity: 0.9;
+  }
+
+  #presenter-orb[data-status="in-detour"],
+  .paraslides-presenter-orb[data-status="in-detour"] {
+    --orb-current-color: var(--orb-color-detour, var(--accent-detour, #EB9772));
+    --orb-base-opacity: 0.95;
+  }
+
+  #presenter-orb[data-status="section-end"],
+  .paraslides-presenter-orb[data-status="section-end"] {
+    --orb-current-color: var(--orb-color-section-end, var(--albedo-rose, #D695DC));
+    --orb-base-opacity: 0.88;
+  }
+
+  /* Dual-ring indicator when both detour is available and slide is at end of section */
+  #presenter-orb[data-status="detour-and-section-end"],
+  .paraslides-presenter-orb[data-status="detour-and-section-end"] {
+    --orb-current-color: var(--orb-color-detour, var(--accent-detour, #EB9772));
+    --orb-base-opacity: 0.92;
+    box-shadow: 0 0 7px var(--orb-color-detour, var(--accent-detour, #EB9772)),
+                0 0 14px var(--orb-color-section-end, var(--albedo-rose, #D695DC));
+    outline: 1.5px solid var(--orb-color-section-end, var(--albedo-rose, #D695DC));
+    outline-offset: 2px;
+  }
+
+  /* Gentle breathing pulse animating transform & opacity ONLY (preserves dual-ring box-shadow) */
+  @keyframes paraslides-orb-breathe {
+    0%, 100% {
+      transform: scale(1);
+      opacity: var(--orb-base-opacity, 0.9);
+    }
+    50% {
+      transform: scale(1.15);
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #presenter-orb,
+    .paraslides-presenter-orb {
+      animation: none;
+      transition: none;
+    }
   }
 }
 `.trim();
@@ -153,10 +164,22 @@ export function injectPresenterOrbStyles(doc = (typeof document !== 'undefined' 
 }
 
 /**
+ * Checks whether an element is mounted inside a shared `.paraslides-dock` flex container.
+ *
+ * @private
+ * @param {Element|object|null} el
+ * @returns {boolean}
+ */
+function isInsideSharedDock(el) {
+  const parent = el && (el.parentElement || el.parentNode);
+  return Boolean(parent && parent.classList && parent.classList.contains('paraslides-dock'));
+}
+
+/**
  * Attaches the Presenter Status Orb Outbound Adapter.
  *
  * @param {object} dispatcher - Navigation command dispatcher.
- * @param {Element|object} [container] - Container element to mount orb (defaults to document.body).
+ * @param {Element|object} [container] - Container element to mount orb (defaults to document.body; supports `.paraslides-dock`).
  * @param {object} [options={}] - Options.
  * @param {Document|object} [options.document] - Document override.
  * @param {boolean} [options.injectStyles=false] - Whether to inject CSS styles.
@@ -167,6 +190,7 @@ export function injectPresenterOrbStyles(doc = (typeof document !== 'undefined' 
  *   hide: () => void,
  *   isVisible: () => boolean,
  *   getStatus: () => string,
+ *   syncOverlap: () => void,
  *   destroy: () => void
  * } & (() => void)}
  */
@@ -175,7 +199,9 @@ export function attachPresenterOrb(dispatcher, container, options = {}) {
     throw new TypeError('Dispatcher must provide a subscribe() function.');
   }
 
-  const doc = options.document || (typeof document !== 'undefined' ? document : null);
+  const doc = options.document
+    || (container && container.ownerDocument)
+    || (typeof document !== 'undefined' ? document : null);
   const parent = container || (doc && doc.body) || null;
 
   if (options.injectStyles) {
@@ -190,10 +216,15 @@ export function attachPresenterOrb(dispatcher, container, options = {}) {
     orbEl = doc.createElement('aside');
     orbEl.id = 'presenter-orb';
     orbEl.classList?.add('paraslides-presenter-orb');
-    orbEl.setAttribute?.('role', 'status');
-    orbEl.setAttribute?.('aria-label', 'Presenter Status Beacon');
     parent.appendChild(orbEl);
     created = true;
+  }
+
+  if (orbEl && typeof orbEl.setAttribute === 'function') {
+    orbEl.setAttribute('role', 'button');
+    orbEl.setAttribute('tabindex', '0');
+    orbEl.setAttribute('aria-label', 'Presenter Status Beacon');
+    orbEl.setAttribute('data-paraslides-ui', 'true');
   }
 
   let isOrbVisible = true;
@@ -216,10 +247,11 @@ export function attachPresenterOrb(dispatcher, container, options = {}) {
   }
 
   function syncHudOverlap() {
-    if (!doc) return;
+    // When mounted inside shared .paraslides-dock, flexbox handles alignment natively
+    if (!doc || isInsideSharedDock(orbEl)) return;
     const hud = (typeof doc.getElementById === 'function' && doc.getElementById('hud'))
       || (typeof doc.querySelector === 'function' && doc.querySelector('.paraslides-hud'));
-    if (hud) {
+    if (hud && !isInsideSharedDock(hud)) {
       if (isOrbVisible) {
         hud.classList?.add('has-orb-adjacent');
         hud.setAttribute?.('data-has-orb-adjacent', 'true');
@@ -236,16 +268,18 @@ export function attachPresenterOrb(dispatcher, container, options = {}) {
       if (isOrbVisible) {
         orbEl.classList?.remove('is-hidden');
         orbEl.removeAttribute?.('data-hidden');
+        orbEl.setAttribute?.('tabindex', '0');
       } else {
         orbEl.classList?.add('is-hidden');
         orbEl.setAttribute?.('data-hidden', 'true');
+        orbEl.setAttribute?.('tabindex', '-1');
       }
     }
     syncHudOverlap();
     return isOrbVisible;
   }
 
-  function handleClick() {
+  function handleActivate() {
     if (currentStatus === 'detour-available' || currentStatus === 'detour-and-section-end') {
       dispatcher.dispatch?.(COMMAND_ENTER_DETOUR);
     } else if (currentStatus === 'in-detour') {
@@ -253,8 +287,18 @@ export function attachPresenterOrb(dispatcher, container, options = {}) {
     }
   }
 
+  function handleKeydown(event) {
+    if (!event) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault?.();
+      event.stopPropagation?.();
+      handleActivate();
+    }
+  }
+
   if (orbEl && typeof orbEl.addEventListener === 'function') {
-    orbEl.addEventListener('click', handleClick);
+    orbEl.addEventListener('click', handleActivate);
+    orbEl.addEventListener('keydown', handleKeydown);
   }
 
   function handleStateChange(event) {
@@ -292,16 +336,19 @@ export function attachPresenterOrb(dispatcher, container, options = {}) {
 
   const destroy = function destroy() {
     if (orbEl && typeof orbEl.removeEventListener === 'function') {
-      orbEl.removeEventListener('click', handleClick);
+      orbEl.removeEventListener('click', handleActivate);
+      orbEl.removeEventListener('keydown', handleKeydown);
     }
     if (created && orbEl && orbEl.parentNode) {
       orbEl.parentNode.removeChild(orbEl);
     }
-    const hud = (doc && typeof doc.getElementById === 'function' && doc.getElementById('hud'))
-      || (doc && typeof doc.querySelector === 'function' && doc.querySelector('.paraslides-hud'));
-    if (hud) {
-      hud.classList?.remove('has-orb-adjacent');
-      hud.removeAttribute?.('data-has-orb-adjacent');
+    if (doc) {
+      const hud = (typeof doc.getElementById === 'function' && doc.getElementById('hud'))
+        || (typeof doc.querySelector === 'function' && doc.querySelector('.paraslides-hud'));
+      if (hud) {
+        hud.classList?.remove('has-orb-adjacent');
+        hud.removeAttribute?.('data-has-orb-adjacent');
+      }
     }
     if (unsubscribe) {
       unsubscribe();

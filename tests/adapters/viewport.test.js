@@ -28,24 +28,20 @@ describe('Viewport Renderer Adapter (src/adapters/render/viewport.js)', () => {
 
       const renderer = attachViewportRenderer(dispatcher, rootElement, { slideMap });
 
-      // Root dataset attributes initialized to (0, 0, 0) in MAIN mode
       assert.strictEqual(rootElement.getAttribute('data-mode'), 'MAIN');
       assert.strictEqual(rootElement.getAttribute('data-active-y'), '0');
       assert.strictEqual(rootElement.getAttribute('data-active-x'), '0');
       assert.strictEqual(rootElement.getAttribute('data-active-z'), '0');
 
-      // (0, 0, 0) slide is marked active
       const slide000 = slideMap.getSlide(0, 0, 0);
       assert.ok(slide000);
       assert.ok(slide000.classList.contains('is-active'));
       assert.strictEqual(slide000.getAttribute('data-active'), 'true');
 
-      // Other slides must not be active
       const slide010 = slideMap.getSlide(0, 1, 0);
       assert.strictEqual(slide010.classList.contains('is-active'), false);
       assert.strictEqual(slide010.getAttribute('data-active'), null);
 
-      // Section 0 and Page (0, 0) are marked active
       const sec0 = slideMap.getSection(0);
       assert.ok(sec0.classList.contains('is-active-section'));
       assert.strictEqual(sec0.getAttribute('data-active'), 'true');
@@ -54,7 +50,6 @@ describe('Viewport Renderer Adapter (src/adapters/render/viewport.js)', () => {
       assert.ok(page00.classList.contains('is-active-page'));
       assert.strictEqual(page00.getAttribute('data-active'), 'true');
 
-      // Other sections/pages must not be marked active
       const sec1 = slideMap.getSection(1);
       assert.strictEqual(sec1.classList.contains('is-active-section'), false);
 
@@ -66,7 +61,6 @@ describe('Viewport Renderer Adapter (src/adapters/render/viewport.js)', () => {
       const { topology } = loadDeckFromDOM(rootElement);
       const dispatcher = createCommandDispatcher(topology);
 
-      // Call without options.slideMap
       const renderer = attachViewportRenderer(dispatcher, rootElement);
 
       assert.strictEqual(rootElement.getAttribute('data-mode'), 'MAIN');
@@ -87,12 +81,10 @@ describe('Viewport Renderer Adapter (src/adapters/render/viewport.js)', () => {
 
       const renderer = attachViewportRenderer(dispatcher, rootElement, { slideMap });
 
-      // In standard mock deck, (1, 1, 0) has 2 detours
       const mainWithDetours = slideMap.getSlide(1, 1, 0);
       assert.ok(mainWithDetours.classList.contains('has-detour'));
       assert.strictEqual(mainWithDetours.getAttribute('data-has-detour'), 'true');
 
-      // (0, 0, 0) has no detours
       const mainWithoutDetours = slideMap.getSlide(0, 0, 0);
       assert.strictEqual(mainWithoutDetours.classList.contains('has-detour'), false);
 
@@ -112,24 +104,20 @@ describe('Viewport Renderer Adapter (src/adapters/render/viewport.js)', () => {
       const page00 = slideMap.getPage(0, 0);
       const page01 = slideMap.getPage(0, 1);
 
-      // Move Right to (0, 1, 0)
       dispatcher.dispatch('MOVE_RIGHT');
 
       assert.strictEqual(rootElement.getAttribute('data-active-x'), '1');
       assert.strictEqual(rootElement.getAttribute('data-active-y'), '0');
       assert.strictEqual(rootElement.getAttribute('data-mode'), 'MAIN');
 
-      // Slide 0,0 loses active; Slide 0,1 gains active
       assert.strictEqual(slide000.classList.contains('is-active'), false);
       assert.strictEqual(slide000.getAttribute('data-active'), null);
       assert.ok(slide010.classList.contains('is-active'));
       assert.strictEqual(slide010.getAttribute('data-active'), 'true');
 
-      // Page 0,0 loses active; Page 0,1 gains active
       assert.strictEqual(page00.classList.contains('is-active-page'), false);
       assert.ok(page01.classList.contains('is-active-page'));
 
-      // Move Left back to (0, 0, 0)
       dispatcher.dispatch('MOVE_LEFT');
 
       assert.strictEqual(rootElement.getAttribute('data-active-x'), '0');
@@ -150,7 +138,6 @@ describe('Viewport Renderer Adapter (src/adapters/render/viewport.js)', () => {
       const sec0 = slideMap.getSection(0);
       const sec1 = slideMap.getSection(1);
 
-      // Move Down to Section 1
       dispatcher.dispatch('MOVE_DOWN');
 
       assert.strictEqual(rootElement.getAttribute('data-active-y'), '1');
@@ -162,7 +149,6 @@ describe('Viewport Renderer Adapter (src/adapters/render/viewport.js)', () => {
       const slide100 = slideMap.getSlide(1, 0, 0);
       assert.ok(slide100.classList.contains('is-active'));
 
-      // Move Up back to Section 0
       dispatcher.dispatch('MOVE_UP');
 
       assert.strictEqual(rootElement.getAttribute('data-active-y'), '0');
@@ -172,15 +158,14 @@ describe('Viewport Renderer Adapter (src/adapters/render/viewport.js)', () => {
       renderer.destroy();
     });
 
-    it('transitions mode and coordinates on ENTER_DETOUR and EXIT_DETOUR', () => {
+    it('transitions mode, coordinates, and .is-detour-parent on ENTER_DETOUR and EXIT_DETOUR', () => {
       const rootElement = createStandardMockDeckDOM();
       const { topology, slideMap } = loadDeckFromDOM(rootElement);
       const dispatcher = createCommandDispatcher(topology);
       const renderer = attachViewportRenderer(dispatcher, rootElement, { slideMap });
 
-      // Navigate to Section 1, Page 1 which has 2 detours
-      dispatcher.dispatch('MOVE_DOWN');  // (1, 0, 0)
-      dispatcher.dispatch('MOVE_RIGHT'); // (1, 1, 0)
+      dispatcher.dispatch('MOVE_DOWN');
+      dispatcher.dispatch('MOVE_RIGHT');
 
       assert.strictEqual(rootElement.getAttribute('data-mode'), 'MAIN');
       assert.strictEqual(rootElement.getAttribute('data-active-y'), '1');
@@ -192,31 +177,37 @@ describe('Viewport Renderer Adapter (src/adapters/render/viewport.js)', () => {
       const detour2 = slideMap.getSlide(1, 1, 2);
 
       assert.ok(mainSlide110.classList.contains('is-active'));
+      assert.strictEqual(mainSlide110.classList.contains('is-detour-parent'), false);
       assert.strictEqual(detour1.classList.contains('is-active'), false);
 
-      // Enter Detour Mode
+      // Enter Detour Mode -> parent .slide-main receives .is-detour-parent
       dispatcher.dispatch('ENTER_DETOUR');
 
       assert.strictEqual(rootElement.getAttribute('data-mode'), 'DETOUR');
       assert.strictEqual(rootElement.getAttribute('data-active-z'), '1');
 
       assert.strictEqual(mainSlide110.classList.contains('is-active'), false);
+      assert.strictEqual(mainSlide110.classList.contains('is-detour-parent'), true);
+      assert.strictEqual(mainSlide110.getAttribute('data-detour-parent'), 'true');
       assert.ok(detour1.classList.contains('is-active'));
       assert.strictEqual(detour1.getAttribute('data-active'), 'true');
 
-      // Scrub forward in detour track
+      // Scrub forward in detour track -> parent stays .is-detour-parent
       dispatcher.dispatch('MOVE_RIGHT');
 
       assert.strictEqual(rootElement.getAttribute('data-mode'), 'DETOUR');
       assert.strictEqual(rootElement.getAttribute('data-active-z'), '2');
+      assert.strictEqual(mainSlide110.classList.contains('is-detour-parent'), true);
       assert.strictEqual(detour1.classList.contains('is-active'), false);
       assert.ok(detour2.classList.contains('is-active'));
 
-      // Exit Detour Mode
+      // Exit Detour Mode -> .is-detour-parent cleared
       dispatcher.dispatch('EXIT_DETOUR');
 
       assert.strictEqual(rootElement.getAttribute('data-mode'), 'MAIN');
       assert.strictEqual(rootElement.getAttribute('data-active-z'), '0');
+      assert.strictEqual(mainSlide110.classList.contains('is-detour-parent'), false);
+      assert.strictEqual(mainSlide110.getAttribute('data-detour-parent'), null);
       assert.strictEqual(detour2.classList.contains('is-active'), false);
       assert.ok(mainSlide110.classList.contains('is-active'));
 
@@ -225,7 +216,6 @@ describe('Viewport Renderer Adapter (src/adapters/render/viewport.js)', () => {
 
     it('sets CSS variables when element.style.setProperty is supported', () => {
       const rootElement = createStandardMockDeckDOM();
-      // Add mock style property to rootElement
       const styles = new Map();
       rootElement.style = {
         setProperty(prop, val) {
@@ -262,12 +252,10 @@ describe('Viewport Renderer Adapter (src/adapters/render/viewport.js)', () => {
         onRender: (ev) => renderEvents.push(ev)
       });
 
-      // 1 from initial hydration
       assert.strictEqual(renderEvents.length, 1);
       assert.strictEqual(renderEvents[0].y, 0);
       assert.strictEqual(renderEvents[0].x, 0);
 
-      // Dispatch command
       dispatcher.dispatch('MOVE_RIGHT');
       assert.strictEqual(renderEvents.length, 2);
       assert.strictEqual(renderEvents[1].x, 1);
@@ -277,23 +265,34 @@ describe('Viewport Renderer Adapter (src/adapters/render/viewport.js)', () => {
   });
 
   describe('Cleanup & Destruction', () => {
-    it('stops receiving dispatcher updates after calling destroy()', () => {
+    it('stops receiving updates and clears stale active / detour-parent classes on destroy()', () => {
       const rootElement = createStandardMockDeckDOM();
       const { topology, slideMap } = loadDeckFromDOM(rootElement);
       const dispatcher = createCommandDispatcher(topology);
 
       const renderer = attachViewportRenderer(dispatcher, rootElement, { slideMap });
 
-      assert.strictEqual(rootElement.getAttribute('data-active-x'), '0');
+      dispatcher.dispatch('MOVE_DOWN');
+      dispatcher.dispatch('MOVE_RIGHT');
+      dispatcher.dispatch('ENTER_DETOUR');
 
-      // Call destroy
+      const mainSlide = slideMap.getSlide(1, 1, 0);
+      const detourSlide = slideMap.getSlide(1, 1, 1);
+      assert.strictEqual(mainSlide.classList.contains('is-detour-parent'), true);
+      assert.strictEqual(detourSlide.classList.contains('is-active'), true);
+
       renderer.destroy();
 
-      // Dispatch should no longer update DOM attributes
-      dispatcher.dispatch('MOVE_RIGHT');
-      assert.strictEqual(rootElement.getAttribute('data-active-x'), '0');
+      assert.strictEqual(mainSlide.classList.contains('is-detour-parent'), false);
+      assert.strictEqual(mainSlide.getAttribute('data-detour-parent'), null);
+      assert.strictEqual(detourSlide.classList.contains('is-active'), false);
+      assert.strictEqual(detourSlide.getAttribute('data-active'), null);
 
-      // Multiple calls to destroy() are safe and idempotent
+      const prevX = rootElement.getAttribute('data-active-x');
+      dispatcher.dispatch('EXIT_DETOUR');
+      dispatcher.dispatch('MOVE_RIGHT');
+      assert.strictEqual(rootElement.getAttribute('data-active-x'), prevX);
+
       assert.doesNotThrow(() => renderer.destroy());
       assert.doesNotThrow(() => renderer());
     });
@@ -315,23 +314,46 @@ describe('Viewport Renderer Adapter (src/adapters/render/viewport.js)', () => {
   });
 
   describe('CSS Styles & Helpers', () => {
-    it('exports non-empty VIEWPORT_BASE_STYLES containing the color and transform variables', () => {
+    it('exports layered VIEWPORT_BASE_STYLES with per-section theming, detour parent, and reduced motion', () => {
       assert.ok(VIEWPORT_BASE_STYLES);
+      assert.ok(VIEWPORT_BASE_STYLES.includes('@layer paraslides-base'));
+      assert.ok(!VIEWPORT_BASE_STYLES.includes(':root'));
       assert.ok(VIEWPORT_BASE_STYLES.includes('--bg-main'));
       assert.ok(VIEWPORT_BASE_STYLES.includes('--bg-detour'));
       assert.ok(VIEWPORT_BASE_STYLES.includes('data-mode="MAIN"'));
       assert.ok(VIEWPORT_BASE_STYLES.includes('data-mode="DETOUR"'));
+      assert.ok(VIEWPORT_BASE_STYLES.includes('#deck[data-mode="MAIN"] .deck-section'));
       assert.ok(VIEWPORT_BASE_STYLES.includes('.is-active'));
+      assert.ok(VIEWPORT_BASE_STYLES.includes('.is-detour-parent'));
       assert.ok(VIEWPORT_BASE_STYLES.includes('.has-detour'));
       assert.ok(VIEWPORT_BASE_STYLES.includes('perspective'));
-
-      // Mild depth transitions and horizontal detour slide scrubbing
       assert.ok(VIEWPORT_BASE_STYLES.includes('scale(0.95)'));
       assert.ok(VIEWPORT_BASE_STYLES.includes('.slide.slide-detour'));
       assert.ok(VIEWPORT_BASE_STYLES.includes('translateX'));
-
-      // Slide-level orange blob pseudo-element is removed to prevent HUD collision
+      assert.ok(VIEWPORT_BASE_STYLES.includes('prefers-reduced-motion: reduce'));
       assert.strictEqual(VIEWPORT_BASE_STYLES.includes('.slide.slide-main.has-detour::after'), false);
+    });
+
+    it('injects styles using root.ownerDocument when injectStyles: true', () => {
+      const appended = [];
+      const mockDoc = {
+        head: { appendChild: (child) => { appended.push(child); return child; } },
+        getElementById: () => null,
+        createElement: (tag) => createMockElement(tag)
+      };
+      const rootElement = createStandardMockDeckDOM();
+      rootElement.ownerDocument = mockDoc;
+      const { topology, slideMap } = loadDeckFromDOM(rootElement);
+      const dispatcher = createCommandDispatcher(topology);
+
+      const renderer = attachViewportRenderer(dispatcher, rootElement, {
+        slideMap,
+        injectStyles: true
+      });
+
+      assert.strictEqual(appended.length, 1);
+      assert.strictEqual(appended[0].id, 'paraslides-viewport-styles');
+      renderer.destroy();
     });
 
     it('injectViewportStyles creates and appends a style tag to target head', () => {
@@ -358,7 +380,6 @@ describe('Viewport Renderer Adapter (src/adapters/render/viewport.js)', () => {
       assert.strictEqual(children.length, 1);
       assert.strictEqual(children[0], styleEl);
 
-      // Re-injection returns existing element without creating duplicate
       mockDoc.getElementById = (id) => (id === 'paraslides-viewport-styles' ? styleEl : null);
       const secondCall = injectViewportStyles(mockDoc);
       assert.strictEqual(secondCall, styleEl);

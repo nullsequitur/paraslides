@@ -6,7 +6,7 @@
  * or exported to PDF via browser print (window.print() / Ctrl+P).
  *
  * Supports configurable flattening modes:
- * - 'main-only': Prints only primary slides (z = 0), omitting detour tracks.
+ * - 'main-only' (alias 'main'): Prints only primary slides (z = 0), omitting detour tracks.
  * - 'interleaved': Prints primary slides immediately followed by their attached detour slides.
  * - 'appendix': Prints all primary slides on the main track, followed by all detour slides in an appendix.
  *
@@ -43,7 +43,9 @@ export const PRINT_MODES = Object.freeze([
 
 /**
  * Base print stylesheet conforming to HTML_SCHEMA.md.
- * Flattens absolute 3D viewport coordinates into sequential print pages.
+ * Flattens absolute 3D viewport coordinates into sequential print pages,
+ * suppresses all interactive paraslides overlays, implements appendix layout,
+ * and enforces crisp light-paper contrast across code, kbd, cards, and math.
  *
  * @constant {string}
  */
@@ -58,7 +60,7 @@ export const PRINT_BASE_STYLES = `
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
-    color: #111111 !important;
+    color: #131420 !important;
     font-size: 14pt !important;
     width: 100% !important;
     height: auto !important;
@@ -74,7 +76,7 @@ export const PRINT_BASE_STYLES = `
     perspective: none !important;
     transform: none !important;
     background: #ffffff !important;
-    color: #111111 !important;
+    color: #131420 !important;
   }
 
   /* Flatten sections and pages into regular block flow */
@@ -107,20 +109,46 @@ export const PRINT_BASE_STYLES = `
     align-items: center !important;
     padding: 3.5rem 5rem !important;
     background: #ffffff !important;
-    color: #111111 !important;
+    color: #131420 !important;
     page-break-after: always !important;
     page-break-inside: avoid !important;
     break-after: page !important;
     break-inside: avoid !important;
   }
 
-  /* Clean contrast overrides for headers and text */
-  .slide h1, .slide h2, .slide h3 {
-    color: #0b0c10 !important;
+  /* Light-paper contrast overrides for typography, code, math, cards, and keys */
+  .slide h1, .slide h2, .slide h3, .slide h4 {
+    color: #131420 !important;
   }
 
   .slide p, .slide li {
-    color: #2b2d42 !important;
+    color: #2c2f45 !important;
+  }
+
+  .slide kbd {
+    background: #f0eee9 !important;
+    color: #131420 !important;
+    border: 1px solid #858482 !important;
+    box-shadow: none !important;
+  }
+
+  .slide pre,
+  .slide code {
+    background: #f6f4f0 !important;
+    color: #131420 !important;
+    border-color: #c6c2ba !important;
+  }
+
+  .slide .math-formula {
+    color: #131420 !important;
+    background: transparent !important;
+  }
+
+  .slide .card {
+    background: #faf9f5 !important;
+    color: #131420 !important;
+    border: 1px solid #c6c2ba !important;
+    box-shadow: none !important;
   }
 
   /* Mode: main-only hides all detour slides */
@@ -136,7 +164,33 @@ export const PRINT_BASE_STYLES = `
   #deck[data-print-mode="interleaved"] .slide.slide-detour {
     display: flex !important;
     visibility: visible !important;
-    border-left: 4px solid #ff8c5c !important;
+    border-left: 4px solid var(--accent-detour, #9B4922) !important;
+  }
+
+  /* Mode: appendix places main track first and detour appendix section at the end */
+  #deck[data-print-mode="appendix"] {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  #deck[data-print-mode="appendix"] .deck-section:not(.paraslides-print-appendix) {
+    order: 1 !important;
+  }
+
+  #deck[data-print-mode="appendix"] .paraslides-print-appendix {
+    order: 2 !important;
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  #deck[data-print-mode="appendix"] .slide.slide-detour {
+    display: flex !important;
+    visibility: visible !important;
+    border-left: 4px solid var(--accent-detour, #9B4922) !important;
+  }
+
+  #deck[data-print-mode="appendix"] .slide.slide-detour::before {
+    content: "[Appendix · Detour]";
   }
 
   /* Detour indicator badge on print */
@@ -147,23 +201,48 @@ export const PRINT_BASE_STYLES = `
     right: 2rem;
     font-family: monospace;
     font-size: 0.8rem;
-    color: #ff8c5c;
-    border: 1px solid #ff8c5c;
+    color: var(--accent-detour, #9B4922);
+    border: 1px solid var(--accent-detour, #9B4922);
     padding: 0.2rem 0.5rem;
     border-radius: 4px;
   }
 
-  /* Hide interactive HUD, radar, map overlay, and controls during print */
+  /* Hide ALL interactive paraslides UI chrome, overlays, and presenter tools during print */
+  [data-paraslides-ui="true"],
   #hud,
   .paraslides-hud,
   #paraslides-map,
   .paraslides-map-overlay,
+  #paraslides-menu,
+  .paraslides-menu-overlay,
+  #presenter-orb,
+  .paraslides-presenter-orb,
+  #laser-spotlight,
+  .paraslides-laser-spotlight,
+  #telestrator-canvas,
+  .paraslides-telestrator-canvas,
+  #telestrator-pointer,
+  .paraslides-telestrator-pointer,
+  .paraslides-extension-advisory,
+  .paraslides-dock,
   .slide.slide-main.has-detour::after {
     display: none !important;
     visibility: hidden !important;
   }
 }
 `.trim();
+
+/**
+ * Normalizes a print mode string (`'main'` alias maps to `'main-only'`).
+ *
+ * @private
+ * @param {string} mode
+ * @returns {string}
+ */
+function normalizePrintMode(mode) {
+  if (mode === 'main') return PRINT_MODE_MAIN_ONLY;
+  return mode;
+}
 
 /**
  * Injects the Print-to-PDF stylesheet into a target document head.
@@ -224,12 +303,72 @@ function resolveRoot(input) {
 }
 
 /**
+ * Creates a minimal fallback container element when `ownerDocument.createElement` is unavailable.
+ *
+ * @private
+ * @param {string} tagName
+ * @returns {object}
+ */
+function createSimpleElement(tagName) {
+  const attrs = new Map();
+  const classSet = new Set();
+  const children = [];
+  return {
+    nodeType: 1,
+    tagName: tagName.toUpperCase(),
+    children,
+    parentNode: null,
+    parentElement: null,
+    classList: {
+      add(...tokens) {
+        tokens.forEach((t) => classSet.add(String(t)));
+        attrs.set('class', Array.from(classSet).join(' '));
+      },
+      remove(...tokens) {
+        tokens.forEach((t) => classSet.delete(String(t)));
+      },
+      contains(t) {
+        return classSet.has(String(t));
+      }
+    },
+    setAttribute(k, v) {
+      attrs.set(k, String(v));
+    },
+    getAttribute(k) {
+      return attrs.has(k) ? attrs.get(k) : null;
+    },
+    removeAttribute(k) {
+      attrs.delete(k);
+    },
+    appendChild(child) {
+      if (child.parentNode && typeof child.parentNode.removeChild === 'function') {
+        child.parentNode.removeChild(child);
+      }
+      child.parentNode = this;
+      child.parentElement = this;
+      children.push(child);
+      return child;
+    },
+    removeChild(child) {
+      const idx = children.indexOf(child);
+      if (idx !== -1) {
+        children.splice(idx, 1);
+        child.parentNode = null;
+        child.parentElement = null;
+      }
+      return child;
+    }
+  };
+}
+
+/**
  * Attaches the Print-to-PDF Layout Adapter to a presentation root element.
  *
  * @param {Element|string|object} [rootElement] - Presentation container (#deck).
  * @param {Window|object} [windowTarget] - Window object for listening to beforeprint/afterprint.
  * @param {object} [options={}] - Options.
- * @param {'main-only'|'interleaved'|'appendix'} [options.mode='interleaved'] - Initial flattening mode.
+ * @param {'main-only'|'main'|'interleaved'|'appendix'} [options.mode='interleaved'] - Initial flattening mode.
+ * @param {Document|object} [options.document] - Document override.
  * @param {boolean} [options.injectStyles=false] - Whether to automatically inject PRINT_BASE_STYLES.
  * @param {() => void} [options.onBeforePrint] - Optional callback triggered before printing.
  * @param {() => void} [options.onAfterPrint] - Optional callback triggered after printing.
@@ -246,26 +385,91 @@ export function attachPrintAdapter(
   options = {}
 ) {
   const root = resolveRoot(rootElement);
+  const doc = options.document || root.ownerDocument || (typeof document !== 'undefined' ? document : null);
 
   if (options.injectStyles) {
-    injectPrintStyles();
+    injectPrintStyles(doc);
   }
 
-  let currentMode = PRINT_MODES.includes(options.mode)
-    ? options.mode
+  const normalizedInitial = normalizePrintMode(options.mode);
+  let currentMode = PRINT_MODES.includes(normalizedInitial)
+    ? normalizedInitial
     : PRINT_MODE_INTERLEAVED;
+
+  let appendixContainer = null;
+  let movedDetours = [];
+
+  /**
+   * Restores any detour slides moved to the temporary print appendix container.
+   */
+  function restoreAppendixLayout() {
+    if (movedDetours.length > 0) {
+      for (const record of movedDetours) {
+        const { node, parent, nextSibling } = record;
+        node.removeAttribute?.('data-appendix-slide');
+        if (parent) {
+          if (typeof parent.insertBefore === 'function' && nextSibling && nextSibling.parentNode === parent) {
+            parent.insertBefore(node, nextSibling);
+          } else if (typeof parent.appendChild === 'function') {
+            parent.appendChild(node);
+          }
+        }
+      }
+      movedDetours = [];
+    }
+
+    if (appendixContainer && appendixContainer.parentNode && typeof appendixContainer.parentNode.removeChild === 'function') {
+      appendixContainer.parentNode.removeChild(appendixContainer);
+    }
+    appendixContainer = null;
+  }
+
+  /**
+   * Moves detour slides into an appendix container at the end of `#deck` for `appendix` print mode.
+   */
+  function buildAppendixLayout() {
+    restoreAppendixLayout();
+    if (currentMode !== PRINT_MODE_APPENDIX) return;
+    if (typeof root.querySelectorAll !== 'function' || typeof root.appendChild !== 'function') return;
+
+    const detours = Array.from(root.querySelectorAll('.slide-detour'));
+    if (detours.length === 0) return;
+
+    appendixContainer = (doc && typeof doc.createElement === 'function')
+      ? doc.createElement('section')
+      : createSimpleElement('section');
+    appendixContainer.classList?.add('deck-section', 'paraslides-print-appendix');
+    appendixContainer.setAttribute?.('data-print-appendix', 'true');
+
+    for (const slide of detours) {
+      const parent = slide.parentNode || slide.parentElement || null;
+      let nextSibling = slide.nextSibling || null;
+      if (!nextSibling && parent && Array.isArray(parent.children)) {
+        const idx = parent.children.indexOf(slide);
+        if (idx !== -1 && idx + 1 < parent.children.length) {
+          nextSibling = parent.children[idx + 1];
+        }
+      }
+      movedDetours.push({ node: slide, parent, nextSibling });
+      slide.setAttribute?.('data-appendix-slide', 'true');
+      appendixContainer.appendChild(slide);
+    }
+
+    root.appendChild(appendixContainer);
+  }
 
   /**
    * Sets the active flattening print mode.
    *
-   * @param {string} mode - 'main-only' | 'interleaved' | 'appendix'.
+   * @param {string} mode - 'main-only' | 'main' | 'interleaved' | 'appendix'.
    * @throws {TypeError} If mode is not recognized.
    */
   function setPrintMode(mode) {
-    if (!PRINT_MODES.includes(mode)) {
+    const normalized = normalizePrintMode(mode);
+    if (!PRINT_MODES.includes(normalized)) {
       throw new TypeError(`Unknown print mode: "${mode}". Valid modes: ${PRINT_MODES.join(', ')}`);
     }
-    currentMode = mode;
+    currentMode = normalized;
     root.setAttribute?.('data-print-mode', currentMode);
   }
 
@@ -282,12 +486,16 @@ export function attachPrintAdapter(
 
   function handleBeforePrint() {
     root.setAttribute?.('data-is-printing', 'true');
+    if (currentMode === PRINT_MODE_APPENDIX) {
+      buildAppendixLayout();
+    }
     if (typeof options.onBeforePrint === 'function') {
       options.onBeforePrint();
     }
   }
 
   function handleAfterPrint() {
+    restoreAppendixLayout();
     root.removeAttribute?.('data-is-printing');
     if (typeof options.onAfterPrint === 'function') {
       options.onAfterPrint();
@@ -309,9 +517,10 @@ export function attachPrintAdapter(
   }
 
   /**
-   * Cleans up event listeners and attributes.
+   * Cleans up event listeners, temporary appendix nodes, and attributes.
    */
   function destroy() {
+    restoreAppendixLayout();
     if (windowTarget && typeof windowTarget.removeEventListener === 'function') {
       windowTarget.removeEventListener('beforeprint', handleBeforePrint);
       windowTarget.removeEventListener('afterprint', handleAfterPrint);

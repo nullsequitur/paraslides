@@ -27,7 +27,7 @@ describe('Cursor Auto-Hide Adapter (src/adapters/render/cursor-auto-hide.js)', (
       },
       head: createMockElement('head'),
       body: createMockElement('body'),
-      getElementById: (id) => null,
+      getElementById: () => null,
       createElement: (tag) => createMockElement(tag),
       addEventListener(type, handler) {
         if (!listeners.has(type)) listeners.set(type, new Set());
@@ -50,8 +50,9 @@ describe('Cursor Auto-Hide Adapter (src/adapters/render/cursor-auto-hide.js)', (
     return { mockDoc, listeners };
   }
 
-  it('provides base stylesheet containing cursor: none', () => {
+  it('provides layered base stylesheet containing cursor: none', () => {
     assert.ok(typeof CURSOR_AUTO_HIDE_STYLES === 'string');
+    assert.ok(CURSOR_AUTO_HIDE_STYLES.includes('@layer paraslides-base'));
     assert.ok(CURSOR_AUTO_HIDE_STYLES.includes('cursor: none !important'));
   });
 
@@ -73,7 +74,7 @@ describe('Cursor Auto-Hide Adapter (src/adapters/render/cursor-auto-hide.js)', (
     const { mockDoc } = createMockEnvironment();
     const container = createMockElement('body');
 
-    let visibilityChanges = [];
+    const visibilityChanges = [];
     const autoHide = attachCursorAutoHide(container, {
       document: mockDoc,
       delayMs: 30,
@@ -98,8 +99,8 @@ describe('Cursor Auto-Hide Adapter (src/adapters/render/cursor-auto-hide.js)', (
     }, 60);
   });
 
-  it('unhides cursor immediately upon pointer movement and resets timer', (t, done) => {
-    const { mockDoc } = createMockEnvironment();
+  it('unhides cursor immediately upon pointer movement on doc and binds deduplicated listeners', (t, done) => {
+    const { mockDoc, listeners } = createMockEnvironment();
     const container = createMockElement('body');
 
     const autoHide = attachCursorAutoHide(container, {
@@ -107,12 +108,20 @@ describe('Cursor Auto-Hide Adapter (src/adapters/render/cursor-auto-hide.js)', (
       delayMs: 25
     });
 
+    // Listeners registered on doc only (including cross-vendor fullscreen events)
+    assert.strictEqual(listeners.get('pointermove')?.size, 1);
+    assert.strictEqual(listeners.get('mousemove')?.size, 1);
+    assert.strictEqual(listeners.get('pointerdown')?.size, 1);
+    assert.strictEqual(listeners.get('keydown')?.size, 1);
+    assert.strictEqual(listeners.get('mozfullscreenchange')?.size, 1);
+    assert.strictEqual(listeners.get('MSFullscreenChange')?.size, 1);
+
     setTimeout(() => {
       try {
         assert.strictEqual(autoHide.isHidden(), true);
 
-        // Simulate pointer movement
-        container.dispatchEvent({ type: 'pointermove' });
+        // Simulate pointer movement on doc
+        mockDoc.dispatchEvent({ type: 'pointermove' });
 
         assert.strictEqual(autoHide.isHidden(), false);
         assert.strictEqual(container.classList.contains('is-cursor-hidden'), false);
@@ -127,7 +136,7 @@ describe('Cursor Auto-Hide Adapter (src/adapters/render/cursor-auto-hide.js)', (
     }, 45);
   });
 
-  it('respects fullscreenOnly setting', (t, done) => {
+  it('respects fullscreenOnly setting including vendor-prefixed fullscreen events', (t, done) => {
     const { mockDoc } = createMockEnvironment({ isFullscreen: false });
     const container = createMockElement('body');
 
@@ -137,27 +146,27 @@ describe('Cursor Auto-Hide Adapter (src/adapters/render/cursor-auto-hide.js)', (
       fullscreenOnly: true
     });
 
+    // Pointer activity while not in fullscreen should short-circuit and not hide
+    mockDoc.dispatchEvent({ type: 'mousemove' });
+
     setTimeout(() => {
       try {
-        // Since document is not fullscreen, cursor should NOT be hidden
         assert.strictEqual(autoHide.isHidden(), false);
         assert.strictEqual(container.classList.contains('is-cursor-hidden'), false);
 
-        // Enter fullscreen
+        // Enter fullscreen via mozfullscreenchange
         mockDoc.fullscreenElement = container;
-        mockDoc.dispatchEvent({ type: 'fullscreenchange' });
+        mockDoc.dispatchEvent({ type: 'mozfullscreenchange' });
 
-        // Wait for inactivity in fullscreen
         setTimeout(() => {
           try {
             assert.strictEqual(autoHide.isHidden(), true);
             assert.strictEqual(container.classList.contains('is-cursor-hidden'), true);
 
-            // Exit fullscreen
+            // Exit fullscreen via MSFullscreenChange
             mockDoc.fullscreenElement = null;
-            mockDoc.dispatchEvent({ type: 'fullscreenchange' });
+            mockDoc.dispatchEvent({ type: 'MSFullscreenChange' });
 
-            // Should immediately unhide
             assert.strictEqual(autoHide.isHidden(), false);
             assert.strictEqual(container.classList.contains('is-cursor-hidden'), false);
 
@@ -190,5 +199,8 @@ describe('Cursor Auto-Hide Adapter (src/adapters/render/cursor-auto-hide.js)', (
     autoHide.destroy();
     assert.strictEqual(autoHide.isHidden(), false);
     assert.strictEqual(container.classList.contains('is-cursor-hidden'), false);
+    assert.strictEqual(listeners.get('pointermove')?.size || 0, 0);
+    assert.strictEqual(listeners.get('mozfullscreenchange')?.size || 0, 0);
+    assert.strictEqual(listeners.get('MSFullscreenChange')?.size || 0, 0);
   });
 });

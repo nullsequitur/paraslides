@@ -7,6 +7,13 @@
  * Pure ES module with zero external runtime dependencies.
  */
 
+const FULLSCREEN_CHANGE_EVENTS = [
+  'fullscreenchange',
+  'webkitfullscreenchange',
+  'mozfullscreenchange',
+  'MSFullscreenChange'
+];
+
 /**
  * Checks whether the document is currently in fullscreen mode.
  *
@@ -141,14 +148,16 @@ export function attachFullscreenAdapter(dispatcher, targetElement, options = {})
   };
 
   if (doc && typeof doc.addEventListener === 'function') {
-    doc.addEventListener('fullscreenchange', handleFullscreenChange);
-    doc.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    for (const fsEvt of FULLSCREEN_CHANGE_EVENTS) {
+      doc.addEventListener(fsEvt, handleFullscreenChange);
+    }
   }
 
   const destroy = function destroy() {
     if (doc && typeof doc.removeEventListener === 'function') {
-      doc.removeEventListener('fullscreenchange', handleFullscreenChange);
-      doc.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      for (const fsEvt of FULLSCREEN_CHANGE_EVENTS) {
+        doc.removeEventListener(fsEvt, handleFullscreenChange);
+      }
     }
     unsubscribe();
   };

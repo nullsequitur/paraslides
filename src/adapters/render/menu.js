@@ -1,0 +1,1544 @@
+/**
+ * @file menu.js
+ * @description Unified Modular Command & Settings Menu Adapter for paraslides.
+ *
+ * Provides an accessible, theme-aware modal command/settings menu (`#paraslides-menu`)
+ * with a pluggable panel registry and two built-in panels:
+ * - **Themes Panel (`themes`)**: Visual Albedo/Custom/Remote theme selector with Auto (System)
+ *   mode, 4-dot palette swatches, light/dark & source badges, Reset to Default, and optional
+ *   inline remote GitHub/HTTPS theme loader.
+ * - **Actions & Navigation Panel (`actions`)**: Quick command triggers (Map, Fullscreen, HUD,
+ *   Orb, Laser, Telestrator, Clear) and Print Mode selector (`main`, `interleaved`, `appendix`).
+ *
+ * Coordinates exclusively with other overlays (e.g. Overview Map) via the UI Coordinator Port,
+ * uses zero hardcoded colors, and wraps all injected styles inside `@layer paraslides-base`.
+ *
+ * Pure ES module with zero external runtime dependencies.
+ */
+
+import { THEME_AUTO } from '../../core/theme.js';
+import {
+  COMMAND_TOGGLE_MAP,
+  COMMAND_TOGGLE_FULLSCREEN,
+  COMMAND_TOGGLE_HUD,
+  COMMAND_TOGGLE_ORB,
+  COMMAND_TOGGLE_LASER,
+  COMMAND_TOGGLE_TELESTRATOR,
+  COMMAND_CLEAR_TELESTRATOR
+} from '../../ports/input.js';
+
+/**
+ * Base stylesheet for the Unified Modular Command/Settings Menu.
+ * Zero hardcoded colors — uses semantic theme tokens exclusively inside `@layer paraslides-base`.
+ *
+ * @constant {string}
+ */
+export const MENU_BASE_STYLES = `
+@layer paraslides-base {
+  #paraslides-menu,
+  .paraslides-menu-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-menu, 2500);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    box-sizing: border-box;
+    background-color: color-mix(in srgb, var(--surface-chrome, var(--bg-main)) 78%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--fg-main);
+    font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0.2s ease;
+  }
+
+  #paraslides-menu.is-open,
+  .paraslides-menu-overlay.is-open,
+  #paraslides-menu[data-open="true"],
+  .paraslides-menu-overlay[data-open="true"] {
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
+  }
+
+  .paraslides-menu-dialog {
+    width: min(760px, 100%);
+    max-height: min(85vh, 720px);
+    display: flex;
+    flex-direction: column;
+    background-color: var(--surface-panel);
+    color: var(--fg-main);
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    box-shadow: 0 20px 60px color-mix(in srgb, var(--surface-chrome, var(--bg-main)) 65%, transparent);
+    overflow: hidden;
+    transform: translateY(8px) scale(0.98);
+    transition: transform 0.2s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  #paraslides-menu.is-open .paraslides-menu-dialog,
+  .paraslides-menu-overlay.is-open .paraslides-menu-dialog {
+    transform: translateY(0) scale(1);
+  }
+
+  .paraslides-menu-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+  }
+
+  .paraslides-menu-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--fg-main);
+  }
+
+  .paraslides-menu-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem;
+    border-radius: 8px;
+    background-color: var(--surface-panel);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .paraslides-menu-tab {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--fg-muted);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.35rem 0.75rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .paraslides-menu-tab:hover,
+  .paraslides-menu-tab:focus-visible {
+    color: var(--fg-main);
+    background-color: var(--surface-hover);
+    outline: none;
+  }
+
+  .paraslides-menu-tab.is-active,
+  .paraslides-menu-tab[aria-selected="true"] {
+    background-color: var(--accent-main);
+    color: var(--accent-fg, var(--bg-main));
+  }
+
+  .paraslides-menu-close-btn {
+    appearance: none;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-panel);
+    color: var(--fg-main);
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .paraslides-menu-close-btn:hover,
+  .paraslides-menu-close-btn:focus-visible {
+    background-color: var(--surface-hover);
+    border-color: var(--accent-main);
+    outline: none;
+  }
+
+  .paraslides-menu-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .paraslides-menu-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65rem 1.25rem;
+    border-top: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+    color: var(--fg-muted);
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.75rem;
+  }
+
+  /* Themes Panel */
+  .paraslides-theme-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .paraslides-theme-auto-btn,
+  .paraslides-theme-reset-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+    color: var(--fg-main);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .paraslides-theme-auto-btn:hover,
+  .paraslides-theme-auto-btn:focus-visible,
+  .paraslides-theme-reset-btn:hover,
+  .paraslides-theme-reset-btn:focus-visible {
+    background-color: var(--surface-hover);
+    border-color: var(--accent-main);
+    outline: none;
+  }
+
+  .paraslides-theme-auto-btn.is-active,
+  .paraslides-theme-auto-btn[aria-pressed="true"] {
+    border-color: var(--accent-main);
+    background-color: color-mix(in srgb, var(--accent-main) 16%, var(--surface-card));
+    color: var(--fg-main);
+  }
+
+  .paraslides-theme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 0.85rem;
+  }
+
+  .paraslides-theme-card {
+    appearance: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.9rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+    color: var(--fg-main);
+    text-align: left;
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .paraslides-theme-card:hover,
+  .paraslides-theme-card:focus-visible {
+    transform: translateY(-2px);
+    background-color: var(--surface-hover);
+    border-color: var(--border-muted, var(--accent-main));
+    outline: none;
+  }
+
+  .paraslides-theme-card.is-active,
+  .paraslides-theme-card[aria-pressed="true"] {
+    border-color: var(--accent-main);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-main) 40%, transparent);
+    background-color: color-mix(in srgb, var(--accent-main) 12%, var(--surface-card));
+  }
+
+  .paraslides-theme-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .paraslides-theme-swatches {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .paraslides-theme-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid var(--border-subtle);
+    display: inline-block;
+    box-sizing: border-box;
+  }
+
+  .paraslides-theme-check {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--accent-main);
+    min-width: 1rem;
+    text-align: right;
+  }
+
+  .paraslides-theme-label {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--fg-main);
+  }
+
+  .paraslides-theme-badges {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .paraslides-theme-mode-badge,
+  .paraslides-theme-source-badge {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-panel);
+    color: var(--fg-muted);
+    text-transform: lowercase;
+  }
+
+  .paraslides-theme-remote {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .paraslides-theme-remote-row {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .paraslides-theme-remote-input {
+    flex: 1;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+    color: var(--fg-main);
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.82rem;
+  }
+
+  .paraslides-theme-remote-input:focus {
+    border-color: var(--accent-main);
+    outline: none;
+  }
+
+  .paraslides-theme-remote-btn {
+    appearance: none;
+    padding: 0.5rem 0.9rem;
+    border-radius: 8px;
+    border: 1px solid var(--accent-main);
+    background-color: var(--accent-main);
+    color: var(--accent-fg, var(--bg-main));
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .paraslides-theme-remote-status {
+    font-size: 0.78rem;
+    color: var(--fg-muted);
+    min-height: 1.1em;
+  }
+
+  .paraslides-theme-remote-status[data-state="error"] {
+    color: var(--color-danger, var(--accent-detour));
+  }
+
+  .paraslides-theme-remote-status[data-state="success"] {
+    color: var(--color-success, var(--accent-main));
+  }
+
+  /* Actions Panel */
+  .paraslides-actions-section-title {
+    margin: 0 0 0.65rem 0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--fg-muted);
+  }
+
+  .paraslides-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 0.65rem;
+  }
+
+  .paraslides-action-btn {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+    color: var(--fg-main);
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .paraslides-action-btn:hover,
+  .paraslides-action-btn:focus-visible {
+    background-color: var(--surface-hover);
+    border-color: var(--accent-main);
+    outline: none;
+  }
+
+  .paraslides-action-key {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-panel);
+    color: var(--accent-main);
+  }
+
+  .paraslides-print-section {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .paraslides-print-modes {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .paraslides-print-mode-btn {
+    appearance: none;
+    padding: 0.45rem 0.8rem;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+    color: var(--fg-main);
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .paraslides-print-mode-btn.is-active,
+  .paraslides-print-mode-btn[aria-pressed="true"] {
+    border-color: var(--accent-main);
+    background-color: color-mix(in srgb, var(--accent-main) 18%, var(--surface-card));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #paraslides-menu,
+    .paraslides-menu-overlay,
+    .paraslides-menu-dialog,
+    .paraslides-menu-tab,
+    .paraslides-menu-close-btn,
+    .paraslides-theme-card,
+    .paraslides-action-btn,
+    .paraslides-print-mode-btn {
+      transition: none;
+    }
+
+    .paraslides-theme-card:hover,
+    .paraslides-theme-card:focus-visible {
+      transform: none;
+    }
+  }
+}
+`.trim();
+
+/**
+ * Injects the Menu stylesheet into the document head if not already present.
+ *
+ * @param {Document|object|null} [target] - Target document.
+ * @returns {Element|null} Created or existing style element.
+ */
+export function injectMenuStyles(target = (typeof document !== 'undefined' ? document : null)) {
+  if (!target || typeof target.createElement !== 'function') {
+    return null;
+  }
+  const existing = target.getElementById ? target.getElementById('paraslides-menu-styles') : null;
+  if (existing) {
+    return existing;
+  }
+  const styleEl = target.createElement('style');
+  styleEl.id = 'paraslides-menu-styles';
+  styleEl.textContent = MENU_BASE_STYLES;
+  const head = target.head || (target.querySelector ? target.querySelector('head') : null) || target.body || target;
+  if (head && typeof head.appendChild === 'function') {
+    head.appendChild(styleEl);
+  }
+  return styleEl;
+}
+
+/**
+ * Creates a lightweight fallback DOM element for headless/unit test environments.
+ *
+ * @private
+ * @param {string} tagName
+ * @returns {object}
+ */
+function createFallbackElement(tagName) {
+  const classSet = new Set();
+  const attrs = new Map();
+  const children = [];
+  const listeners = new Map();
+
+  function syncClasses() {
+    if (classSet.size === 0) attrs.delete('class');
+    else attrs.set('class', Array.from(classSet).join(' '));
+  }
+
+  const el = {
+    nodeType: 1,
+    tagName: tagName.toUpperCase(),
+    textContent: '',
+    value: '',
+    children,
+    parentNode: null,
+    parentElement: null,
+    dataset: {},
+    style: {
+      _map: new Map(),
+      setProperty(prop, val) {
+        this._map.set(prop, String(val));
+      },
+      getPropertyValue(prop) {
+        return this._map.get(prop) || '';
+      }
+    },
+
+    classList: {
+      add(...tokens) {
+        tokens.forEach((t) => {
+          if (t) classSet.add(String(t));
+        });
+        syncClasses();
+      },
+      remove(...tokens) {
+        tokens.forEach((t) => classSet.delete(String(t)));
+        syncClasses();
+      },
+      contains(token) {
+        return classSet.has(String(token));
+      },
+      toggle(token, force) {
+        const str = String(token);
+        const add = force !== undefined ? Boolean(force) : !classSet.has(str);
+        if (add) classSet.add(str);
+        else classSet.delete(str);
+        syncClasses();
+        return add;
+      }
+    },
+
+    setAttribute(name, value) {
+      const val = String(value);
+      attrs.set(name, val);
+      if (name === 'class') {
+        classSet.clear();
+        val.split(/\s+/).filter(Boolean).forEach((t) => classSet.add(t));
+      }
+      if (name.startsWith('data-')) {
+        const camel = name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        el.dataset[camel] = val;
+      }
+    },
+
+    getAttribute(name) {
+      return attrs.has(name) ? attrs.get(name) : null;
+    },
+
+    hasAttribute(name) {
+      return attrs.has(name);
+    },
+
+    removeAttribute(name) {
+      attrs.delete(name);
+      if (name === 'class') classSet.clear();
+      if (name.startsWith('data-')) {
+        const camel = name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        delete el.dataset[camel];
+      }
+    },
+
+    appendChild(child) {
+      if (child.parentNode && typeof child.parentNode.removeChild === 'function') {
+        child.parentNode.removeChild(child);
+      }
+      child.parentNode = el;
+      child.parentElement = el;
+      children.push(child);
+      return child;
+    },
+
+    removeChild(child) {
+      const idx = children.indexOf(child);
+      if (idx !== -1) {
+        children.splice(idx, 1);
+        child.parentNode = null;
+        child.parentElement = null;
+      }
+      return child;
+    },
+
+    addEventListener(type, handler) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(handler);
+    },
+
+    removeEventListener(type, handler) {
+      listeners.get(type)?.delete(handler);
+    },
+
+    dispatchEvent(event) {
+      const ev = typeof event === 'string'
+        ? { type: event, target: el }
+        : { ...event, target: event?.target || el };
+      const set = listeners.get(ev.type);
+      if (set) {
+        for (const handler of [...set]) {
+          handler(ev);
+        }
+      }
+      return true;
+    },
+
+    click() {
+      el.dispatchEvent({ type: 'click', target: el });
+    },
+
+    focus() {
+      el._focused = true;
+    },
+
+    querySelector(selector) {
+      const all = el.querySelectorAll(selector);
+      return all.length > 0 ? all[0] : null;
+    },
+
+    querySelectorAll(selector) {
+      const results = [];
+      const trimmed = selector.trim();
+      const match = (node) => {
+        if (trimmed.startsWith('.')) {
+          return Boolean(node.classList?.contains?.(trimmed.slice(1)));
+        }
+        if (trimmed.startsWith('#')) {
+          return node.id === trimmed.slice(1) || node.getAttribute?.('id') === trimmed.slice(1);
+        }
+        if (trimmed.startsWith('[')) {
+          const m = trimmed.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
+          if (!m) return false;
+          if (!node.hasAttribute?.(m[1])) return false;
+          return m[2] === undefined || node.getAttribute?.(m[1]) === m[2];
+        }
+        return node.tagName === trimmed.toUpperCase();
+      };
+
+      const walk = (node) => {
+        for (const child of node.children || []) {
+          if (match(child)) results.push(child);
+          walk(child);
+        }
+      };
+      walk(el);
+      return results;
+    }
+  };
+
+  Object.defineProperty(el, 'id', {
+    get() {
+      return attrs.get('id') || '';
+    },
+    set(val) {
+      if (val) attrs.set('id', String(val));
+      else attrs.delete('id');
+    },
+    enumerable: true
+  });
+
+  return el;
+}
+
+/**
+ * Helper to create a DOM element using the provided document or a headless fallback.
+ *
+ * @private
+ */
+function makeElement(doc, tagName, className = '') {
+  const el = (doc && typeof doc.createElement === 'function')
+    ? doc.createElement(tagName)
+    : createFallbackElement(tagName);
+  if (className) {
+    for (const token of className.split(/\s+/).filter(Boolean)) {
+      el.classList?.add?.(token);
+    }
+  }
+  return el;
+}
+
+/**
+ * Clears all child nodes of an element.
+ *
+ * @private
+ */
+function clearChildren(el) {
+  if (!el) return;
+  while (el.children && el.children.length > 0) {
+    el.removeChild(el.children[0]);
+  }
+}
+
+/**
+ * Formats a theme's source badge (`albedo` / `github` / `custom`).
+ *
+ * @private
+ * @param {object} theme
+ * @returns {string}
+ */
+function formatSourceBadge(theme) {
+  const source = String(theme?.source || '').toLowerCase();
+  const family = String(theme?.family || '').toLowerCase();
+  if (source.startsWith('github')) return 'github';
+  if (family === 'albedo' || source === 'builtin') return 'albedo';
+  return 'custom';
+}
+
+/**
+ * Applies background-color to a swatch element safely on both real and mock DOMs.
+ *
+ * @private
+ */
+function setSwatchColor(el, color) {
+  if (!el || !color) return;
+  if (el.style && typeof el.style.setProperty === 'function') {
+    el.style.setProperty('background-color', color);
+  } else {
+    el.setAttribute?.('style', `background-color: ${color};`);
+  }
+}
+
+/**
+ * Creates the built-in Themes Panel descriptor for the modular Menu.
+ *
+ * @param {object} [options={}]
+ * @param {object} [options.themeManager] - Theme Manager Port instance.
+ * @param {boolean} [options.allowRemoteThemes=false] - Enables remote GitHub/HTTPS theme loader UI.
+ * @returns {{ id: string, label: string, order: number, render: (panelContainer: Element, ctx: object) => void }}
+ */
+export function createThemesPanel(options = {}) {
+  return {
+    id: 'themes',
+    label: 'Themes',
+    order: 10,
+    render(panelContainer, ctx) {
+      const doc = ctx.document;
+      const themeManager = options.themeManager || ctx.themeManager;
+      const allowRemote = Boolean(
+        options.allowRemoteThemes
+        || ctx.allowRemoteThemes
+        || ctx.config?.theme?.allowRemote
+      );
+
+      clearChildren(panelContainer);
+
+      if (!themeManager) {
+        const empty = makeElement(doc, 'p', 'paraslides-menu-empty');
+        empty.textContent = 'No theme manager configured.';
+        panelContainer.appendChild(empty);
+        return;
+      }
+
+      const snapshot = typeof themeManager.getSnapshot === 'function'
+        ? themeManager.getSnapshot()
+        : {
+            requestedId: themeManager.getRequestedThemeId?.() || '',
+            activeId: themeManager.getActiveThemeId?.() || '',
+            isAuto: themeManager.getRequestedThemeId?.() === THEME_AUTO,
+            themes: themeManager.listThemes?.() || []
+          };
+
+      const themes = typeof themeManager.listThemes === 'function'
+        ? themeManager.listThemes()
+        : (snapshot.themes || []);
+      const isAuto = Boolean(snapshot.isAuto || snapshot.requestedId === THEME_AUTO);
+      const activeId = snapshot.activeId;
+
+      // Top toolbar: Auto (System) + Reset to Default
+      const toolbar = makeElement(doc, 'div', 'paraslides-theme-toolbar');
+
+      const autoBtn = makeElement(doc, 'button', 'paraslides-theme-auto-btn');
+      autoBtn.setAttribute?.('type', 'button');
+      autoBtn.setAttribute?.('data-theme-id', THEME_AUTO);
+      autoBtn.setAttribute?.('aria-pressed', String(isAuto));
+      if (isAuto) autoBtn.classList?.add('is-active');
+      autoBtn.textContent = isAuto ? '✓ Auto (System)' : 'Auto (System)';
+
+      const selectAuto = () => {
+        themeManager.setTheme(THEME_AUTO);
+      };
+      autoBtn.addEventListener?.('click', selectAuto);
+      autoBtn.addEventListener?.('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault?.();
+          e.stopPropagation?.();
+          selectAuto();
+        }
+      });
+      toolbar.appendChild(autoBtn);
+
+      const resetBtn = makeElement(doc, 'button', 'paraslides-theme-reset-btn');
+      resetBtn.setAttribute?.('type', 'button');
+      resetBtn.textContent = 'Reset to Default';
+      resetBtn.addEventListener?.('click', () => {
+        themeManager.resetTheme?.();
+      });
+      toolbar.appendChild(resetBtn);
+
+      panelContainer.appendChild(toolbar);
+
+      // Theme grid
+      const grid = makeElement(doc, 'div', 'paraslides-theme-grid');
+
+      for (const theme of themes) {
+        const isSelected = !isAuto && activeId === theme.id;
+        const isEffective = activeId === theme.id;
+
+        const card = makeElement(doc, 'button', 'paraslides-theme-card');
+        card.setAttribute?.('type', 'button');
+        card.setAttribute?.('data-theme-id', theme.id);
+        card.setAttribute?.('data-theme-mode', theme.mode);
+        card.setAttribute?.('aria-pressed', String(isSelected));
+        if (isSelected || (isAuto && isEffective)) {
+          card.classList?.add('is-active');
+        }
+
+        const topRow = makeElement(doc, 'div', 'paraslides-theme-card-top');
+        const swatches = makeElement(doc, 'span', 'paraslides-theme-swatches');
+        const swatchColors = [
+          theme.swatch?.base || theme.tokens?.['--bg-main'],
+          theme.swatch?.surface || theme.tokens?.['--surface-card'],
+          theme.swatch?.accent || theme.tokens?.['--accent-main'],
+          theme.swatch?.detour || theme.tokens?.['--accent-detour']
+        ];
+        const swatchNames = ['base', 'surface', 'accent', 'detour'];
+        swatchColors.forEach((color, idx) => {
+          const dot = makeElement(doc, 'span', 'paraslides-theme-swatch');
+          dot.setAttribute?.('data-swatch', swatchNames[idx]);
+          setSwatchColor(dot, color);
+          swatches.appendChild(dot);
+        });
+        topRow.appendChild(swatches);
+
+        const check = makeElement(doc, 'span', 'paraslides-theme-check');
+        check.textContent = isEffective ? '✓' : '';
+        topRow.appendChild(check);
+        card.appendChild(topRow);
+
+        const label = makeElement(doc, 'div', 'paraslides-theme-label');
+        label.textContent = theme.label || theme.id;
+        card.appendChild(label);
+
+        const badges = makeElement(doc, 'div', 'paraslides-theme-badges');
+        const modeBadge = makeElement(doc, 'span', 'paraslides-theme-mode-badge');
+        modeBadge.textContent = theme.mode || 'dark';
+        badges.appendChild(modeBadge);
+
+        const sourceBadge = makeElement(doc, 'span', 'paraslides-theme-source-badge');
+        sourceBadge.textContent = formatSourceBadge(theme);
+        badges.appendChild(sourceBadge);
+        card.appendChild(badges);
+
+        const selectTheme = () => {
+          themeManager.setTheme(theme.id);
+        };
+        card.addEventListener?.('click', selectTheme);
+        card.addEventListener?.('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault?.();
+            e.stopPropagation?.();
+            selectTheme();
+          }
+        });
+
+        grid.appendChild(card);
+      }
+
+      panelContainer.appendChild(grid);
+
+      // Optional remote GitHub / HTTPS theme loader
+      if (allowRemote && typeof themeManager.loadSource === 'function') {
+        const remoteBox = makeElement(doc, 'div', 'paraslides-theme-remote');
+        const row = makeElement(doc, 'div', 'paraslides-theme-remote-row');
+
+        const input = makeElement(doc, 'input', 'paraslides-theme-remote-input');
+        input.setAttribute?.('type', 'text');
+        input.setAttribute?.('placeholder', 'github:owner/repo or https://.../theme.json');
+        input.setAttribute?.('aria-label', 'Remote theme source');
+
+        const loadBtn = makeElement(doc, 'button', 'paraslides-theme-remote-btn');
+        loadBtn.setAttribute?.('type', 'button');
+        loadBtn.textContent = 'Load Theme';
+
+        const statusEl = makeElement(doc, 'div', 'paraslides-theme-remote-status');
+        statusEl.setAttribute?.('role', 'status');
+        statusEl.setAttribute?.('aria-live', 'polite');
+
+        const triggerLoad = async () => {
+          const spec = String(input.value || '').trim();
+          if (!spec) {
+            statusEl.textContent = 'Enter a github:owner/repo slug or HTTPS URL.';
+            statusEl.setAttribute?.('data-state', 'error');
+            return;
+          }
+          statusEl.textContent = 'Loading theme...';
+          statusEl.setAttribute?.('data-state', 'loading');
+          try {
+            const loaded = await themeManager.loadSource(spec);
+            const count = Array.isArray(loaded) ? loaded.length : (loaded ? 1 : 0);
+            statusEl.textContent = count > 0
+              ? `Loaded ${count} theme${count === 1 ? '' : 's'}.`
+              : 'Theme source loaded.';
+            statusEl.setAttribute?.('data-state', 'success');
+          } catch (err) {
+            statusEl.textContent = err?.message || 'Failed to load remote theme.';
+            statusEl.setAttribute?.('data-state', 'error');
+          }
+        };
+
+        loadBtn.addEventListener?.('click', triggerLoad);
+        input.addEventListener?.('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault?.();
+            e.stopPropagation?.();
+            triggerLoad();
+          }
+        });
+
+        row.appendChild(input);
+        row.appendChild(loadBtn);
+        remoteBox.appendChild(row);
+        remoteBox.appendChild(statusEl);
+        panelContainer.appendChild(remoteBox);
+      }
+    }
+  };
+}
+
+/**
+ * Creates the built-in Actions & Navigation Panel descriptor for the modular Menu.
+ *
+ * @param {object} [options={}]
+ * @param {object} [options.printAdapter] - Optional Print Adapter instance.
+ * @returns {{ id: string, label: string, order: number, render: (panelContainer: Element, ctx: object) => void }}
+ */
+export function createActionsPanel(options = {}) {
+  const QUICK_ACTIONS = [
+    { label: 'Overview Map', key: 'm', command: COMMAND_TOGGLE_MAP, closeMenuFirst: true },
+    { label: 'Fullscreen', key: 'f', command: COMMAND_TOGGLE_FULLSCREEN },
+    { label: 'Toggle HUD', key: 'b', command: COMMAND_TOGGLE_HUD },
+    { label: 'Toggle Orb', key: 'B', command: COMMAND_TOGGLE_ORB },
+    { label: 'Laser Spotlight', key: 'p', command: COMMAND_TOGGLE_LASER },
+    { label: 'Telestrator', key: 't', command: COMMAND_TOGGLE_TELESTRATOR },
+    { label: 'Clear Drawing', key: 'c', command: COMMAND_CLEAR_TELESTRATOR }
+  ];
+
+  const PRINT_MODE_OPTIONS = [
+    { id: 'main', adapterMode: 'main-only', label: 'Main Only' },
+    { id: 'interleaved', adapterMode: 'interleaved', label: 'Interleaved' },
+    { id: 'appendix', adapterMode: 'appendix', label: 'Appendix' }
+  ];
+
+  return {
+    id: 'actions',
+    label: 'Actions',
+    order: 20,
+    render(panelContainer, ctx) {
+      const doc = ctx.document;
+      const dispatcher = ctx.dispatcher;
+      const printAdapter = options.printAdapter || ctx.printAdapter;
+
+      clearChildren(panelContainer);
+
+      const heading = makeElement(doc, 'h3', 'paraslides-actions-section-title');
+      heading.textContent = 'Presentation Controls';
+      panelContainer.appendChild(heading);
+
+      const grid = makeElement(doc, 'div', 'paraslides-actions-grid');
+
+      for (const action of QUICK_ACTIONS) {
+        const btn = makeElement(doc, 'button', 'paraslides-action-btn');
+        btn.setAttribute?.('type', 'button');
+        btn.setAttribute?.('data-command', action.command);
+
+        const labelSpan = makeElement(doc, 'span', 'paraslides-action-label');
+        labelSpan.textContent = `${action.label} (${action.key})`;
+        btn.appendChild(labelSpan);
+
+        const keySpan = makeElement(doc, 'span', 'paraslides-action-key');
+        keySpan.textContent = action.key;
+        btn.appendChild(keySpan);
+
+        btn.addEventListener?.('click', () => {
+          if (action.closeMenuFirst) {
+            ctx.close?.();
+          }
+          dispatcher.dispatch?.(action.command);
+        });
+
+        grid.appendChild(btn);
+      }
+
+      panelContainer.appendChild(grid);
+
+      // Optional Print Mode Selector when printAdapter is provided
+      if (printAdapter && typeof printAdapter.setPrintMode === 'function') {
+        const printSection = makeElement(doc, 'div', 'paraslides-print-section');
+        const printHeading = makeElement(doc, 'h3', 'paraslides-actions-section-title');
+        printHeading.textContent = 'Print / PDF Export Mode';
+        printSection.appendChild(printHeading);
+
+        const modesRow = makeElement(doc, 'div', 'paraslides-print-modes');
+        const currentMode = typeof printAdapter.getPrintMode === 'function'
+          ? printAdapter.getPrintMode()
+          : 'interleaved';
+
+        for (const modeOpt of PRINT_MODE_OPTIONS) {
+          const isCurrent = currentMode === modeOpt.adapterMode || currentMode === modeOpt.id;
+          const modeBtn = makeElement(doc, 'button', 'paraslides-print-mode-btn');
+          modeBtn.setAttribute?.('type', 'button');
+          modeBtn.setAttribute?.('data-print-mode', modeOpt.id);
+          modeBtn.setAttribute?.('aria-pressed', String(isCurrent));
+          if (isCurrent) modeBtn.classList?.add('is-active');
+          modeBtn.textContent = modeOpt.label;
+
+          modeBtn.addEventListener?.('click', () => {
+            try {
+              printAdapter.setPrintMode(modeOpt.adapterMode);
+            } catch {
+              printAdapter.setPrintMode(modeOpt.id);
+            }
+            ctx.rerender?.();
+          });
+
+          modesRow.appendChild(modeBtn);
+        }
+
+        if (typeof printAdapter.print === 'function') {
+          const printBtn = makeElement(doc, 'button', 'paraslides-action-btn paraslides-print-trigger-btn');
+          printBtn.setAttribute?.('type', 'button');
+          printBtn.textContent = 'Print / Save PDF';
+          printBtn.addEventListener?.('click', () => {
+            ctx.close?.();
+            printAdapter.print();
+          });
+          modesRow.appendChild(printBtn);
+        }
+
+        printSection.appendChild(modesRow);
+        panelContainer.appendChild(printSection);
+      }
+    }
+  };
+}
+
+/**
+ * Attaches the Unified Modular Command/Settings Menu Adapter.
+ *
+ * @param {object} dispatcher - Navigation Command Port dispatcher (`subscribe`, `dispatch`).
+ * @param {object} [options={}] - Menu configuration.
+ * @param {Element|object} [options.container] - Mount container (defaults to `doc.body`).
+ * @param {Document|object} [options.documentRef] - Document reference override.
+ * @param {Window|object} [options.windowRef] - Window reference override.
+ * @param {object} [options.themeManager] - Theme Manager Port instance.
+ * @param {object} [options.uiCoordinator] - UI Coordinator Port instance.
+ * @param {object} [options.printAdapter] - Print Adapter instance.
+ * @param {object} [options.config] - Normalized presentation configuration.
+ * @param {string} [options.defaultPanel='themes'] - Default active panel ID.
+ * @param {boolean} [options.injectStyles=true] - Whether to inject MENU_BASE_STYLES.
+ * @param {boolean} [options.allowRemoteThemes=false] - Whether to show remote theme input in Themes panel.
+ * @param {(open: boolean) => void} [options.onToggle] - Callback on open/close.
+ * @returns {{
+ *   open: (panelId?: string) => void,
+ *   close: () => void,
+ *   toggle: () => void,
+ *   isOpen: () => boolean,
+ *   setActivePanel: (id: string) => void,
+ *   registerPanel: (panel: object) => (() => void),
+ *   unregisterPanel: (id: string) => boolean,
+ *   getPanels: () => Array<object>,
+ *   getElement: () => Element|object,
+ *   destroy: () => void
+ * }}
+ */
+export function attachMenu(dispatcher, options = {}) {
+  if (!dispatcher || typeof dispatcher.subscribe !== 'function') {
+    throw new TypeError('Dispatcher must provide a subscribe() function.');
+  }
+
+  const doc = options.documentRef
+    || options.document
+    || (options.container && options.container.ownerDocument)
+    || (typeof document !== 'undefined' ? document : null);
+  const win = options.windowRef
+    || options.window
+    || (doc && doc.defaultView)
+    || (typeof window !== 'undefined' ? window : null);
+  const container = options.container || (doc && doc.body) || null;
+
+  const themeManager = options.themeManager || null;
+  const uiCoordinator = options.uiCoordinator || null;
+  const printAdapter = options.printAdapter || null;
+  const config = options.config || null;
+  const allowRemoteThemes = Boolean(options.allowRemoteThemes || config?.theme?.allowRemote);
+
+  if (options.injectStyles !== false) {
+    injectMenuStyles(doc);
+  }
+
+  // Locate or create #paraslides-menu
+  let menuEl = (container && typeof container.querySelector === 'function')
+    ? container.querySelector('#paraslides-menu')
+    : ((doc && typeof doc.getElementById === 'function') ? doc.getElementById('paraslides-menu') : null);
+  let created = false;
+
+  if (!menuEl) {
+    menuEl = makeElement(doc, 'div', 'paraslides-menu-overlay');
+    menuEl.id = 'paraslides-menu';
+    if (container && typeof container.appendChild === 'function') {
+      container.appendChild(menuEl);
+    }
+    created = true;
+  }
+
+  menuEl.setAttribute?.('role', 'dialog');
+  menuEl.setAttribute?.('aria-modal', 'true');
+  menuEl.setAttribute?.('aria-label', 'Presentation Menu');
+  menuEl.setAttribute?.('aria-hidden', 'true');
+  menuEl.setAttribute?.('data-open', 'false');
+  menuEl.setAttribute?.('data-paraslides-ui', 'true');
+
+  // Build dialog chrome
+  clearChildren(menuEl);
+  const dialogEl = makeElement(doc, 'div', 'paraslides-menu-dialog');
+
+  const headerEl = makeElement(doc, 'div', 'paraslides-menu-header');
+  const titleEl = makeElement(doc, 'h2', 'paraslides-menu-title');
+  titleEl.textContent = 'Menu';
+  headerEl.appendChild(titleEl);
+
+  const tabsEl = makeElement(doc, 'div', 'paraslides-menu-tabs');
+  tabsEl.setAttribute?.('role', 'tablist');
+  headerEl.appendChild(tabsEl);
+
+  const closeBtnEl = makeElement(doc, 'button', 'paraslides-menu-close-btn');
+  closeBtnEl.setAttribute?.('type', 'button');
+  closeBtnEl.setAttribute?.('aria-label', 'Close Menu');
+  closeBtnEl.textContent = '✕';
+  headerEl.appendChild(closeBtnEl);
+
+  const bodyEl = makeElement(doc, 'div', 'paraslides-menu-body');
+  bodyEl.setAttribute?.('role', 'tabpanel');
+
+  const footerEl = makeElement(doc, 'div', 'paraslides-menu-footer');
+  footerEl.textContent = '[←/→] Switch Tabs · [Tab] Navigate · [Esc] Close';
+
+  dialogEl.appendChild(headerEl);
+  dialogEl.appendChild(bodyEl);
+  dialogEl.appendChild(footerEl);
+  menuEl.appendChild(dialogEl);
+
+  // Panel registry state
+  const panels = new Map();
+  let isMenuOpen = false;
+  let activePanelId = options.defaultPanel || config?.menu?.defaultPanel || 'themes';
+  let previousFocusedElement = null;
+
+  function getSortedPanels() {
+    return Array.from(panels.values()).sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
+  }
+
+  function createPanelContext() {
+    return {
+      document: doc,
+      window: win,
+      dispatcher,
+      themeManager,
+      uiCoordinator,
+      printAdapter,
+      config,
+      allowRemoteThemes,
+      close: () => close(),
+      rerender: () => renderActivePanel()
+    };
+  }
+
+  function renderTabs() {
+    clearChildren(tabsEl);
+    const sorted = getSortedPanels();
+    for (const panel of sorted) {
+      const isActive = panel.id === activePanelId;
+      const tabBtn = makeElement(doc, 'button', 'paraslides-menu-tab');
+      tabBtn.setAttribute?.('type', 'button');
+      tabBtn.setAttribute?.('role', 'tab');
+      tabBtn.setAttribute?.('data-panel-id', panel.id);
+      tabBtn.setAttribute?.('aria-selected', String(isActive));
+      tabBtn.setAttribute?.('tabindex', isActive ? '0' : '-1');
+      if (isActive) tabBtn.classList?.add('is-active');
+      tabBtn.textContent = panel.label;
+
+      tabBtn.addEventListener?.('click', () => {
+        setActivePanel(panel.id);
+      });
+
+      tabsEl.appendChild(tabBtn);
+    }
+  }
+
+  function renderActivePanel() {
+    const sorted = getSortedPanels();
+    if (!panels.has(activePanelId)) {
+      activePanelId = sorted.length > 0 ? sorted[0].id : null;
+    }
+
+    renderTabs();
+    clearChildren(bodyEl);
+
+    if (!activePanelId) return;
+    const panel = panels.get(activePanelId);
+    bodyEl.setAttribute?.('data-active-panel', activePanelId);
+    if (panel && typeof panel.render === 'function') {
+      panel.render(bodyEl, createPanelContext());
+    }
+  }
+
+  function registerPanel(panelSpec) {
+    if (!panelSpec || typeof panelSpec !== 'object') {
+      throw new TypeError('Panel specification must be an object.');
+    }
+    if (typeof panelSpec.id !== 'string' || !panelSpec.id.trim()) {
+      throw new TypeError('Panel id must be a non-empty string.');
+    }
+    if (typeof panelSpec.render !== 'function') {
+      throw new TypeError('Panel must provide a render(panelContainer, ctx) function.');
+    }
+    const id = panelSpec.id.trim();
+    const descriptor = {
+      id,
+      label: typeof panelSpec.label === 'string' && panelSpec.label.trim() ? panelSpec.label.trim() : id,
+      order: typeof panelSpec.order === 'number' ? panelSpec.order : 100,
+      render: panelSpec.render,
+      onOpen: typeof panelSpec.onOpen === 'function' ? panelSpec.onOpen : null,
+      onClose: typeof panelSpec.onClose === 'function' ? panelSpec.onClose : null
+    };
+    panels.set(id, descriptor);
+    if (!activePanelId) {
+      activePanelId = id;
+    }
+    if (isMenuOpen) {
+      renderActivePanel();
+    } else {
+      renderTabs();
+    }
+    return () => unregisterPanel(id);
+  }
+
+  function unregisterPanel(id) {
+    if (!panels.has(id)) return false;
+    const existing = panels.get(id);
+    if (isMenuOpen && activePanelId === id && existing.onClose) {
+      existing.onClose(createPanelContext());
+    }
+    panels.delete(id);
+    if (activePanelId === id) {
+      const remaining = getSortedPanels();
+      activePanelId = remaining.length > 0 ? remaining[0].id : null;
+    }
+    if (isMenuOpen) {
+      renderActivePanel();
+    } else {
+      renderTabs();
+    }
+    return true;
+  }
+
+  function setActivePanel(id) {
+    if (!panels.has(id)) {
+      throw new RangeError(`Menu panel "${id}" is not registered.`);
+    }
+    const prevId = activePanelId;
+    if (prevId === id && isMenuOpen) {
+      renderActivePanel();
+      return;
+    }
+    const ctx = createPanelContext();
+    if (isMenuOpen && prevId && panels.has(prevId)) {
+      panels.get(prevId).onClose?.(ctx);
+    }
+    activePanelId = id;
+    renderActivePanel();
+    if (isMenuOpen) {
+      panels.get(activePanelId)?.onOpen?.(ctx);
+    }
+  }
+
+  function open(panelId, { fromCoordinator = false } = {}) {
+    if (typeof panelId === 'string' && panels.has(panelId)) {
+      activePanelId = panelId;
+    }
+    if (isMenuOpen) {
+      renderActivePanel();
+      return;
+    }
+
+    isMenuOpen = true;
+    previousFocusedElement = (doc && doc.activeElement) ? doc.activeElement : null;
+
+    renderActivePanel();
+
+    menuEl.classList?.add('is-open');
+    menuEl.setAttribute?.('data-open', 'true');
+    menuEl.setAttribute?.('aria-hidden', 'false');
+
+    if (!fromCoordinator && uiCoordinator && typeof uiCoordinator.openOverlay === 'function') {
+      uiCoordinator.openOverlay('menu', { exclusive: true, suspendDeckInput: true });
+    }
+
+    if (activePanelId && panels.has(activePanelId)) {
+      panels.get(activePanelId).onOpen?.(createPanelContext());
+    }
+
+    // Focus active tab or close button
+    const activeTab = tabsEl.querySelector?.('.paraslides-menu-tab.is-active');
+    if (activeTab && typeof activeTab.focus === 'function') {
+      activeTab.focus();
+    } else if (typeof closeBtnEl.focus === 'function') {
+      closeBtnEl.focus();
+    }
+
+    if (typeof options.onToggle === 'function') {
+      options.onToggle(true);
+    }
+  }
+
+  function close({ fromCoordinator = false } = {}) {
+    if (!isMenuOpen) return;
+    isMenuOpen = false;
+
+    if (activePanelId && panels.has(activePanelId)) {
+      panels.get(activePanelId).onClose?.(createPanelContext());
+    }
+
+    menuEl.classList?.remove('is-open');
+    menuEl.setAttribute?.('data-open', 'false');
+    menuEl.setAttribute?.('aria-hidden', 'true');
+
+    if (!fromCoordinator && uiCoordinator && typeof uiCoordinator.closeOverlay === 'function') {
+      uiCoordinator.closeOverlay('menu');
+    }
+
+    if (previousFocusedElement && typeof previousFocusedElement.focus === 'function') {
+      try {
+        previousFocusedElement.focus();
+      } catch {
+        // Ignore detached element
+      }
+    }
+    previousFocusedElement = null;
+
+    if (typeof options.onToggle === 'function') {
+      options.onToggle(false);
+    }
+  }
+
+  function toggle() {
+    if (isMenuOpen) close();
+    else open();
+  }
+
+  function handleBackdropClick(event) {
+    if (event && event.target === menuEl) {
+      close();
+    }
+  }
+
+  function handleCloseClick() {
+    close();
+  }
+
+  function isEditableTarget(target) {
+    const tag = target && target.tagName ? String(target.tagName).toUpperCase() : '';
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  }
+
+  function handleKeydown(event) {
+    if (!isMenuOpen || !event) return;
+
+    if (event.key === 'Escape') {
+      event.preventDefault?.();
+      event.stopImmediatePropagation?.();
+      close();
+      return;
+    }
+
+    // Do not hijack arrow keys while typing inside inputs
+    if (isEditableTarget(event.target)) {
+      return;
+    }
+
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      const sorted = getSortedPanels();
+      if (sorted.length > 1) {
+        event.preventDefault?.();
+        event.stopImmediatePropagation?.();
+        const currentIdx = sorted.findIndex((p) => p.id === activePanelId);
+        const delta = event.key === 'ArrowRight' ? 1 : -1;
+        const nextIdx = (currentIdx + delta + sorted.length) % sorted.length;
+        setActivePanel(sorted[nextIdx].id);
+        const nextTab = tabsEl.querySelector?.('.paraslides-menu-tab.is-active');
+        nextTab?.focus?.();
+      }
+      return;
+    }
+
+    // Basic Tab / Shift+Tab cycling within dialog focusables
+    if (event.key === 'Tab' && typeof dialogEl.querySelectorAll === 'function') {
+      const focusables = [
+        ...Array.from(dialogEl.querySelectorAll('button')),
+        ...Array.from(dialogEl.querySelectorAll('input'))
+      ].filter((el) => el.getAttribute?.('tabindex') !== '-1' && !el.disabled);
+
+      if (focusables.length > 0 && doc && doc.activeElement) {
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && doc.activeElement === first) {
+          event.preventDefault?.();
+          last.focus?.();
+        } else if (!event.shiftKey && doc.activeElement === last) {
+          event.preventDefault?.();
+          first.focus?.();
+        }
+      }
+    }
+  }
+
+  // Register built-in panels
+  registerPanel(createThemesPanel({ themeManager, allowRemoteThemes }));
+  registerPanel(createActionsPanel({ printAdapter }));
+
+  // Attach DOM listeners
+  menuEl.addEventListener?.('click', handleBackdropClick);
+  closeBtnEl.addEventListener?.('click', handleCloseClick);
+
+  const keyTarget = options.keyTarget || win || doc;
+  if (keyTarget && typeof keyTarget.addEventListener === 'function') {
+    keyTarget.addEventListener('keydown', handleKeydown, true);
+  }
+
+  // Subscribe to themeManager to auto-rerender Themes panel on changes
+  let unsubscribeTheme = null;
+  if (themeManager && typeof themeManager.subscribe === 'function') {
+    unsubscribeTheme = themeManager.subscribe(() => {
+      if (isMenuOpen && activePanelId === 'themes') {
+        renderActivePanel();
+      }
+    });
+  }
+
+  // Subscribe to UI Coordinator for exclusive overlay management
+  let unsubscribeUI = null;
+  if (uiCoordinator && typeof uiCoordinator.subscribe === 'function') {
+    unsubscribeUI = uiCoordinator.subscribe((snapshot) => {
+      if (!snapshot || !Array.isArray(snapshot.openOverlays)) return;
+      if (isMenuOpen && !snapshot.openOverlays.includes('menu')) {
+        close({ fromCoordinator: true });
+      }
+    });
+  }
+
+  // Subscribe to navigation command dispatcher for COMMAND_TOGGLE_MENU
+  let unsubscribeDispatcher = dispatcher.subscribe((event) => {
+    if (!event || typeof event !== 'object') return;
+    if (event.feedback?.toggleMenu || event.toggleMenu) {
+      toggle();
+    }
+  });
+
+  function destroy() {
+    close();
+    menuEl.removeEventListener?.('click', handleBackdropClick);
+    closeBtnEl.removeEventListener?.('click', handleCloseClick);
+    if (keyTarget && typeof keyTarget.removeEventListener === 'function') {
+      keyTarget.removeEventListener('keydown', handleKeydown, true);
+    }
+    if (unsubscribeTheme) {
+      unsubscribeTheme();
+      unsubscribeTheme = null;
+    }
+    if (unsubscribeUI) {
+      unsubscribeUI();
+      unsubscribeUI = null;
+    }
+    if (unsubscribeDispatcher) {
+      unsubscribeDispatcher();
+      unsubscribeDispatcher = null;
+    }
+    if (created && menuEl && menuEl.parentNode && typeof menuEl.parentNode.removeChild === 'function') {
+      menuEl.parentNode.removeChild(menuEl);
+    }
+  }
+
+  return {
+    open: (panelId) => open(panelId),
+    close: () => close(),
+    toggle,
+    isOpen: () => isMenuOpen,
+    setActivePanel,
+    registerPanel,
+    unregisterPanel,
+    getPanels: () => getSortedPanels(),
+    getElement: () => menuEl,
+    destroy
+  };
+}
+
+export default attachMenu;
