@@ -1,11 +1,42 @@
 {
   "name": "paraslides",
-  "version": "0.1.0",
-  "description": "Zero-dependency, browser-native 3D presentation engine with Vim navigation",
+  "version": "0.5.0",
+  "description": "Zero-dependency, browser-native modular 3D presentation engine with Vim navigation and Albedo theming",
   "type": "module",
-  "scripts": {
-    "test": "node --test tests/**/*.test.js"
+  "main": "./src/runtime/bootstrap.js",
+  "exports": {
+    ".": "./src/runtime/bootstrap.js",
+    "./core/model": "./src/core/model.js",
+    "./core/state": "./src/core/state.js",
+    "./core/navigator": "./src/core/navigator.js",
+    "./core/config": "./src/core/config.js",
+    "./core/theme": "./src/core/theme.js",
+    "./ports/input": "./src/ports/input.js",
+    "./ports/output": "./src/ports/output.js",
+    "./ports/loader": "./src/ports/loader.js",
+    "./ports/serialization": "./src/ports/serialization.js",
+    "./ports/theme": "./src/ports/theme.js",
+    "./ports/ui": "./src/ports/ui.js"
   },
-  "keywords": ["presentation", "slides", "3d", "vim", "navigation"],
+  "scripts": {
+    "test": "node --test tests/**/*.test.js",
+    "sync:themes": "node scripts/sync-themes.mjs",
+    "sync:themes:fallback": "node scripts/sync-themes.mjs --allow-fallback",
+    "check:themes": "node scripts/sync-themes.mjs --check"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nullsequitur/paraslides.git"
+  },
+  "keywords": [
+    "presentation",
+    "slides",
+    "3d",
+    "vim",
+    "navigation",
+    "albedo",
+    "themes",
+    "modular"
+  ],
   "license": "MIT"
 }

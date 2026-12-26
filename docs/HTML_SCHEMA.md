@@ -1,190 +1,165 @@
-# paraslides: HTML Schema & Visual Contract (v0.1)
+# paraslides: HTML Schema, Visual & Theme Contract (v0.5)
 
 ## 1. Semantic DOM Hierarchy
 
-The HTML structure directly mirrors the sparse 3-axis domain model
+The HTML structure mirrors the sparse 3-axis domain model
 (`Section -> Page -> Slide`). No duplicate or placeholder DOM nodes are created
 for empty coordinates.
 
-### Markup Pattern
-
+```html
+<html lang="en" data-theme="albedo-umbra">
+  <head>
+    <link rel="stylesheet" href="./src/styles/paraslides.css">
+  </head>
+  <body>
     <main id="deck">
-      <!-- Y-Axis: Section -->
       <section class="deck-section" data-section-title="Section Title">
-
-        <!-- X-Axis: Page (Container for Main Slide + Optional Detour Sequence) -->
         <div class="deck-page">
-
-          <!-- Z = 0: Primary Slide (Main Track) -->
           <article class="slide slide-main">
             <h1>Primary Slide Title</h1>
             <p>Main presentation content.</p>
           </article>
-
-          <!-- Z > 0: Optional Detour / Backup Sequence -->
           <article class="slide slide-detour">
             <h1>Detour Slide 1</h1>
             <p>Supplementary content (z = 1).</p>
           </article>
-
-          <article class="slide slide-detour">
-            <h1>Detour Slide 2</h1>
-            <p>Supplementary content (z = 2).</p>
-          </article>
-
         </div>
-
       </section>
     </main>
-
-    <!-- Outbound HUD / Radar Container -->
-    <aside id="hud" aria-live="polite"></aside>
+    <aside id="hud"></aside>
+  </body>
+</html>
+```
 
 ---
 
 ## 2. Structural Rules for the DOM Loader Adapter
 
-1. **Sections (`y`):** Every `<section class="deck-section">` child inside
-   `#deck` maps sequentially to `y = 0, 1, ... Y_max`.
-2. **Pages (`x`):** Every `<div class="deck-page">` child inside a section maps
-   sequentially to `x = 0, 1, ... X_max(y)`.
+1. **Sections (`y`):** Direct `<section class="deck-section">` children inside
+   `#deck` map sequentially to `y = 0 .. Y_max` (nested outer page `<section>`
+   wrappers outside `#deck` are ignored safely).
+2. **Pages (`x`):** `<div class="deck-page">` children inside a section map
+   sequentially to `x = 0 .. X_max(y)`.
 3. **Main vs. Detour Slides (`z`):**
-   - Within a `.deck-page`, the **first** `<article class="slide">` is always
-     indexed as `z = 0` (`MAIN_MODE`).
-   - Any subsequent `<article class="slide">` siblings inside the same
-     `.deck-page` are indexed sequentially as `z = 1, 2, ... Z_max(y, x)`
-     (`DETOUR_MODE`).
-   - If a `.deck-page` has only one `<article>`, then `Z_max(y, x) = 0` (no
-     detour available).
+   - The first `<article class="slide">` inside a `.deck-page` is `z = 0`
+     (`MAIN_MODE`).
+   - Subsequent sibling `<article class="slide">` elements are `z = 1 .. Z_max`
+     (`DETOUR_MODE`). Nested `<article>` elements inside slide content are
+     ignored.
 
 ---
 
-## 3. Visual State & CSS Contract
+## 3. Layered CSS, Z-Index Scale & Albedo Color Theming
 
-The Viewport Renderer Adapter updates data attributes and CSS classes on `#deck`
-and active elements based on the Core State snapshot.
+Styles are organized via CSS Cascade Layers in `src/styles/paraslides.css`:
 
-### Root State Attributes
+```css
+@layer paraslides-base, paraslides-theme, paraslides-components, paraslides-user;
+```
 
-The `#deck` element reflects global operating state for CSS theming:
-
-- `data-mode="MAIN"` or `data-mode="DETOUR"`
-- `data-active-y="{y}"`
-- `data-active-x="{x}"`
-- `data-active-z="{z}"`
-
-### Slide Visibility & Transitions
-
-- `.is-active`: Applied exclusively to the `<article>` matching the current
-  `(y, x, z)` coordinate.
-- `.has-detour`: Applied to a main slide (`z = 0`) when `Z_max(y, x) > 0`,
-  allowing CSS to render a subtle visual indicator that supplementary depth
-  slides exist.
-
-### Two-State Color Theming (CSS Custom Properties)
-
-Colors are decoupled from logic via CSS variables on `:root` or per
-`.deck-section`:
-
-    :root {
-      --bg-main: #12141a;
-      --fg-main: #eef0f6;
-      --accent-main: #5c9eff;
-
-      --bg-detour: #1c141c;
-      --fg-detour: #f6eef6;
-      --accent-detour: #ff8c5c;
-    }
-
-- When `#deck[data-mode="MAIN"]` is active, slides inherit `--bg-main`,
-  `--fg-main`, and `--accent-main`.
-- When `#deck[data-mode="DETOUR"]` is active, slides transition smoothly to
-  `--bg-detour`, `--fg-detour`, and `--accent-detour`.
-- Individual sections may optionally override `--accent-main` or `--bg-main` via
-  inline styles or data attributes without affecting the Core.
+- **Albedo Token Integration (`src/themes/albedo/albedo.css`):** Strictly
+  namespaced `--albedo-*` tokens for `albedo-umbra`, `albedo-penumbra`,
+  `albedo-antumbra`, and `albedo-corona` are mapped in `src/styles/tokens.css`
+  onto paraslides semantic variables (`--bg-main`, `--fg-main`, `--accent-main`,
+  `--bg-detour`, `--fg-detour`, `--accent-detour`, `--surface-*`, `--border-*`,
+  `--hud-*`, `--orb-*`, `--laser-*`, `--telestrator-*`, `--syntax-*`,
+  `--code-bg`).
+- **Root Attributes:**
+  - `<html data-theme="<id>" data-theme-mode="dark|light">` controlled by
+    `dom-theme-applier.js`.
+  - `#deck` reflects `data-mode="MAIN"|"DETOUR"`, `data-active-y`,
+    `data-active-x`, `data-active-z`.
+- **Slide State Classes:**
+  - `.is-active`: Active slide at `(y, x, z)`.
+  - `.is-detour-parent`: Applied to the parent `.slide-main` while viewing its
+    detour track so depth-retreat transitions apply smoothly.
+  - Per-section overrides on `.deck-section` (`--bg-main`, `--accent-main`)
+    propagate to descendant slides cleanly.
+- **Unified Z-Index Scale (`src/styles/tokens.css`):**
+  - `--z-dock: 1000`, `--z-telestrator: 1500`, `--z-map: 2000`,
+    `--z-menu: 2500`, `--z-advisory: 3000`, `--z-pointer: 4000`.
+- **Universal Print Suppression:** Every non-slide chrome element sets
+  `data-paraslides-ui="true"` so `@media print` hides all presenter overlays
+  automatically.
 
 ---
 
-## 4. Minimal HUD Contract (v0.1)
+## 4. Minimal HUD, Shared Dock & Modular Menu Contract
 
-The `#hud` adapter subscribes to the Outbound State Payload and renders minimal,
-fixed-dimension, non-intrusive status indicators:
-
-1. **Coordinate Readout:** Current position in standard Vim statusline notation:
-   - `MAIN_MODE`: `Col {x + 1}/{totalX} · Row {y + 1}/{totalY}`
-   - `DETOUR_MODE`: `Col {x + 1}/{totalX} · Dep {z}/{detourCount}` (or `Dep {z}/{detourCount}` in compact mode)
-2. **Fixed Detour Button Slot:** Morphing button maintaining constant HUD dimensions:
-   - `MAIN_MODE`: Displays `i` (dimmed when no detour is available on current page, illuminated and clickable when detour exists via `var(--hud-accent-detour)`).
-   - `DETOUR_MODE`: Displays `o` (illuminated and clickable via `var(--hud-accent-detour)`, signaling exit/return).
-3. **Directional Radar & Section Wrap Indicators:**
-   - 4-way hints (`↑`, `↓`, `←`, `→`). Depth is indicated exclusively by the dedicated `i`/`o` button slot.
-   - Reflects continuous section wrapping: `↳` (next section wrap on right arrow) and `↰` (prev section wrap on left arrow).
-   - Reflects vertical lock pulse (`is-locked-pulse`) during locked vertical navigation attempts in detour mode.
-4. **Visibility Toggle (`b`):**
-   - Pressing `b` (`COMMAND_TOGGLE_HUD`) toggles `.is-hidden` / `data-hidden="true"` on `#hud` across every mode (including Fullscreen) for distraction-free presenting.
-5. **Presenter Status Orb (`B`):**
-   - Minimal ambient beacon at bottom-right corner with zero hardcoded colors.
-   - Reflects slide context: normal presenting (`var(--accent-main)`), detour available (`var(--accent-detour)` pulse), in-detour (`var(--accent-detour)`), and end-of-section (`var(--orb-color-section-end)` pulse).
-   - Position dynamically offsets above `#hud` when `#hud` is visible to prevent overlap, and nests at the bottom-right corner when `#hud` is hidden.
-   - Toggled via `B` (`COMMAND_TOGGLE_ORB`).
+1. **Shared Dock (`.paraslides-dock`):** Bottom-right flex container holding
+   `#hud` and `#presenter-orb` side-by-side without CSS hacks or overlap.
+2. **Coordinate Readout (`.hud-coordinates`):** Hosts `aria-live="polite"`
+   (scoped to coordinates only) displaying `Col {x+1}/{totalX} · Row {y+1}/{totalY}`
+   in `MAIN_MODE` and `Col {x+1}/{totalX} · Dep {z}/{detourCount}` in
+   `DETOUR_MODE`.
+3. **Detour Button Slot (`.hud-detour-cue`):** Keyboard-accessible (`Enter` /
+   `Space`) morphing `i` / `o` control (`tabindex="-1"` when unavailable).
+4. **Menu Trigger Button (`.hud-menu-btn`):** Optional trigger opening the
+   unified Modular Menu (`COMMAND_TOGGLE_MENU`).
+5. **Presenter Status Orb (`#presenter-orb`, <kbd>B</kbd>):** Keyboard-accessible
+   ambient beacon reflecting normal (`--orb-color-main`), detour
+   (`--orb-color-detour`), section-end (`--orb-color-section-end`), and
+   dual-ring states.
+6. **Unified Modular Menu (`#paraslides-menu`, <kbd>M</kbd> / <kbd>:</kbd>):**
+   - `role="dialog" aria-modal="true"` with `aria-hidden` toggling, focus
+     management, and exclusive overlay coordination via `src/ports/ui.js`.
+   - Pluggable panel registry (`menu.registerPanel(...)`) shipping with built-in
+     **Themes** (Albedo flavors, Auto, custom/opt-in GitHub themes) and
+     **Actions** (presenter tools & print mode selector) panels.
 
 ---
 
-## 5. Presenter Tools Contract & Declarative Configuration (Epic 06)
+## 5. Presenter Tools & Declarative Configuration
 
-### A. Fullscreen Cursor Auto-Hide
-- **Target Attributes:** `.is-cursor-hidden` and `data-cursor-hidden="true"` applied to `document.body` or presentation root after `cursorAutoHide.delayMs` of user inactivity.
-- **CSS Contract:** Suppresses mouse cursor via `cursor: none !important`. Movement instantly restores cursor visibility.
+- **Fullscreen Cursor Auto-Hide:** Applies `.is-cursor-hidden` /
+  `data-cursor-hidden="true"` to `document.body` after `cursorAutoHide.delayMs`
+  (also hides `#laser-spotlight` and `#telestrator-pointer`).
+- **Glowing Laser Spotlight (`#laser-spotlight`, <kbd>p</kbd>)** and **Ephemeral
+  Fading Telestrator (`#telestrator-canvas` + `#telestrator-pointer`,
+  <kbd>t</kbd> / <kbd>c</kbd>):** Mutually exclusive via `uiCoordinator`'s
+  `'pointer'` group; styled via CSS custom properties with zero hardcoded dark
+  literals (legible on both dark and light themes).
 
-### B. Glowing Laser Spotlight Adapter
-- **Element:** `<aside id="laser-spotlight" class="paraslides-laser-spotlight" aria-hidden="true"></aside>`
-- **State Attributes:** `.is-active`, `data-active="true"`, `data-mode="MAIN"|"DETOUR"`.
-- **CSS Custom Properties:**
-  ```css
-  --laser-color: var(--accent-main, #ff3344);
-  --laser-size: 16px;
-  --laser-glow: 14px;
-  ```
-- **Interaction:** Toggled via <kbd>p</kbd> (`COMMAND_TOGGLE_LASER`). Tracks pointer movements using hardware-accelerated `translate3d(x, y, 0)`.
-
-### C. Ephemeral Fading Telestrator
-- **Elements:**
-  - `<canvas id="telestrator-canvas" class="paraslides-telestrator-canvas" aria-hidden="true"></canvas>`
-  - `<div id="telestrator-pointer" class="paraslides-telestrator-pointer" aria-hidden="true"></div>` (glowing cursor tip dot replacing native crosshair).
-- **State Attributes:** `.is-active`, `data-active="true"`, `data-mode="MAIN"|"DETOUR"`.
-- **CSS Custom Properties:**
-  ```css
-  --telestrator-color: var(--accent-main, #5c9eff);
-  --telestrator-stroke-width: 3.5px;
-  --telestrator-pointer-size: 14px;
-  ```
-- **Interaction:** Toggled via <kbd>t</kbd> (`COMMAND_TOGGLE_TELESTRATOR`) and cleared via <kbd>c</kbd> (`COMMAND_CLEAR_TELESTRATOR`). Renders luminous neon quadratic bezier strokes with an outer glow aura and inner light beam core. Strokes smoothly dissolve away over `fadeDurationMs` via an ease-out phosphor curve (`Math.pow(1 - progress, 1.4)`) via `requestAnimationFrame`.
-
-### D. Declarative Configuration Block
-Presentation authors can customize presenter tools and navigation parameters without writing JavaScript by declaring JSON inside the document:
+### Declarative Configuration Block (`#paraslides-config`)
 
 ```html
 <script type="application/json" id="paraslides-config">
 {
-  "cursorAutoHide": {
-    "enabled": true,
-    "delayMs": 2500,
-    "fullscreenOnly": true
-  },
-  "laserPointer": {
-    "enabled": true,
-    "size": 18,
-    "glowSpread": 14
-  },
-  "telestrator": {
-    "enabled": true,
-    "fadeDurationMs": 3000,
-    "strokeWidth": 3.5
+  "theme": {
+    "active": "albedo-umbra",
+    "darkFallback": "albedo-umbra",
+    "lightFallback": "albedo-antumbra",
+    "persist": true,
+    "allowRemote": false,
+    "custom": null,
+    "sources": []
   },
   "navigation": {
     "continuousWrap": true,
-    "countTimeoutMs": 1500
-  }
+    "countTimeoutMs": 1500,
+    "verticalMemory": "stickyColumn",
+    "maxCount": 100
+  },
+  "input": {
+    "enabled": true,
+    "presets": ["vim", "arrows", "chrome", "presenter"],
+    "bindings": {},
+    "capture": true,
+    "enableCounts": true,
+    "enableSequences": true
+  },
+  "hud": { "enabled": true, "visible": true },
+  "presenterOrb": { "enabled": true, "visible": true },
+  "mapMode": { "enabled": true },
+  "menu": { "enabled": true, "defaultPanel": "themes" },
+  "fullscreen": { "enabled": true },
+  "hashRouter": { "enabled": true, "useReplaceState": true },
+  "print": { "enabled": true, "mode": "main" },
+  "extensionAdvisory": { "enabled": true, "autoDismissMs": 10000 },
+  "math": { "enabled": true },
+  "cursorAutoHide": { "enabled": true, "delayMs": 2500, "fullscreenOnly": true },
+  "laserPointer": { "enabled": true, "size": 16, "glowSpread": 14, "color": null },
+  "telestrator": { "enabled": true, "fadeDurationMs": 3000, "strokeWidth": 3, "pointerSize": 14, "color": null }
 }
 </script>
 ```
