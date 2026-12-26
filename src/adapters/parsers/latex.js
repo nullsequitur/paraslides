@@ -14,18 +14,50 @@ import { createDeckTopology } from '../../core/model.js';
 import { assertValidTopology, getDefaultSerializerRegistry } from '../../ports/serialization.js';
 
 /**
- * Escapes HTML characters for safe text insertion.
+ * Escapes HTML characters for safe text and attribute insertion.
  * @private
  * @param {string} str
  * @returns {string}
  */
 function escapeHTML(str) {
-  return str
+  return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+/**
+ * Escapes special LaTeX characters (`&`, `%`, `#`, `_`, `{`, `}`) for safe
+ * insertion into titles, authors, and section headers while avoiding
+ * double-escaping already-escaped sequences.
+ *
+ * @param {string} str
+ * @returns {string}
+ */
+export function escapeLatexText(str) {
+  if (typeof str !== 'string') return '';
+  const specials = new Set(['&', '%', '#', '_', '{', '}']);
+  let out = '';
+  let backslashCount = 0;
+
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === '\\') {
+      backslashCount++;
+      out += ch;
+      continue;
+    }
+    if (specials.has(ch) && backslashCount % 2 === 0) {
+      out += '\\' + ch;
+    } else {
+      out += ch;
+    }
+    backslashCount = 0;
+  }
+
+  return out;
 }
 
 /**
@@ -60,18 +92,20 @@ export function stripLatexComments(text) {
 }
 
 /**
- * Extracts balanced curly braces content starting at a given index.
+ * Extracts balanced delimited content (`{...}` or `[...]`) starting at a given index.
  * Returns { content, endIndex } or null if unbalanced.
  *
  * @private
  * @param {string} text
- * @param {number} startIndex - Index of opening brace '{'
+ * @param {number} startIndex - Index of opening delimiter
+ * @param {string} openChar
+ * @param {string} closeChar
  * @returns {{ content: string, endIndex: number }|null}
  */
-function extractBraceContent(text, startIndex) {
-  if (text[startIndex] !== '{') return null;
+function extractDelimitedContent(text, startIndex, openChar, closeChar) {
+  if (text[startIndex] !== openChar) return null;
   let depth = 0;
-  let contentStart = startIndex + 1;
+  const contentStart = startIndex + 1;
   let inEscape = false;
 
   for (let i = startIndex; i < text.length; i++) {
@@ -81,9 +115,9 @@ function extractBraceContent(text, startIndex) {
       continue;
     }
     if (!inEscape) {
-      if (char === '{') {
+      if (char === openChar) {
         depth++;
-      } else if (char === '}') {
+      } else if (char === closeChar) {
         depth--;
         if (depth === 0) {
           return {
@@ -99,14 +133,190 @@ function extractBraceContent(text, startIndex) {
 }
 
 /**
- * Parses basic LaTeX slide body commands into readable HTML.
+ * Extracts balanced curly braces content starting at a given index.
+ *
+ * @private
+ * @param {string} text
+ * @param {number} startIndex - Index of opening brace '{'
+ * @returns {{ content: string, endIndex: number }|null}
+ */
+function extractBraceContent(text, startIndex) {
+  return extractDelimitedContent(text, startIndex, '{', '}');
+}
+
+/**
+ * Extracts balanced square bracket content starting at a given index.
+ *
+ * @private
+ * @param {string} text
+ * @param {number} startIndex - Index of opening bracket '['
+ * @returns {{ content: string, endIndex: number }|null}
+ */
+function extractBracketContent(text, startIndex) {
+  return extractDelimitedContent(text, startIndex, '[', ']');
+}
+
+/**
+ * Renders inline LaTeX styling macros (`\textbf`, `\textit`, `\texttt`, `\emph`)
+ * with support for arbitrarily nested braces while HTML-escaping all plain text.
+ *
+ * @private
+ * @param {string} text
+ * @returns {string}
+ */
+function renderInlineLatex(text) {
+  if (!text) return '';
+
+  const macroMap = [
+    { prefix: '\\textbf{', tag: 'strong' },
+    { prefix: '\\textit{', tag: 'em' },
+    { prefix: '\\texttt{', tag: 'code' },
+    { prefix: '\\emph{', tag: 'em' }
+  ];
+
+  let out = '';
+  let plainStart = 0;
+  let i = 0;
+  const len = text.length;
+
+  while (i < len) {
+    let matchedMacro = null;
+    if (text[i] === '\\') {
+      for (const macro of macroMap) {
+        if (text.startsWith(macro.prefix, i)) {
+          matchedMacro = macro;
+          break;
+        }
+      }
+    }
+
+    if (matchedMacro) {
+      const braceIdx = i + matchedMacro.prefix.length - 1;
+      const braceResult = extractBraceContent(text, braceIdx);
+      if (braceResult) {
+        if (i > plainStart) {
+          out += escapeHTML(text.substring(plainStart, i));
+        }
+        const innerHtml = renderInlineLatex(braceResult.content);
+        out += `<${matchedMacro.tag}>${innerHtml}</${matchedMacro.tag}>`;
+        i = braceResult.endIndex + 1;
+        plainStart = i;
+        continue;
+      }
+    }
+
+    i++;
+  }
+
+  if (plainStart < len) {
+    out += escapeHTML(text.substring(plainStart));
+  }
+
+  return out;
+}
+
+/**
+ * Parses `\item` and `\item[label]` entries inside an itemize/enumerate body.
+ *
+ * @private
+ * @param {string} listBody
+ * @returns {string}
+ */
+function renderListItems(listBody) {
+  const items = [];
+  const itemTokenRegex = /\\item\b/g;
+  const positions = [];
+  let m;
+
+  while ((m = itemTokenRegex.exec(listBody)) !== null) {
+    positions.push({ start: m.index, after: m.index + m[0].length });
+  }
+
+  for (let idx = 0; idx < positions.length; idx++) {
+    const startAfter = positions[idx].after;
+    const end = idx + 1 < positions.length ? positions[idx + 1].start : listBody.length;
+    let slice = listBody.substring(startAfter, end);
+
+    let label = null;
+    const leadingTrimmed = slice.trimStart();
+    if (leadingTrimmed.startsWith('[')) {
+      const bracketIdx = slice.indexOf('[');
+      const bracketResult = extractBracketContent(slice, bracketIdx);
+      if (bracketResult) {
+        label = bracketResult.content.trim();
+        slice = slice.substring(bracketResult.endIndex + 1);
+      }
+    }
+
+    const bodyText = slice.trim();
+    if (label !== null) {
+      const renderedLabel = `<strong>${renderInlineLatex(label)}</strong>`;
+      const renderedBody = bodyText ? ` ${renderInlineLatex(bodyText)}` : '';
+      items.push(`<li>${renderedLabel}${renderedBody}</li>`);
+    } else if (bodyText.length > 0) {
+      items.push(`<li>${renderInlineLatex(bodyText)}</li>`);
+    }
+  }
+
+  return items.join('\n');
+}
+
+/**
+ * Replaces `\begin{block}{Title}...\end{block}` environments using balanced-brace
+ * title extraction and HTML-escaped rendering.
+ *
+ * @private
+ * @param {string} text
+ * @param {(html: string) => string} stash
+ * @returns {string}
+ */
+function replaceBlockEnvironments(text, stash) {
+  const openToken = '\\begin{block}';
+  const closeToken = '\\end{block}';
+  let out = '';
+  let pos = 0;
+
+  while (pos < text.length) {
+    const idx = text.indexOf(openToken, pos);
+    if (idx === -1) {
+      out += text.substring(pos);
+      break;
+    }
+
+    let scan = idx + openToken.length;
+    while (scan < text.length && /\s/.test(text[scan])) scan++;
+
+    const titleBrace = extractBraceContent(text, scan);
+    const endIdx = titleBrace ? text.indexOf(closeToken, titleBrace.endIndex + 1) : -1;
+
+    if (!titleBrace || endIdx === -1) {
+      out += text.substring(pos, idx + openToken.length);
+      pos = idx + openToken.length;
+      continue;
+    }
+
+    out += text.substring(pos, idx);
+    const title = titleBrace.content;
+    const body = text.substring(titleBrace.endIndex + 1, endIdx).trim();
+    const renderedBody = renderInlineLatex(body);
+    const blockHtml = `<div class="card"><h3>${escapeHTML(title)}</h3><p>${renderedBody}</p></div>`;
+    out += `\n\n${stash(blockHtml)}\n\n`;
+    pos = endIdx + closeToken.length;
+  }
+
+  return out;
+}
+
+/**
+ * Parses basic LaTeX slide body commands into safe, HTML-escaped markup.
  * Converts:
- * - \textbf{...} -> <strong>...</strong>
+ * - \textbf{...} -> <strong>...</strong> (supports nested braces)
  * - \textit{...} -> <em>...</em>
  * - \texttt{...} -> <code>...</code>
- * - \begin{itemize} ... \item ... \end{itemize} -> <ul><li>...</li></ul>
- * - \begin{enumerate} ... \item ... \end{enumerate} -> <ol><li>...</li></ol>
- * - \begin{block}{Title} ... \end{block} -> <div class="card"><h3>Title</h3>...</div>
+ * - \emph{...} -> <em>...</em>
+ * - \begin{itemize} ... \item / \item[label] ... \end{itemize} -> <ul><li>...</li></ul>
+ * - \begin{enumerate} ... \item / \item[label] ... \end{enumerate} -> <ol><li>...</li></ol>
+ * - \begin{block}{Title} ... \end{block} -> <div class="card"><h3>Title</h3><p>...</p></div>
  * - Preserves math environments: \begin{equation} ... \end{equation}, \begin{align} ... \end{align}
  *
  * @param {string} latexBody
@@ -115,54 +325,105 @@ function extractBraceContent(text, startIndex) {
 export function renderLatexBodyHTML(latexBody) {
   if (!latexBody) return '';
 
-  let out = latexBody.trim();
+  let out = String(latexBody).trim();
+  if (!out) return '';
 
-  // 1. Text styling macros
-  out = out.replace(/\\textbf\{([^}]+)\}/g, '<strong>$1</strong>');
-  out = out.replace(/\\textit\{([^}]+)\}/g, '<em>$1</em>');
-  out = out.replace(/\\texttt\{([^}]+)\}/g, '<code>$1</code>');
-  out = out.replace(/\\emph\{([^}]+)\}/g, '<em>$1</em>');
+  const blockTokens = [];
+  let sentinel = '\u0000TEXBLK';
+  while (out.includes(sentinel)) {
+    sentinel += '_';
+  }
 
-  // 2. Beamer blocks
-  out = out.replace(/\\begin\{block\}\{([^}]+)\}([\s\S]*?)\\end\{block\}/g, (_, title, content) => {
-    return `<div class="card"><h3>${escapeHTML(title)}</h3><p>${content.trim()}</p></div>`;
-  });
+  const stashBlock = (html) => {
+    const idx = blockTokens.length;
+    blockTokens.push(html);
+    return `${sentinel}${idx}\u0000`;
+  };
 
-  // 3. Itemize environments
+  // 1. Beamer blocks
+  out = replaceBlockEnvironments(out, stashBlock);
+
+  // 2. Itemize environments
   out = out.replace(/\\begin\{itemize\}([\s\S]*?)\\end\{itemize\}/g, (_, items) => {
-    const liList = items
-      .split(/\\item\s+/)
-      .map((it) => it.trim())
-      .filter((it) => it.length > 0)
-      .map((it) => `<li>${it}</li>`)
-      .join('\n');
-    return `<ul>\n${liList}\n</ul>`;
+    const liList = renderListItems(items);
+    return `\n\n${stashBlock(`<ul>\n${liList}\n</ul>`)}\n\n`;
   });
 
-  // 4. Enumerate environments
+  // 3. Enumerate environments
   out = out.replace(/\\begin\{enumerate\}([\s\S]*?)\\end\{enumerate\}/g, (_, items) => {
-    const liList = items
-      .split(/\\item\s+/)
-      .map((it) => it.trim())
-      .filter((it) => it.length > 0)
-      .map((it) => `<li>${it}</li>`)
-      .join('\n');
-    return `<ol>\n${liList}\n</ol>`;
+    const liList = renderListItems(items);
+    return `\n\n${stashBlock(`<ol>\n${liList}\n</ol>`)}\n\n`;
   });
 
-  // 5. Wrap standalone text lines in paragraphs
+  // 4. Wrap standalone text paragraphs and restore block placeholders
+  const tokenExactRegex = new RegExp(`^${sentinel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\d+)\u0000$`);
+
   const paragraphs = out
     .split(/\n\s*\n/)
     .map((p) => p.trim())
     .filter((p) => p.length > 0)
     .map((p) => {
-      if (p.startsWith('<') || p.startsWith('\\begin{')) {
-        return p;
+      const exactToken = p.match(tokenExactRegex);
+      if (exactToken) {
+        return blockTokens[Number(exactToken[1])];
       }
-      return `<p>${p}</p>`;
+      if (p.startsWith('\\begin{')) {
+        // Preserve math/other LaTeX environments unwrapped while escaping HTML entities
+        return escapeHTML(p);
+      }
+      return `<p>${renderInlineLatex(p)}</p>`;
     });
 
-  return paragraphs.join('\n');
+  let finalHtml = paragraphs.join('\n');
+  for (let idx = 0; idx < blockTokens.length; idx++) {
+    const placeholder = `${sentinel}${idx}\u0000`;
+    finalHtml = finalHtml.split(placeholder).join(blockTokens[idx]);
+  }
+
+  return finalHtml;
+}
+
+/**
+ * Extracts and strips `\frametitle{...}` (supporting balanced braces and optional `[short]`)
+ * from a frame body.
+ *
+ * @private
+ * @param {string} rawBody
+ * @returns {{ title: string, body: string }}
+ */
+function extractAndStripFrametitle(rawBody) {
+  let body = rawBody;
+  let title = '';
+  const regex = /\\frametitle\b/g;
+  let match;
+
+  while ((match = regex.exec(body)) !== null) {
+    let scan = match.index + match[0].length;
+    while (scan < body.length && /\s/.test(body[scan])) scan++;
+
+    // Optional short title \frametitle[Short]{Long}
+    if (body[scan] === '[') {
+      const bracketResult = extractBracketContent(body, scan);
+      if (bracketResult) {
+        scan = bracketResult.endIndex + 1;
+        while (scan < body.length && /\s/.test(body[scan])) scan++;
+      }
+    }
+
+    if (body[scan] === '{') {
+      const braceResult = extractBraceContent(body, scan);
+      if (braceResult) {
+        if (!title) {
+          title = braceResult.content.trim();
+        }
+        body = (body.substring(0, match.index) + body.substring(braceResult.endIndex + 1)).trim();
+        regex.lastIndex = 0;
+        continue;
+      }
+    }
+  }
+
+  return { title, body };
 }
 
 /**
@@ -197,9 +458,8 @@ function parseLatexStructure(latexText) {
     throw new RangeError('No document content found in LaTeX input.');
   }
 
-  // Regex matching \section, \begin{frame}, \begin{depthframe}
-  const tokenRegex = /(\\section\*?\{)|(\\begin\{(frame|depthframe)\})/g;
-
+  // Regex matching \section[short]{Long}, \section*{Title}, \begin{frame}, \begin{depthframe}
+  const tokenRegex = /(\\section\*?(?:\s*\[|\s*\{))|(\\begin\{(frame|depthframe)\})/g;
 
   let currentSection = {
     title: 'Presentation',
@@ -208,30 +468,39 @@ function parseLatexStructure(latexText) {
   const sections = [];
   let currentPage = null;
   let match;
-  let lastIndex = 0;
-
-  // Track if we ever saw an explicit \section
-  let hasExplicitSection = false;
 
   while ((match = tokenRegex.exec(clean)) !== null) {
     const tokenStart = match.index;
     const token = match[0];
 
-    // Case 1: \section{...}
+    // Case 1: \section[short]{Long} or \section*{Title}
     if (token.startsWith('\\section')) {
-      const braceIndex = clean.indexOf('{', tokenStart);
-      const braceResult = extractBraceContent(clean, braceIndex);
-      if (braceResult) {
-        if (currentSection.pages.length > 0) {
-          sections.push(currentSection);
+      let scanPos = tokenStart + '\\section'.length;
+      if (clean[scanPos] === '*') scanPos++;
+      while (scanPos < clean.length && /\s/.test(clean[scanPos])) scanPos++;
+
+      // Skip optional [Short] argument
+      if (clean[scanPos] === '[') {
+        const bracketResult = extractBracketContent(clean, scanPos);
+        if (bracketResult) {
+          scanPos = bracketResult.endIndex + 1;
+          while (scanPos < clean.length && /\s/.test(clean[scanPos])) scanPos++;
         }
-        currentSection = {
-          title: braceResult.content.trim() || `Section ${sections.length + 1}`,
-          pages: []
-        };
-        currentPage = null;
-        hasExplicitSection = true;
-        tokenRegex.lastIndex = braceResult.endIndex + 1;
+      }
+
+      if (clean[scanPos] === '{') {
+        const braceResult = extractBraceContent(clean, scanPos);
+        if (braceResult) {
+          if (currentSection.pages.length > 0) {
+            sections.push(currentSection);
+          }
+          currentSection = {
+            title: braceResult.content.trim() || `Section ${sections.length + 1}`,
+            pages: []
+          };
+          currentPage = null;
+          tokenRegex.lastIndex = braceResult.endIndex + 1;
+        }
       }
       continue;
     }
@@ -245,30 +514,40 @@ function parseLatexStructure(latexText) {
       continue;
     }
 
-    // Extract optional frame title: \begin{frame}{Title}
+    // Extract optional frame options [...] and optional frame title {Title}
     let frameTitle = '';
     let bodyStartIndex = tokenRegex.lastIndex;
+    let scanPos = bodyStartIndex;
 
-    // Check if next non-whitespace char is '{'
-    const nextText = clean.substring(bodyStartIndex).trimStart();
-    if (nextText.startsWith('{')) {
-      const braceIndex = clean.indexOf('{', bodyStartIndex);
-      const braceResult = extractBraceContent(clean, braceIndex);
-      if (braceResult) {
+    while (scanPos < envEndIndex && /\s/.test(clean[scanPos])) scanPos++;
+
+    // Optional Beamer frame options, e.g. [fragile], [t], [allowframebreaks]
+    if (clean[scanPos] === '[') {
+      const bracketResult = extractBracketContent(clean, scanPos);
+      if (bracketResult && bracketResult.endIndex < envEndIndex) {
+        scanPos = bracketResult.endIndex + 1;
+        bodyStartIndex = scanPos;
+        while (scanPos < envEndIndex && /\s/.test(clean[scanPos])) scanPos++;
+      }
+    }
+
+    // Optional frame title: \begin{frame}[fragile]{Title} or \begin{frame}{Title}
+    if (clean[scanPos] === '{') {
+      const braceResult = extractBraceContent(clean, scanPos);
+      if (braceResult && braceResult.endIndex < envEndIndex) {
         frameTitle = braceResult.content.trim();
         bodyStartIndex = braceResult.endIndex + 1;
       }
     }
 
-    const rawBody = clean.substring(bodyStartIndex, envEndIndex).trim();
+    const rawSlice = clean.substring(bodyStartIndex, envEndIndex).trim();
 
-    // Check for \frametitle{...} inside body if title was not in \begin{frame}{Title}
-    if (!frameTitle) {
-      const frameTitleMatch = rawBody.match(/\\frametitle\{([^}]+)\}/);
-      if (frameTitleMatch) {
-        frameTitle = frameTitleMatch[1].trim();
-      }
+    // Extract & strip \frametitle{...} using balanced-brace helper
+    const extractedTitle = extractAndStripFrametitle(rawSlice);
+    if (!frameTitle && extractedTitle.title) {
+      frameTitle = extractedTitle.title;
     }
+    const rawBody = extractedTitle.body;
 
     if (envType === 'frame') {
       // Primary slide (z = 0)
@@ -343,10 +622,10 @@ export function parseLatexToTopology(latexText, options = {}) {
  */
 export function parseLatexToHTML(latexText, options = {}) {
   const sections = parseLatexStructure(latexText);
-  const deckId = options.deckId || 'deck';
+  const deckId = escapeHTML(options.deckId || 'deck');
 
-  const sectionHtmls = sections.map((sec, y) => {
-    const pageHtmls = sec.pages.map((page, x) => {
+  const sectionHtmls = sections.map((sec) => {
+    const pageHtmls = sec.pages.map((page) => {
       const hasDetours = page.detours && page.detours.length > 0;
       const detourAttr = hasDetours ? ' data-has-detour="true"' : '';
       const detourClass = hasDetours ? ' has-detour' : '';
@@ -395,8 +674,8 @@ export function serializeTopologyToLatex(topology, options = {}) {
   assertValidTopology(topology);
 
   const theme = options.theme || 'Madrid';
-  const title = options.title || 'paraslides Presentation';
-  const author = options.author || 'Author';
+  const title = escapeLatexText(options.title || 'paraslides Presentation');
+  const author = escapeLatexText(options.author || 'Author');
   const date = options.date || '\\today';
 
   const texParts = [];
@@ -425,23 +704,20 @@ export function serializeTopologyToLatex(topology, options = {}) {
     texParts.push(``);
   }
 
-
   for (let y = 0; y < topology.sections.length; y++) {
     const sec = topology.sections[y];
-    const secTitle = sec.title || `Section ${y + 1}`;
+    const secTitle = escapeLatexText(sec.title || `Section ${y + 1}`);
     texParts.push(`\\section{${secTitle}}`);
     texParts.push(``);
 
     for (let x = 0; x < sec.pages.length; x++) {
       const page = sec.pages[x];
-      const pageTitle = page.title || (page.slide && page.slide.title) || `Page ${x + 1}`;
-      const pageContent = (page.slide && page.slide.content) || (page.content) || '';
+      const pageTitle = escapeLatexText(page.title || (page.slide && page.slide.title) || `Page ${x + 1}`);
+      const pageContent = ((page.slide && page.slide.content) || page.content || '').trim();
 
       texParts.push(`\\begin{frame}{${pageTitle}}`);
-      if (pageContent.trim().length > 0) {
-        texParts.push(pageContent.trim());
-      } else {
-        texParts.push(`\\framesubtitle{${pageTitle}}`);
+      if (pageContent.length > 0) {
+        texParts.push(pageContent);
       }
       texParts.push(`\\end{frame}`);
       texParts.push(``);
@@ -450,14 +726,12 @@ export function serializeTopologyToLatex(topology, options = {}) {
       if (Array.isArray(page.detours)) {
         for (let d = 0; d < page.detours.length; d++) {
           const detour = page.detours[d];
-          const detourTitle = detour.title || `Detour ${d + 1}`;
-          const detourContent = detour.content || '';
+          const detourTitle = escapeLatexText(detour.title || `Detour ${d + 1}`);
+          const detourContent = (detour.content || '').trim();
 
           texParts.push(`\\begin{depthframe}{${detourTitle}}`);
-          if (detourContent.trim().length > 0) {
-            texParts.push(detourContent.trim());
-          } else {
-            texParts.push(`\\framesubtitle{Detour Sequence}`);
+          if (detourContent.length > 0) {
+            texParts.push(detourContent);
           }
           texParts.push(`\\end{depthframe}`);
           texParts.push(``);
@@ -471,15 +745,27 @@ export function serializeTopologyToLatex(topology, options = {}) {
   return texParts.join('\n');
 }
 
+/**
+ * Registers the LaTeX / Beamer serializer on a SerializationPort registry.
+ *
+ * @param {object} [registry=getDefaultSerializerRegistry()]
+ * @returns {object} The registry instance.
+ */
+export function registerLatexSerializer(registry = getDefaultSerializerRegistry()) {
+  registry.register('latex', serializeTopologyToLatex);
+  registry.register('beamer', serializeTopologyToLatex);
+  return registry;
+}
+
 // Automatically register LaTeX and Beamer serializers with the global registry
-const globalRegistry = getDefaultSerializerRegistry();
-globalRegistry.register('latex', serializeTopologyToLatex);
-globalRegistry.register('beamer', serializeTopologyToLatex);
+registerLatexSerializer(getDefaultSerializerRegistry());
 
 export default {
   parseLatexToTopology,
   parseLatexToHTML,
   serializeTopologyToLatex,
   stripLatexComments,
-  renderLatexBodyHTML
+  renderLatexBodyHTML,
+  escapeLatexText,
+  registerLatexSerializer
 };

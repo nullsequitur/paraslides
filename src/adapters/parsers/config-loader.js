@@ -8,14 +8,104 @@
  * Pure ES module with zero external runtime dependencies.
  */
 
-import { createDefaultConfig, mergeConfig } from '../../core/config.js';
+import { createDefaultConfig, mergeConfig, validateConfig } from '../../core/config.js';
+
+/**
+ * Checks whether a value is a non-null plain object (not an array or primitive).
+ * @private
+ * @param {*} value
+ * @returns {boolean}
+ */
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Emits a warning if console.warn is available.
+ * @private
+ * @param {...*} args
+ */
+function warn(...args) {
+  if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+    console.warn(...args);
+  }
+}
+
+/**
+ * Verifies that a candidate config script element is a `<script>` tag when `tagName` is present.
+ * @private
+ * @param {Element|object|null} el
+ * @returns {boolean}
+ */
+function isValidScriptElement(el) {
+  if (!el || typeof el !== 'object') return false;
+  if (el.tagName && String(el.tagName).toUpperCase() !== 'SCRIPT') {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Locates the declarative `<script>` configuration element, checking `targetElement`
+ * scope first before falling back to `doc.getElementById('paraslides-config')` and
+ * `doc.querySelector(...)`.
+ *
+ * @private
+ * @param {Element|object|null} targetElement
+ * @param {Document|object|null} doc
+ * @returns {Element|object|null}
+ */
+function findConfigScriptElement(targetElement, doc) {
+  // 1. Check targetElement scope first (supports multi-deck documents cleanly)
+  if (targetElement && typeof targetElement.querySelector === 'function') {
+    const scoped = targetElement.querySelector('script#paraslides-config, script[data-paraslides-config]');
+    if (isValidScriptElement(scoped)) {
+      return scoped;
+    }
+  }
+
+  // 2. Fall back to document scope
+  if (doc) {
+    if (typeof doc.getElementById === 'function') {
+      const byId = doc.getElementById('paraslides-config');
+      if (byId) {
+        if (isValidScriptElement(byId)) {
+          return byId;
+        }
+        warn('[paraslides] Ignoring #paraslides-config element because it is not a <script> tag.');
+      }
+    }
+
+    if (typeof doc.querySelector === 'function') {
+      const queried = doc.querySelector('script#paraslides-config, script[data-paraslides-config]');
+      if (isValidScriptElement(queried)) {
+        return queried;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Validates a parsed candidate config layer and warns on schema issues before merging.
+ * @private
+ * @param {object} candidate
+ * @param {string} sourceLabel
+ */
+function warnIfInvalid(candidate, sourceLabel) {
+  const validation = validateConfig(candidate);
+  if (!validation.isValid) {
+    warn(`[paraslides] Configuration validation issues in ${sourceLabel}:`, validation.errors);
+  }
+}
 
 /**
  * Loads and merges presentation configuration from the DOM and optional programmatic overrides.
  *
  * Precedence order (highest to lowest):
  * 1. options.overrides (explicit programmatic overrides)
- * 2. <script type="application/json" id="paraslides-config"> element content
+ * 2. <script type="application/json" id="paraslides-config"> element content (targetElement scope first, then document)
  * 3. data-paraslides-config or data-config attribute on targetElement
  * 4. Core default configuration (createDefaultConfig())
  *
@@ -41,35 +131,48 @@ export function loadConfigFromDOM(targetElement = null, options = {}) {
     if (rawAttr && typeof rawAttr === 'string') {
       try {
         const parsedAttr = JSON.parse(rawAttr);
-        merged = mergeConfig(merged, parsedAttr);
-      } catch (err) {
-        if (typeof console !== 'undefined' && console.warn) {
-          console.warn('[paraslides] Failed to parse declarative config from data attribute:', err);
+        if (!isPlainObject(parsedAttr)) {
+          warn('[paraslides] Ignoring declarative config from data attribute: expected a JSON object.');
+        } else {
+          warnIfInvalid(parsedAttr, 'data attribute');
+          merged = mergeConfig(merged, parsedAttr);
         }
+      } catch (err) {
+        warn('[paraslides] Failed to parse declarative config from data attribute:', err);
       }
     }
   }
 
-  // 2. Check <script type="application/json" id="paraslides-config">
-  if (doc) {
-    const scriptEl = (typeof doc.getElementById === 'function' && doc.getElementById('paraslides-config'))
-      || (typeof doc.querySelector === 'function' && doc.querySelector('script#paraslides-config, script[data-paraslides-config]'));
-
-    if (scriptEl && scriptEl.textContent) {
-      try {
-        const parsedScript = JSON.parse(scriptEl.textContent.trim());
+  // 2. Check <script type="application/json" id="paraslides-config"> (targetElement scope first)
+  const scriptEl = findConfigScriptElement(targetElement, doc);
+  if (scriptEl && scriptEl.textContent) {
+    try {
+      const parsedScript = JSON.parse(scriptEl.textContent.trim());
+      if (!isPlainObject(parsedScript)) {
+        warn('[paraslides] Ignoring declarative config from <script> element: expected a JSON object.');
+      } else {
+        warnIfInvalid(parsedScript, '<script> element');
         merged = mergeConfig(merged, parsedScript);
-      } catch (err) {
-        if (typeof console !== 'undefined' && console.warn) {
-          console.warn('[paraslides] Failed to parse declarative config from <script> element:', err);
-        }
       }
+    } catch (err) {
+      warn('[paraslides] Failed to parse declarative config from <script> element:', err);
     }
   }
 
   // 3. Apply programmatic overrides (highest priority)
-  if (options.overrides && typeof options.overrides === 'object') {
-    merged = mergeConfig(merged, options.overrides);
+  if (options.overrides !== undefined && options.overrides !== null) {
+    if (!isPlainObject(options.overrides)) {
+      warn('[paraslides] Ignoring programmatic config overrides: expected a plain object.');
+    } else {
+      warnIfInvalid(options.overrides, 'programmatic overrides');
+      merged = mergeConfig(merged, options.overrides);
+    }
+  }
+
+  // 4. Final validation check on merged config
+  const finalValidation = validateConfig(merged);
+  if (!finalValidation.isValid) {
+    warn('[paraslides] Merged configuration validation issues:', finalValidation.errors);
   }
 
   return merged;

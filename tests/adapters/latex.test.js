@@ -11,13 +11,14 @@ import {
   parseLatexToHTML,
   serializeTopologyToLatex,
   stripLatexComments,
-  renderLatexBodyHTML
+  renderLatexBodyHTML,
+  escapeLatexText,
+  registerLatexSerializer
 } from '../../src/adapters/parsers/latex.js';
 
-import { getYMax, getXMax, getZMax } from '../../src/core/model.js';
+import { getYMax, getXMax, getZMax, createDeckTopology } from '../../src/core/model.js';
 import { createMockDeck } from '../fixtures/deck-fixture.js';
-import { createDeckTopology } from '../../src/core/model.js';
-import { serializeDeck } from '../../src/ports/serialization.js';
+import { serializeDeck, createSerializerRegistry } from '../../src/ports/serialization.js';
 
 describe('LaTeX Beamer Adapter (src/adapters/parsers/latex.js)', () => {
   const sampleLatex = `
@@ -61,15 +62,15 @@ Supports Markdown and LaTeX Beamer.
   });
 
   describe('renderLatexBodyHTML', () => {
-    it('converts basic LaTeX styling macros to HTML', () => {
-      const body = '\\textbf{Bold text} and \\textit{italic text} and \\texttt{code}';
+    it('converts basic and nested LaTeX styling macros to HTML', () => {
+      const body = '\\textbf{Bold \\textit{and italic} text} and \\texttt{code} and \\emph{emphasis}';
       const html = renderLatexBodyHTML(body);
-      assert.ok(html.includes('<strong>Bold text</strong>'));
-      assert.ok(html.includes('<em>italic text</em>'));
+      assert.ok(html.includes('<strong>Bold <em>and italic</em> text</strong>'));
       assert.ok(html.includes('<code>code</code>'));
+      assert.ok(html.includes('<em>emphasis</em>'));
     });
 
-    it('converts itemize and block environments to HTML', () => {
+    it('converts itemize, item[label], enumerate, and block environments to HTML', () => {
       const body = `
 \\begin{block}{Note}
 Important information
@@ -77,12 +78,38 @@ Important information
 
 \\begin{itemize}
 \\item Point A
-\\item Point B
+\\item[Key] Point B
 \\end{itemize}
 `;
       const html = renderLatexBodyHTML(body);
       assert.ok(html.includes('<div class="card"><h3>Note</h3><p>Important information</p></div>'));
-      assert.ok(html.includes('<ul>\n<li>Point A</li>\n<li>Point B</li>\n</ul>'));
+      assert.ok(html.includes('<ul>\n<li>Point A</li>\n<li><strong>Key</strong> Point B</li>\n</ul>'));
+    });
+
+    it('escapes raw HTML / XSS payloads and math < > across body, macros, blocks, and items', () => {
+      const body = `
+<script>alert(1)</script> and $a < b$
+
+\\textbf{<img src=x onerror=alert(1)>}
+
+\\begin{block}{<b>Danger</b>}
+<svg onload=alert(1)>
+\\end{block}
+
+\\begin{itemize}
+\\item[<script>k</script>] <iframe>evil</iframe>
+\\end{itemize}
+`;
+      const html = renderLatexBodyHTML(body);
+      assert.ok(!html.includes('<script>'));
+      assert.ok(!html.includes('<img'));
+      assert.ok(!html.includes('<svg'));
+      assert.ok(!html.includes('<iframe>'));
+      assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+      assert.ok(html.includes('$a &lt; b$'));
+      assert.ok(html.includes('<strong>&lt;img src=x onerror=alert(1)&gt;</strong>'));
+      assert.ok(html.includes('<h3>&lt;b&gt;Danger&lt;/b&gt;</h3><p>&lt;svg onload=alert(1)&gt;</p>'));
+      assert.ok(html.includes('<li><strong>&lt;script&gt;k&lt;/script&gt;</strong> &lt;iframe&gt;evil&lt;/iframe&gt;</li>'));
     });
   });
 
@@ -111,6 +138,36 @@ Important information
       assert.strictEqual(getZMax(topology, 1, 0), 0);
     });
 
+    it('supports optional [...] arguments on \\section, \\begin{frame}, \\begin{depthframe} and strips \\frametitle', () => {
+      const beamer = `
+\\begin{document}
+\\section[Short Sec]{Full Section Title}
+
+\\begin{frame}[fragile]{Code Frame Title}
+Body of fragile frame.
+\\end{frame}
+
+\\begin{depthframe}[fragile]{Detour Fragile}
+Detour body.
+\\end{depthframe}
+
+\\begin{frame}[t]
+\\frametitle{Title with \\textbf{Nested} Braces}
+Clean body content.
+\\end{frame}
+\\end{document}
+`;
+      const topology = parseLatexToTopology(beamer);
+      assert.strictEqual(topology.sections[0].title, 'Full Section Title');
+      assert.strictEqual(topology.sections[0].pages[0].title, 'Code Frame Title');
+      assert.strictEqual(topology.sections[0].pages[0].detours[0].title, 'Detour Fragile');
+
+      const secondPage = topology.sections[0].pages[1];
+      assert.strictEqual(secondPage.title, 'Title with \\textbf{Nested} Braces');
+      assert.strictEqual(secondPage.slide.content, 'Clean body content.');
+      assert.ok(!secondPage.slide.html.includes('\\frametitle'));
+    });
+
     it('throws errors on invalid or empty LaTeX documents', () => {
       assert.throws(() => parseLatexToTopology(''), RangeError);
       assert.throws(() => parseLatexToTopology('% Only comments'), RangeError);
@@ -129,34 +186,59 @@ Important information
       assert.ok(html.includes('<article class="slide slide-detour"'));
       assert.ok(html.includes('Coordinate Proofs'));
     });
+
+    it('escapes options.deckId to prevent HTML attribute injection', () => {
+      const html = parseLatexToHTML(sampleLatex, { deckId: 'id"><script>x</script>' });
+      assert.ok(html.includes('<main id="id&quot;&gt;&lt;script&gt;x&lt;/script&gt;">'));
+      assert.ok(!html.includes('<script>x</script>'));
+    });
   });
 
-  describe('serializeTopologyToLatex & Serialization Port Integration', () => {
-    it('serializes a Deck Topology to compilable LaTeX Beamer code with depthframe macro', () => {
+  describe('escapeLatexText, serializeTopologyToLatex & Serialization Port Integration', () => {
+    it('escapes LaTeX special characters without double-escaping already-escaped sequences', () => {
+      assert.strictEqual(
+        escapeLatexText('A & B 100% #1 foo_bar {x}'),
+        'A \\& B 100\\% \\#1 foo\\_bar \\{x\\}'
+      );
+      // Idempotent on already-escaped text
+      const once = escapeLatexText('Spatial Coordinates & Detours 50% #2');
+      assert.strictEqual(escapeLatexText(once), once);
+    });
+
+    it('serializes a Deck Topology to compilable LaTeX Beamer code with depthframe macro and escaped headers', () => {
       const standardDeck = createMockDeck();
       const topology = createDeckTopology(standardDeck.sections);
 
       const latex = serializeTopologyToLatex(topology, {
-        title: 'Paraslides Presentation',
-        author: 'Architect'
+        title: 'Paraslides & Friends 100%',
+        author: 'Architect_1'
       });
 
       assert.ok(latex.includes('\\documentclass{beamer}'));
       assert.ok(latex.includes('\\newenvironment{depthframe}'));
+      assert.ok(latex.includes('\\title{Paraslides \\& Friends 100\\%}'));
+      assert.ok(latex.includes('\\author{Architect\\_1}'));
       assert.ok(latex.includes('\\section{Section 0: Introduction}'));
       assert.ok(latex.includes('\\section{Section 1: Architecture Deep Dive}'));
-      assert.ok(latex.includes('\\begin{frame}{Spatial Coordinates & Detours}'));
+      assert.ok(latex.includes('\\begin{frame}{Spatial Coordinates \\& Detours}'));
       assert.ok(latex.includes('\\begin{depthframe}{Detour: Mathematical Coordinate Formulations}'));
       assert.ok(latex.includes('\\end{document}'));
+      // Must NOT inject synthetic \framesubtitle on empty slides
+      assert.ok(!latex.includes('\\framesubtitle'));
     });
 
-    it('works seamlessly through serializeDeck via SerializationPort', () => {
+    it('works seamlessly through serializeDeck via SerializationPort and registerLatexSerializer', () => {
       const standardDeck = createMockDeck();
       const topology = createDeckTopology(standardDeck.sections);
 
       const latexFromPort = serializeDeck(topology, 'latex');
       assert.ok(latexFromPort.includes('\\documentclass{beamer}'));
       assert.ok(latexFromPort.includes('\\begin{depthframe}'));
+
+      const customReg = createSerializerRegistry();
+      registerLatexSerializer(customReg);
+      assert.strictEqual(customReg.has('latex'), true);
+      assert.strictEqual(customReg.has('beamer'), true);
     });
 
     it('completes bidirectional round-trip: LaTeX -> Topology -> LaTeX -> Topology', () => {

@@ -15,6 +15,53 @@
  */
 
 import { createDeckTopology } from '../../core/model.js';
+import { getDefaultLoaderRegistry } from '../../ports/loader.js';
+
+/**
+ * Checks whether `node` is strictly inside `container` (works in both browser DOM
+ * via `.contains()` and lightweight mock DOMs via parent walk).
+ *
+ * @private
+ * @param {Element} container
+ * @param {Element} node
+ * @returns {boolean}
+ */
+function isInsideContainer(container, node) {
+  if (!container || !node || node === container) return false;
+  if (typeof container.contains === 'function') {
+    return container.contains(node);
+  }
+  let current = node.parentElement || node.parentNode;
+  while (current) {
+    if (current === container) return true;
+    current = current.parentElement || current.parentNode;
+  }
+  return false;
+}
+
+/**
+ * Extracts trimmed text content from a DOM element, falling back to recursive
+ * child text aggregation for mock DOMs where `textContent` is not auto-derived.
+ *
+ * @private
+ * @param {Element} el
+ * @returns {string}
+ */
+function extractSlideContentText(el) {
+  if (!el) return '';
+  if (typeof el.textContent === 'string' && el.textContent.trim().length > 0) {
+    return el.textContent.trim();
+  }
+  if (el.children && el.children.length > 0) {
+    const parts = [];
+    for (const child of el.children) {
+      const childText = extractSlideContentText(child);
+      if (childText) parts.push(childText);
+    }
+    return parts.join('\n').trim();
+  }
+  return '';
+}
 
 /**
  * Resolves the root deck element from various input types:
@@ -84,6 +131,8 @@ function resolveRootElement(input) {
 
 /**
  * Locates top-level section elements within the deck root element.
+ * Bounds nested-section checks to `root` so a `#deck` embedded inside an outer
+ * page `<section>` still resolves its own deck sections cleanly.
  *
  * @private
  * @param {Element} root - Deck root container.
@@ -104,12 +153,14 @@ function findSectionElements(root) {
     }
   }
 
-  // 2. Query selector search (fallback)
+  // 2. Query selector search (fallback), bounded strictly to root
   if (typeof root.querySelectorAll === 'function') {
     const queried = Array.from(root.querySelectorAll('.deck-section, section'));
     return queried.filter((el) => {
-      const parentSection = el.parentElement ? el.parentElement.closest?.('.deck-section, section') : null;
-      return !parentSection;
+      const parentSection = el.parentElement
+        ? el.parentElement.closest?.('.deck-section, section')
+        : null;
+      return !(parentSection && parentSection !== root && isInsideContainer(root, parentSection));
     });
   }
 
@@ -150,7 +201,9 @@ function findPageElements(sectionEl) {
 }
 
 /**
- * Locates slide elements within a page element.
+ * Locates slide elements within a page element, filtering out nested `<article>`
+ * or `.slide` elements contained inside another slide so they are never miscounted
+ * as detour slides.
  *
  * @private
  * @param {Element} pageEl - Page DOM element.
@@ -173,12 +226,21 @@ function findSlideElements(pageEl) {
     }
   }
 
-  // 2. Query selector search
+  // 2. Query selector search (exclude nested <article> / slide elements inside a slide)
   if (typeof pageEl.querySelectorAll === 'function') {
     const queried = Array.from(pageEl.querySelectorAll('article, .slide, .slide-main, .slide-detour'));
     return queried.filter((el) => {
       const closestPage = el.closest ? el.closest('.deck-page') : null;
-      return closestPage === pageEl || !closestPage;
+      if (closestPage && closestPage !== pageEl) {
+        return false;
+      }
+      const parentSlide = el.parentElement
+        ? el.parentElement.closest?.('article, .slide, .slide-main, .slide-detour')
+        : null;
+      if (parentSlide && parentSlide !== pageEl && isInsideContainer(pageEl, parentSlide)) {
+        return false;
+      }
+      return true;
     });
   }
 
@@ -300,6 +362,8 @@ export function extractSlideTitle(slideEl, z = 0, pageTitle = '') {
  * Loads and validates a Deck Topology tree and element lookup map from a DOM hierarchy.
  *
  * @param {Element|Document|string} [rootElement] - Container element, document, or selector for #deck.
+ * @param {object} [options={}] - Loader options.
+ * @param {boolean} [options.decorate=true] - Whether to decorate DOM nodes with coordinate attributes and track classes.
  * @returns {Readonly<{
  *   topology: object,
  *   slideMap: Readonly<{
@@ -317,7 +381,8 @@ export function extractSlideTitle(slideEl, z = 0, pageTitle = '') {
  * @throws {TypeError} If root element is invalid or missing.
  * @throws {RangeError} If deck has no sections, or any section/page is empty.
  */
-export function loadDeckFromDOM(rootElement) {
+export function loadDeckFromDOM(rootElement, options = {}) {
+  const { decorate = true } = options || {};
   const root = resolveRootElement(rootElement);
 
   const sectionEls = findSectionElements(root);
@@ -333,7 +398,9 @@ export function loadDeckFromDOM(rootElement) {
 
   sectionEls.forEach((sectionEl, y) => {
     sectionElements[y] = sectionEl;
-    sectionEl.setAttribute?.('data-y', String(y));
+    if (decorate) {
+      sectionEl.setAttribute?.('data-y', String(y));
+    }
 
     const sectionId = sectionEl.getAttribute?.('id') || `section-${y}`;
     const sectionTitle = extractSectionTitle(sectionEl, y);
@@ -347,8 +414,10 @@ export function loadDeckFromDOM(rootElement) {
 
     pageEls.forEach((pageEl, x) => {
       pageElements.set(`${y}:${x}`, pageEl);
-      pageEl.setAttribute?.('data-y', String(y));
-      pageEl.setAttribute?.('data-x', String(x));
+      if (decorate) {
+        pageEl.setAttribute?.('data-y', String(y));
+        pageEl.setAttribute?.('data-x', String(x));
+      }
 
       const pageId = pageEl.getAttribute?.('id') || `page-${y}-${x}`;
       const slideEls = findSlideElements(pageEl);
@@ -358,18 +427,31 @@ export function loadDeckFromDOM(rootElement) {
 
       const mainSlideEl = slideEls[0];
       const pageTitle = extractPageTitle(pageEl, mainSlideEl, y, x);
+      const detourSlideEls = slideEls.slice(1);
 
-      // Decorate primary slide (z = 0, Main Track)
-      mainSlideEl.setAttribute?.('data-y', String(y));
-      mainSlideEl.setAttribute?.('data-x', String(x));
-      mainSlideEl.setAttribute?.('data-z', '0');
-      mainSlideEl.setAttribute?.('data-track', 'main');
-      if (mainSlideEl.classList) {
-        mainSlideEl.classList.add('slide', 'slide-main');
+      // Decorate primary slide (z = 0, Main Track) cleanly without stale detour classes
+      if (decorate) {
+        mainSlideEl.setAttribute?.('data-y', String(y));
+        mainSlideEl.setAttribute?.('data-x', String(x));
+        mainSlideEl.setAttribute?.('data-z', '0');
+        mainSlideEl.setAttribute?.('data-track', 'main');
+        if (mainSlideEl.classList) {
+          mainSlideEl.classList.add('slide', 'slide-main');
+          mainSlideEl.classList.remove('slide-detour');
+        }
+        if (detourSlideEls.length > 0) {
+          mainSlideEl.setAttribute?.('data-has-detour', 'true');
+          mainSlideEl.classList?.add('has-detour');
+        } else {
+          mainSlideEl.removeAttribute?.('data-has-detour');
+          mainSlideEl.classList?.remove('has-detour');
+        }
       }
 
       const mainSlideId = mainSlideEl.getAttribute?.('id') || `${pageId}-main`;
       const mainSlideTitle = extractSlideTitle(mainSlideEl, 0, pageTitle);
+      const mainSlideHtml = typeof mainSlideEl.innerHTML === 'string' ? mainSlideEl.innerHTML : '';
+      const mainSlideContent = extractSlideContentText(mainSlideEl);
 
       slideCoordinateMap.set(`${y}:${x}:0`, mainSlideEl);
       allSlideEntries.push(Object.freeze({
@@ -384,33 +466,34 @@ export function loadDeckFromDOM(rootElement) {
 
       // Detour slides (z = 1..Z_max, Detour Track)
       const detourObjects = [];
-      const detourSlideEls = slideEls.slice(1);
-
-      if (detourSlideEls.length > 0) {
-        mainSlideEl.setAttribute?.('data-has-detour', 'true');
-        mainSlideEl.classList?.add('has-detour');
-      } else {
-        mainSlideEl.removeAttribute?.('data-has-detour');
-        mainSlideEl.classList?.remove('has-detour');
-      }
 
       detourSlideEls.forEach((detourEl, detourIdx) => {
         const z = detourIdx + 1;
-        detourEl.setAttribute?.('data-y', String(y));
-        detourEl.setAttribute?.('data-x', String(x));
-        detourEl.setAttribute?.('data-z', String(z));
-        detourEl.setAttribute?.('data-track', 'detour');
-        if (detourEl.classList) {
-          detourEl.classList.add('slide', 'slide-detour');
+        if (decorate) {
+          detourEl.setAttribute?.('data-y', String(y));
+          detourEl.setAttribute?.('data-x', String(x));
+          detourEl.setAttribute?.('data-z', String(z));
+          detourEl.setAttribute?.('data-track', 'detour');
+          detourEl.removeAttribute?.('data-has-detour');
+          if (detourEl.classList) {
+            detourEl.classList.add('slide', 'slide-detour');
+            detourEl.classList.remove('slide-main', 'has-detour');
+          }
         }
 
         const detourId = detourEl.getAttribute?.('id') || `detour-${y}-${x}-${z}`;
         const detourTitle = extractSlideTitle(detourEl, z, pageTitle);
+        const detourHtml = typeof detourEl.innerHTML === 'string' ? detourEl.innerHTML : '';
+        const detourContent = extractSlideContentText(detourEl);
 
-        detourObjects.push({
+        const detourObj = {
           id: detourId,
           title: detourTitle
-        });
+        };
+        if (detourContent) detourObj.content = detourContent;
+        if (detourHtml) detourObj.html = detourHtml;
+
+        detourObjects.push(detourObj);
 
         slideCoordinateMap.set(`${y}:${x}:${z}`, detourEl);
         allSlideEntries.push(Object.freeze({
@@ -424,15 +507,23 @@ export function loadDeckFromDOM(rootElement) {
         }));
       });
 
-      pageObjects.push({
+      const mainSlideObj = {
+        id: mainSlideId,
+        title: mainSlideTitle
+      };
+      if (mainSlideContent) mainSlideObj.content = mainSlideContent;
+      if (mainSlideHtml) mainSlideObj.html = mainSlideHtml;
+
+      const pageObj = {
         id: pageId,
         title: pageTitle,
-        slide: {
-          id: mainSlideId,
-          title: mainSlideTitle
-        },
+        slide: mainSlideObj,
         detours: detourObjects
-      });
+      };
+      if (mainSlideContent) pageObj.content = mainSlideContent;
+      if (mainSlideHtml) pageObj.html = mainSlideHtml;
+
+      pageObjects.push(pageObj);
     });
 
     sectionObjects.push({
@@ -501,6 +592,20 @@ export function loadDeckFromDOM(rootElement) {
     slideMap,
     rootElement: root
   });
+}
+
+/**
+ * Registers the DOM loader on a DeckLoaderPort registry.
+ *
+ * @param {object} [registry=getDefaultLoaderRegistry()]
+ * @returns {object} The registry instance.
+ */
+export function registerDOMLoader(registry = getDefaultLoaderRegistry()) {
+  if (!registry || typeof registry.register !== 'function') {
+    throw new TypeError('Loader registry must provide a register(format, loaderFn) method.');
+  }
+  registry.register('dom', loadDeckFromDOM);
+  return registry;
 }
 
 export default loadDeckFromDOM;

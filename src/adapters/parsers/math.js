@@ -9,16 +9,20 @@
  * Pure JavaScript ES module with zero mandatory runtime dependencies.
  */
 
+const IGNORED_SELECTOR = 'script, style, pre, code, .math-inline, .math-display';
+const IGNORED_TAGS = new Set(['SCRIPT', 'STYLE', 'PRE', 'CODE']);
+
 /**
- * Escapes HTML attributes for safe data-latex embedding.
+ * Escapes HTML attribute characters for safe data-latex embedding.
  * @private
  * @param {string} str
  * @returns {string}
  */
 function escapeAttr(str) {
-  return str
+  return String(str)
     .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 }
@@ -91,20 +95,35 @@ export function extractMath(text) {
     // Check display math $$...$$
     if (text[i] === '$' && i + 1 < len && text[i + 1] === '$') {
       const start = i;
-      const end = text.indexOf('$$', i + 2);
-      if (end !== -1) {
-        const latex = text.substring(i + 2, end);
-        const raw = text.substring(start, end + 2);
+      let closing = -1;
+      for (let j = i + 2; j < len - 1; j++) {
+        if (text[j] === '\\') {
+          j++; // skip escaped character (handles \$$ and \\)
+          continue;
+        }
+        if (text[j] === '$' && text[j + 1] === '$') {
+          closing = j;
+          break;
+        }
+      }
+
+      if (closing !== -1 && closing > i + 2) {
+        const latex = text.substring(i + 2, closing);
+        const raw = text.substring(start, closing + 2);
         results.push({
           type: 'display',
           latex,
           raw,
           start,
-          end: end + 2
+          end: closing + 2
         });
-        i = end + 2;
+        i = closing + 2;
         continue;
       }
+
+      // Unclosed $$ (or empty $$$$): advance past both $ instead of falling through to inline $
+      i += 2;
+      continue;
     }
 
     // Check inline math $...$
@@ -120,7 +139,6 @@ export function extractMath(text) {
         if (text[j] === '$') {
           // Avoid matching empty $$
           if (j === start + 1) break;
-          // Avoid newline inside single-line inline math
           closing = j;
           break;
         }
@@ -132,8 +150,9 @@ export function extractMath(text) {
 
       if (closing !== -1) {
         const latex = text.substring(i + 1, closing);
-        // Avoid currency matches like "$50 to $100" (if starts with digit or space)
-        if (!/^\s/.test(latex) && !/\s$/.test(latex)) {
+        const charAfterClosing = closing + 1 < len ? text[closing + 1] : '';
+        // Reject whitespace-padded $ and currency false positives ($50-$100, $10/$20)
+        if (!/^\s/.test(latex) && !/\s$/.test(latex) && !/\d/.test(charAfterClosing)) {
           const raw = text.substring(start, closing + 1);
           results.push({
             type: 'inline',
@@ -183,55 +202,174 @@ export function renderMathInText(text, options = {}) {
 }
 
 /**
+ * Determines whether a DOM node resides inside an ignored element
+ * (`script, style, pre, code, .math-inline, .math-display`).
+ * Uses `.closest()` when available with an ancestor walk fallback for mock DOMs.
+ *
+ * @private
+ * @param {Node} node
+ * @param {Element} stopAt
+ * @returns {boolean}
+ */
+function isInsideIgnoredElement(node, stopAt) {
+  let current = node.parentElement || node.parentNode;
+  if (!current) return false;
+
+  if (typeof current.closest === 'function') {
+    return Boolean(current.closest(IGNORED_SELECTOR));
+  }
+
+  while (current && current !== stopAt) {
+    const tag = (current.tagName || '').toUpperCase();
+    if (IGNORED_TAGS.has(tag)) return true;
+    if (
+      current.classList?.contains('math-inline') ||
+      current.classList?.contains('math-display')
+    ) {
+      return true;
+    }
+    if (
+      typeof current.className === 'string' &&
+      /(^|\s)(math-inline|math-display)($|\s)/.test(current.className)
+    ) {
+      return true;
+    }
+    current = current.parentElement || current.parentNode;
+  }
+
+  return false;
+}
+
+/**
+ * Collects eligible TextNodes inside a slide element.
+ *
+ * @private
+ * @param {Element} slide
+ * @param {Document|object|null} doc
+ * @returns {Array<Node>}
+ */
+function collectEligibleTextNodes(slide, doc) {
+  const textNodes = [];
+
+  if (doc && typeof doc.createTreeWalker === 'function') {
+    const walker = doc.createTreeWalker(slide, 4 /* NodeFilter.SHOW_TEXT */, null);
+    let currentNode = walker.nextNode();
+    while (currentNode) {
+      if (
+        !isInsideIgnoredElement(currentNode, slide) &&
+        currentNode.nodeValue &&
+        currentNode.nodeValue.includes('$')
+      ) {
+        textNodes.push(currentNode);
+      }
+      currentNode = walker.nextNode();
+    }
+    return textNodes;
+  }
+
+  // Fallback recursive traversal over childNodes for mock DOMs without TreeWalker
+  function walk(node) {
+    const children = node.childNodes || node.children;
+    if (!children) return;
+    for (const child of children) {
+      if (child.nodeType === 3) {
+        if (
+          !isInsideIgnoredElement(child, slide) &&
+          child.nodeValue &&
+          child.nodeValue.includes('$')
+        ) {
+          textNodes.push(child);
+        }
+      } else if (child.nodeType === 1) {
+        walk(child);
+      }
+    }
+  }
+
+  walk(slide);
+  return textNodes;
+}
+
+/**
+ * Parses a single rendered math HTML fragment and inserts its nodes before `anchorNode`.
+ *
+ * @private
+ * @param {Document|object} doc
+ * @param {Node} parent
+ * @param {Node} anchorNode
+ * @param {string} renderedHtml
+ */
+function insertMathFragment(doc, parent, anchorNode, renderedHtml) {
+  const template = typeof doc.createElement === 'function' ? doc.createElement('template') : null;
+  if (template && template.content && typeof template.content === 'object') {
+    template.innerHTML = renderedHtml;
+    while (template.content.firstChild) {
+      parent.insertBefore(template.content.firstChild, anchorNode);
+    }
+    return;
+  }
+
+  const tempSpan = doc.createElement('span');
+  tempSpan.innerHTML = renderedHtml;
+  while (tempSpan.firstChild) {
+    parent.insertBefore(tempSpan.firstChild, anchorNode);
+  }
+}
+
+/**
  * In-place DOM Math Adapter.
- * Scans slide elements inside a root deck element and renders LaTeX formulas in text nodes.
+ * Scans slide elements inside a root deck element and safely renders LaTeX formulas
+ * in text nodes without parsing non-math text as HTML.
  *
  * @param {Element} rootElement - Root DOM element (e.g. #deck).
- * @param {object} [options={}] - Options forwarded to renderMathInText.
+ * @param {object} [options={}] - Options forwarded to math renderer (`renderer`, `document`).
  */
 export function attachMathToDOM(rootElement, options = {}) {
   if (!rootElement || typeof rootElement.querySelectorAll !== 'function') {
     return;
   }
 
-  const slideElements = rootElement.querySelectorAll('.slide, article');
+  const doc = options.document
+    || rootElement.ownerDocument
+    || (typeof document !== 'undefined' ? document : null);
+
+  if (!doc || typeof doc.createTextNode !== 'function' || typeof doc.createElement !== 'function') {
+    return;
+  }
+
+  const renderer = resolveRenderer(options);
+  const slideElements = new Set(rootElement.querySelectorAll('.slide, article'));
+
   for (const slide of slideElements) {
-    // Traverse text nodes to replace math
-    const walker = (typeof document !== 'undefined' && typeof document.createTreeWalker === 'function')
-      ? document.createTreeWalker(slide, 4 /* NodeFilter.SHOW_TEXT */, null)
-      : null;
-
-    if (!walker) {
-      // Fallback: replace innerHTML if simple
-      if (slide.innerHTML && slide.innerHTML.includes('$')) {
-        slide.innerHTML = renderMathInText(slide.innerHTML, options);
-      }
-      continue;
-    }
-
-    const textNodes = [];
-    let currentNode = walker.nextNode();
-    while (currentNode) {
-      // Skip script/style/code/pre tags
-      const parentTag = (currentNode.parentNode?.tagName || '').toUpperCase();
-      if (parentTag !== 'SCRIPT' && parentTag !== 'STYLE' && parentTag !== 'PRE' && parentTag !== 'CODE') {
-        if (currentNode.nodeValue && currentNode.nodeValue.includes('$')) {
-          textNodes.push(currentNode);
-        }
-      }
-      currentNode = walker.nextNode();
-    }
+    const textNodes = collectEligibleTextNodes(slide, doc);
 
     for (const node of textNodes) {
-      const renderedHtml = renderMathInText(node.nodeValue, options);
-      if (renderedHtml !== node.nodeValue && node.parentNode) {
-        const tempSpan = document.createElement('span');
-        tempSpan.innerHTML = renderedHtml;
-        while (tempSpan.firstChild) {
-          node.parentNode.insertBefore(tempSpan.firstChild, node);
+      const text = node.nodeValue;
+      const parent = node.parentNode;
+      if (!text || !parent) continue;
+
+      const mathBlocks = extractMath(text);
+      if (mathBlocks.length === 0) continue;
+
+      let lastIndex = 0;
+      for (const block of mathBlocks) {
+        if (block.start > lastIndex) {
+          parent.insertBefore(doc.createTextNode(text.substring(lastIndex, block.start)), node);
         }
-        node.parentNode.removeChild(node);
+
+        const renderedHtml = renderer(block.latex, {
+          displayMode: block.type === 'display'
+        });
+        insertMathFragment(doc, parent, node, renderedHtml);
+
+        lastIndex = block.end;
       }
+
+      if (lastIndex < text.length) {
+        parent.insertBefore(doc.createTextNode(text.substring(lastIndex)), node);
+      }
+
+      parent.removeChild(node);
     }
   }
 }

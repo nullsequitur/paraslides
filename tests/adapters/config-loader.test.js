@@ -9,6 +9,18 @@ import assert from 'node:assert/strict';
 import { loadConfigFromDOM } from '../../src/adapters/parsers/config-loader.js';
 import { createMockElement } from '../fixtures/mock-dom.js';
 
+function captureWarnings(fn) {
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+  try {
+    const result = fn();
+    return { result, warnings };
+  } finally {
+    console.warn = originalWarn;
+  }
+}
+
 describe('Inbound Declarative Config Loader (src/adapters/parsers/config-loader.js)', () => {
   it('returns default config when no config script or attribute is present', () => {
     const deck = createMockElement('main', { id: 'deck' });
@@ -55,6 +67,46 @@ describe('Inbound Declarative Config Loader (src/adapters/parsers/config-loader.
     assert.strictEqual(config.telestrator.fadeDurationMs, 3000);
   });
 
+  it('checks targetElement scope before falling back to document #paraslides-config', () => {
+    const deck = createMockElement('main', { id: 'deck-a' });
+    const scopedScript = createMockElement('script', {
+      attributes: { 'data-paraslides-config': '' },
+      textContent: JSON.stringify({ cursorAutoHide: { delayMs: 1111 } })
+    });
+    deck.appendChild(scopedScript);
+
+    const docScript = createMockElement('script', {
+      id: 'paraslides-config',
+      textContent: JSON.stringify({ cursorAutoHide: { delayMs: 9999 } })
+    });
+    const mockDoc = {
+      getElementById: (id) => (id === 'paraslides-config' ? docScript : null),
+      querySelector: () => docScript
+    };
+
+    const config = loadConfigFromDOM(deck, { document: mockDoc });
+    assert.strictEqual(config.cursorAutoHide.delayMs, 1111);
+  });
+
+  it('ignores #paraslides-config when it is not a <script> tag and warns', () => {
+    const fakeDiv = createMockElement('div', {
+      id: 'paraslides-config',
+      textContent: JSON.stringify({ cursorAutoHide: { delayMs: 500 } })
+    });
+    const deck = createMockElement('main', { id: 'deck' });
+    const mockDoc = {
+      getElementById: (id) => (id === 'paraslides-config' ? fakeDiv : null),
+      querySelector: () => null
+    };
+
+    const { result: config, warnings } = captureWarnings(() =>
+      loadConfigFromDOM(deck, { document: mockDoc })
+    );
+
+    assert.strictEqual(config.cursorAutoHide.delayMs, 2500);
+    assert.ok(warnings.length >= 1);
+  });
+
   it('parses config from data-paraslides-config attribute on target element', () => {
     const deck = createMockElement('main', {
       id: 'deck',
@@ -77,6 +129,56 @@ describe('Inbound Declarative Config Loader (src/adapters/parsers/config-loader.
     assert.strictEqual(config.cursorAutoHide.delayMs, 2500);
   });
 
+  it('rejects non-plain-object JSON (null, array, primitive) with console.warn and returns safe defaults', () => {
+    for (const payload of ['null', '[1, 2, 3]', '"hello"', '42', 'true']) {
+      const scriptEl = createMockElement('script', {
+        id: 'paraslides-config',
+        textContent: payload
+      });
+      const deck = createMockElement('main', {
+        id: 'deck',
+        attributes: { 'data-paraslides-config': payload }
+      });
+      const mockDoc = {
+        getElementById: (id) => (id === 'paraslides-config' ? scriptEl : null),
+        querySelector: () => null
+      };
+
+      const { result: config, warnings } = captureWarnings(() =>
+        loadConfigFromDOM(deck, { document: mockDoc })
+      );
+
+      assert.strictEqual(config.cursorAutoHide.delayMs, 2500);
+      assert.strictEqual(config.laserPointer.size, 16);
+      assert.ok(warnings.length >= 2);
+    }
+  });
+
+  it('warns on schema validation issues while still returning a safe merged config', () => {
+    const scriptEl = createMockElement('script', {
+      id: 'paraslides-config',
+      textContent: JSON.stringify({
+        cursorAutoHide: { delayMs: -500 },
+        laserPointer: { size: -4 },
+        print: { mode: 'invalid-mode' }
+      })
+    });
+    const deck = createMockElement('main', { id: 'deck' });
+    const mockDoc = {
+      getElementById: (id) => (id === 'paraslides-config' ? scriptEl : null),
+      querySelector: () => null
+    };
+
+    const { result: config, warnings } = captureWarnings(() =>
+      loadConfigFromDOM(deck, { document: mockDoc })
+    );
+
+    assert.ok(warnings.length >= 1);
+    assert.strictEqual(config.cursorAutoHide.delayMs, 0);
+    assert.strictEqual(config.laserPointer.size, 1);
+    assert.strictEqual(config.print.mode, 'main');
+  });
+
   it('falls back safely to defaults when script JSON is malformed without crashing', () => {
     const scriptEl = createMockElement('script', {
       id: 'paraslides-config',
@@ -90,10 +192,13 @@ describe('Inbound Declarative Config Loader (src/adapters/parsers/config-loader.
       querySelector: () => null
     };
 
-    const config = loadConfigFromDOM(deck, { document: mockDoc });
+    const { result: config, warnings } = captureWarnings(() =>
+      loadConfigFromDOM(deck, { document: mockDoc })
+    );
 
     assert.strictEqual(config.cursorAutoHide.delayMs, 2500);
     assert.strictEqual(config.laserPointer.size, 16);
+    assert.ok(warnings.length >= 1);
   });
 
   it('allows programmatic overrides to take highest precedence', () => {

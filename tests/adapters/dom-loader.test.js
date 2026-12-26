@@ -10,7 +10,8 @@ import {
   loadDeckFromDOM,
   extractSectionTitle,
   extractPageTitle,
-  extractSlideTitle
+  extractSlideTitle,
+  registerDOMLoader
 } from '../../src/adapters/parsers/dom-loader.js';
 
 import {
@@ -22,10 +23,12 @@ import {
   getYMax,
   getXMax,
   getZMax,
-  isValidCoordinate
+  isBrandedTopology
 } from '../../src/core/model.js';
 
 import { createCommandDispatcher } from '../../src/ports/input.js';
+import { createLoaderRegistry } from '../../src/ports/loader.js';
+import { serializeTopologyToMarkdown } from '../../src/adapters/parsers/markdown.js';
 
 describe('HTML DOM Loader Adapter (src/adapters/parsers/dom-loader.js)', () => {
   describe('Full Standard Deck Hierarchy', () => {
@@ -169,6 +172,142 @@ describe('HTML DOM Loader Adapter (src/adapters/parsers/dom-loader.js)', () => {
       const detour = slideMap.getSlide(1, 1, 1);
       assert.strictEqual(detour.getAttribute('data-has-detour'), null);
       assert.strictEqual(detour.classList.contains('has-detour'), false);
+    });
+  });
+
+  describe('Nested Sections, Nested Articles, Content Extraction & Decoration Options', () => {
+    it('loads #deck embedded inside an outer page <section> without filtering out deck sections', () => {
+      const outerPageSection = createMockElement('section', { id: 'page-wrapper' });
+      const deck = createMockElement('main', { id: 'deck' });
+      // Wrap sections in a div to exercise the querySelectorAll fallback path
+      const innerWrap = createMockElement('div', { className: 'deck-track' });
+      const deckSection = createMockElement('section', {
+        className: 'deck-section',
+        attributes: { 'data-section-title': 'Embedded Section' }
+      });
+      const nestedContentSection = createMockElement('section', { className: 'inner-callout' });
+      const page = createMockElement('div', { className: 'deck-page' });
+      const slide = createMockElement('article', { className: 'slide' });
+
+      slide.appendChild(nestedContentSection);
+      page.appendChild(slide);
+      deckSection.appendChild(page);
+      innerWrap.appendChild(deckSection);
+      deck.appendChild(innerWrap);
+      outerPageSection.appendChild(deck);
+
+      const { topology, slideMap } = loadDeckFromDOM(deck);
+      assert.strictEqual(getYMax(topology), 0);
+      assert.strictEqual(topology.sections[0].title, 'Embedded Section');
+      assert.strictEqual(slideMap.size, 1);
+    });
+
+    it('filters nested <article> elements inside a slide so they are not miscounted as detours', () => {
+      const deck = createMockElement('main', { id: 'deck' });
+      const section = createMockElement('section', { className: 'deck-section' });
+      const page = createMockElement('div', { className: 'deck-page' });
+      // Wrap slides in a div so querySelectorAll fallback runs
+      const slidesWrap = createMockElement('div', { className: 'slides-wrap' });
+      const mainSlide = createMockElement('article', {
+        className: 'slide',
+        attributes: { 'data-slide-title': 'Main Slide' }
+      });
+      const nestedCard = createMockElement('article', { className: 'quote-card', textContent: 'A quote' });
+
+      mainSlide.appendChild(nestedCard);
+      slidesWrap.appendChild(mainSlide);
+      page.appendChild(slidesWrap);
+      section.appendChild(page);
+      deck.appendChild(section);
+
+      const { topology, slideMap } = loadDeckFromDOM(deck);
+      assert.strictEqual(getZMax(topology, 0, 0), 0);
+      assert.strictEqual(slideMap.size, 1);
+      assert.strictEqual(slideMap.getSlide(0, 0, 0), mainSlide);
+    });
+
+    it('extracts optional html and content onto topology page and detour objects for round-trip serialization', () => {
+      const deck = createMockElement('main', { id: 'deck' });
+      const section = createMockElement('section', {
+        className: 'deck-section',
+        attributes: { 'data-section-title': 'Content Section' }
+      });
+      const page = createMockElement('div', { className: 'deck-page' });
+      const mainSlide = createMockElement('article', {
+        className: 'slide',
+        attributes: { 'data-slide-title': 'Main Topic' },
+        textContent: '  Primary slide body text.  '
+      });
+      mainSlide.innerHTML = '<h1>Main Topic</h1><p>Primary slide body text.</p>';
+
+      const detourSlide = createMockElement('article', {
+        className: 'slide',
+        attributes: { 'data-slide-title': 'Backup Proof' },
+        textContent: '  Detour proof content.  '
+      });
+      detourSlide.innerHTML = '<h2>Backup Proof</h2><p>Detour proof content.</p>';
+
+      page.appendChild(mainSlide);
+      page.appendChild(detourSlide);
+      section.appendChild(page);
+      deck.appendChild(section);
+
+      const { topology } = loadDeckFromDOM(deck);
+      const p0 = topology.sections[0].pages[0];
+      assert.strictEqual(p0.content, 'Primary slide body text.');
+      assert.strictEqual(p0.html, '<h1>Main Topic</h1><p>Primary slide body text.</p>');
+      assert.strictEqual(p0.slide.content, 'Primary slide body text.');
+      assert.strictEqual(p0.detours[0].content, 'Detour proof content.');
+      assert.strictEqual(p0.detours[0].html, '<h2>Backup Proof</h2><p>Detour proof content.</p>');
+
+      const md = serializeTopologyToMarkdown(topology);
+      assert.ok(md.includes('Primary slide body text.'));
+      assert.ok(md.includes('Detour proof content.'));
+    });
+
+    it('toggles slide-main vs slide-detour cleanly on re-parse and respects decorate: false', () => {
+      const deck = createMockElement('main', { id: 'deck' });
+      const section = createMockElement('section', { className: 'deck-section' });
+      const page = createMockElement('div', { className: 'deck-page' });
+      // Stale classes intentionally inverted
+      const firstSlide = createMockElement('article', { className: 'slide slide-detour' });
+      const secondSlide = createMockElement('article', {
+        className: 'slide slide-main has-detour',
+        attributes: { 'data-has-detour': 'true' }
+      });
+      page.appendChild(firstSlide);
+      page.appendChild(secondSlide);
+      section.appendChild(page);
+      deck.appendChild(section);
+
+      // decorate: false must leave DOM completely untouched
+      const undecorated = loadDeckFromDOM(deck, { decorate: false });
+      assert.strictEqual(undecorated.slideMap.size, 2);
+      assert.strictEqual(firstSlide.getAttribute('data-track'), null);
+      assert.ok(firstSlide.classList.contains('slide-detour'));
+      assert.ok(secondSlide.classList.contains('slide-main'));
+
+      // decorate: true (default) cleans stale classes and attributes
+      loadDeckFromDOM(deck);
+      assert.ok(firstSlide.classList.contains('slide-main'));
+      assert.strictEqual(firstSlide.classList.contains('slide-detour'), false);
+      assert.ok(firstSlide.classList.contains('has-detour'));
+
+      assert.ok(secondSlide.classList.contains('slide-detour'));
+      assert.strictEqual(secondSlide.classList.contains('slide-main'), false);
+      assert.strictEqual(secondSlide.classList.contains('has-detour'), false);
+      assert.strictEqual(secondSlide.getAttribute('data-has-detour'), null);
+    });
+
+    it('registers DOM loader on DeckLoaderPort via registerDOMLoader', () => {
+      const registry = createLoaderRegistry();
+      registerDOMLoader(registry);
+      assert.strictEqual(registry.has('dom'), true);
+
+      const deck = createStandardMockDeckDOM();
+      const topology = registry.load(deck, 'dom');
+      assert.strictEqual(isBrandedTopology(topology), true);
+      assert.strictEqual(getYMax(topology), 2);
     });
   });
 

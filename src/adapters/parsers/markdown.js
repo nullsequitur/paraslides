@@ -16,15 +16,14 @@
 import { createDeckTopology } from '../../core/model.js';
 import { assertValidTopology, getDefaultSerializerRegistry } from '../../ports/serialization.js';
 
-
 /**
- * Escapes HTML characters for safe text insertion.
+ * Escapes HTML characters for safe text and attribute insertion.
  * @private
  * @param {string} str
  * @returns {string}
  */
 function escapeHTML(str) {
-  return str
+  return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -33,30 +32,299 @@ function escapeHTML(str) {
 }
 
 /**
- * Lightweight inline markdown to HTML converter.
- * Converts:
- * - `code` -> <code>code</code>
- * - **bold** -> <strong>bold</strong>
- * - *italic* -> <em>italic</em>
- * - [text](url) -> <a href="url">text</a>
- * - <kbd>key</kbd> preservation
+ * Validates a Markdown link URL against a safe protocol/path allowlist.
+ * Allows: http:, https:, mailto:, #, ./, ../, and single-leading-slash relative paths (/).
+ * Rejects javascript:, data:, vbscript:, protocol-relative //, and unknown schemes.
  *
  * @private
+ * @param {string} rawUrl
+ * @returns {string|null} Sanitized URL string, or null if disallowed.
+ */
+function sanitizeLinkUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  // Strip whitespace and ASCII control characters when inspecting the scheme
+  // to neutralize obfuscations like "java\tscript:" or "  javascript:".
+  const inspected = trimmed.replace(/[\u0000-\u001F\u007F\s]+/g, '');
+  const lower = inspected.toLowerCase();
+
+  if (
+    lower.startsWith('http://') ||
+    lower.startsWith('https://') ||
+    lower.startsWith('mailto:')
+  ) {
+    // Reject embedded control characters in the final URL
+    if (/[\u0000-\u001F\u007F]/.test(trimmed)) return null;
+    return trimmed;
+  }
+
+  if (
+    trimmed.startsWith('#') ||
+    trimmed.startsWith('./') ||
+    trimmed.startsWith('../') ||
+    (trimmed.startsWith('/') && !trimmed.startsWith('//'))
+  ) {
+    if (/[\u0000-\u001F\u007F]/.test(trimmed)) return null;
+    return trimmed;
+  }
+
+  return null;
+}
+
+/**
+ * Checks whether a line opens a fenced code block (``` or ~~~).
+ *
+ * @private
+ * @param {string} line
+ * @returns {{ char: string, length: number, info: string }|null}
+ */
+function matchOpeningFence(line) {
+  const match = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+  if (!match) return null;
+  const marker = match[1];
+  const char = marker[0];
+  const info = match[2].trim();
+  // CommonMark: backtick fence info strings cannot contain backticks
+  if (char === '`' && info.includes('`')) return null;
+  return { char, length: marker.length, info };
+}
+
+/**
+ * Checks whether a line closes the active fenced code block.
+ *
+ * @private
+ * @param {string} line
+ * @param {{ char: string, length: number }} fence
+ * @returns {boolean}
+ */
+function isClosingFence(line, fence) {
+  const trimmed = line.trim();
+  if (trimmed.length < fence.length) return false;
+  for (let i = 0; i < trimmed.length; i++) {
+    if (trimmed[i] !== fence.char) return false;
+  }
+  return true;
+}
+
+/**
+ * Strips optional leading YAML frontmatter (`--- ... ---`) from Markdown text.
+ * Only strips when line 0 is `---`, a closing `---` follows, and the block contains
+ * valid `key: value` frontmatter lines before slide content.
+ *
+ * @private
+ * @param {string} text
+ * @returns {string}
+ */
+function stripYamlFrontmatter(text) {
+  const lines = text.split(/\r?\n/);
+  if (lines.length < 3 || !/^---\s*$/.test(lines[0])) {
+    return text;
+  }
+
+  let closeIdx = -1;
+  for (let i = 1; i < lines.length; i++) {
+    if (/^---\s*$/.test(lines[i])) {
+      closeIdx = i;
+      break;
+    }
+  }
+
+  if (closeIdx === -1) {
+    return text;
+  }
+
+  const frontmatterLines = lines.slice(1, closeIdx);
+  let hasKeyValue = false;
+  for (const fmLine of frontmatterLines) {
+    const trimmed = fmLine.trim();
+    if (!trimmed) continue;
+    if (/^[A-Za-z0-9_-]+\s*:/.test(fmLine)) {
+      hasKeyValue = true;
+    } else if (/^\s+\S/.test(fmLine) && hasKeyValue) {
+      // Indented continuation or YAML list item under a key
+      continue;
+    } else {
+      // Not valid YAML frontmatter (e.g. slide content between --- delimiters)
+      return text;
+    }
+  }
+
+  if (!hasKeyValue) {
+    return text;
+  }
+
+  return lines.slice(closeIdx + 1).join('\n').trim();
+}
+
+/**
+ * Splits an array of lines on a delimiter line predicate, ignoring lines inside
+ * fenced code blocks (``` or ~~~).
+ *
+ * @private
+ * @param {string[]} lines
+ * @param {(line: string) => boolean} isDelimiter
+ * @returns {string[]} Non-empty trimmed blocks
+ */
+function splitOutsideFences(lines, isDelimiter) {
+  const blocks = [];
+  let current = [];
+  let activeFence = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    if (activeFence) {
+      current.push(line);
+      if (isClosingFence(line, activeFence)) {
+        activeFence = null;
+      }
+      continue;
+    }
+
+    const opened = matchOpeningFence(line);
+    if (opened) {
+      activeFence = opened;
+      current.push(line);
+      continue;
+    }
+
+    if (isDelimiter(line)) {
+      const joined = current.join('\n').trim();
+      if (joined.length > 0) {
+        blocks.push(joined);
+      }
+      current = [];
+    } else {
+      current.push(line);
+    }
+  }
+
+  const remaining = current.join('\n').trim();
+  if (remaining.length > 0) {
+    blocks.push(remaining);
+  }
+
+  return blocks;
+}
+
+/**
+ * Replaces Markdown links `[label](url)` with tokenized safe HTML or neutralized label,
+ * handling balanced parentheses inside URLs (e.g. `javascript:alert(1)` or Wikipedia URLs).
+ *
+ * @private
+ * @param {string} text
+ * @param {(label: string, rawUrl: string) => string} replacer
+ * @returns {string}
+ */
+function replaceMarkdownLinks(text, replacer) {
+  let out = '';
+  let i = 0;
+  const len = text.length;
+
+  while (i < len) {
+    if (text[i] === '[') {
+      const closeBracket = text.indexOf(']', i + 1);
+      if (closeBracket !== -1 && closeBracket + 1 < len && text[closeBracket + 1] === '(') {
+        const label = text.substring(i + 1, closeBracket);
+        // Scan balanced parentheses for the URL
+        let depth = 1;
+        let j = closeBracket + 2;
+        while (j < len && depth > 0) {
+          if (text[j] === '(') {
+            depth++;
+          } else if (text[j] === ')') {
+            depth--;
+          }
+          if (depth > 0) j++;
+        }
+        if (depth === 0) {
+          const rawUrl = text.substring(closeBracket + 2, j);
+          out += replacer(label, rawUrl);
+          i = j + 1;
+          continue;
+        }
+      }
+    }
+    out += text[i];
+    i++;
+  }
+
+  return out;
+}
+
+/**
+ * Applies HTML escaping and inline emphasis (**bold**, *italic*) to plain text
+ * (which may already contain token placeholders).
+ *
+ * @private
+ * @param {string} text
+ * @returns {string}
+ */
+function renderEscapedEmphasis(text) {
+  let out = escapeHTML(text);
+  // Bold
+  out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  // Italic
+  out = out.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
+  return out;
+}
+
+/**
+ * Lightweight inline markdown to HTML converter with XSS protection.
+ * Converts:
+ * - `code` -> <code>code</code> (HTML-escaped, no nested markdown)
+ * - <kbd>key</kbd> -> <kbd>key</kbd> (safe attribute-free inline kbd preserved)
+ * - **bold** -> <strong>bold</strong>
+ * - *italic* -> <em>italic</em>
+ * - [text](url) -> <a href="url">text</a> (allowlisted protocols only; href escaped)
+ *
  * @param {string} text
  * @returns {string}
  */
 export function renderInlineMarkdown(text) {
   if (!text) return '';
 
-  let out = text;
-  // Code spans
-  out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
-  // Bold
-  out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  // Italic
-  out = out.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
-  // Links
-  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+  const tokens = [];
+  let sentinel = '\u0000MDTOK';
+  while (text.includes(sentinel)) {
+    sentinel += '_';
+  }
+
+  const stash = (html) => {
+    const idx = tokens.length;
+    tokens.push(html);
+    return `${sentinel}${idx}\u0000`;
+  };
+
+  let out = String(text);
+
+  // 1. Inline code spans (escaped and isolated from emphasis/links)
+  out = out.replace(/`([^`]+)`/g, (_, code) => stash(`<code>${escapeHTML(code)}</code>`));
+
+  // 2. Preserve safe, attribute-free inline <kbd>...</kbd>
+  out = out.replace(/<kbd>([^<>]*)<\/kbd>/gi, (_, keyText) => stash(`<kbd>${escapeHTML(keyText)}</kbd>`));
+
+  // 3. Links with protocol allowlist and escaped href
+  out = replaceMarkdownLinks(out, (label, rawUrl) => {
+    const safeUrl = sanitizeLinkUrl(rawUrl);
+    const renderedLabel = renderEscapedEmphasis(label);
+    if (!safeUrl) {
+      // Neutralize unsafe protocol links (javascript:, data:, vbscript:, etc.)
+      return stash(renderedLabel);
+    }
+    return stash(`<a href="${escapeHTML(safeUrl)}">${renderedLabel}</a>`);
+  });
+
+  // 4. Escape remaining HTML entities and apply bold/italic
+  out = renderEscapedEmphasis(out);
+
+  // 5. Restore tokens (in reverse order so nested tokens inside links expand cleanly)
+  for (let idx = tokens.length - 1; idx >= 0; idx--) {
+    const placeholder = `${sentinel}${idx}\u0000`;
+    out = out.split(placeholder).join(tokens[idx]);
+  }
 
   return out;
 }
@@ -64,15 +332,19 @@ export function renderInlineMarkdown(text) {
 /**
  * Lightweight block markdown to HTML converter for slide body.
  *
- * @private
  * @param {string} content
+ * @param {object} [options={}]
+ * @param {boolean} [options.allowUnsafeHtml=false] - Opt-in to pass through raw HTML lines.
  * @returns {string}
  */
-export function renderSlideBodyHTML(content) {
-  const lines = content.trim().split(/\r?\n/);
+export function renderSlideBodyHTML(content, options = {}) {
+  const allowUnsafeHtml = Boolean(options && options.allowUnsafeHtml === true);
+  const lines = String(content || '').trim().split(/\r?\n/);
   const htmlParts = [];
   let inList = false;
   let paragraphBuffer = [];
+  let activeFence = null;
+  let codeBuffer = [];
 
   function flushParagraph() {
     if (paragraphBuffer.length > 0) {
@@ -91,8 +363,36 @@ export function renderSlideBodyHTML(content) {
     }
   }
 
+  function flushCodeBlock() {
+    if (activeFence) {
+      htmlParts.push(`<pre><code>${escapeHTML(codeBuffer.join('\n'))}</code></pre>`);
+      activeFence = null;
+      codeBuffer = [];
+    }
+  }
+
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
+    const rawLine = lines[i];
+    const line = rawLine.trim();
+
+    // Fenced code block tracking
+    if (activeFence) {
+      if (isClosingFence(rawLine, activeFence)) {
+        flushCodeBlock();
+      } else {
+        codeBuffer.push(rawLine);
+      }
+      continue;
+    }
+
+    const openedFence = matchOpeningFence(rawLine);
+    if (openedFence) {
+      flushParagraph();
+      flushList();
+      activeFence = openedFence;
+      codeBuffer = [];
+      continue;
+    }
 
     if (!line) {
       flushParagraph();
@@ -148,8 +448,11 @@ export function renderSlideBodyHTML(content) {
       continue;
     }
 
-    // Raw HTML line pass-through (e.g. <div>, <aside>, <kbd>)
-    if (/^<[a-z]+[^>]*>.*<\/[a-z]+>$/i.test(line) || /^<[a-z]+[^>]*\/?>$/i.test(line)) {
+    // Raw HTML line pass-through ONLY when explicitly opted in via allowUnsafeHtml
+    if (
+      allowUnsafeHtml &&
+      (/^<[a-z]+[^>]*>.*<\/[a-z]+>$/i.test(line) || /^<[a-z]+[^>]*\/?>$/i.test(line))
+    ) {
       flushParagraph();
       flushList();
       htmlParts.push(line);
@@ -160,6 +463,7 @@ export function renderSlideBodyHTML(content) {
     paragraphBuffer.push(line);
   }
 
+  flushCodeBlock();
   flushParagraph();
   flushList();
 
@@ -167,15 +471,35 @@ export function renderSlideBodyHTML(content) {
 }
 
 /**
- * Extracts the first heading text from raw slide markdown.
+ * Extracts the first heading text from raw slide markdown, ignoring fenced code blocks.
  *
  * @private
  * @param {string} slideText
  * @returns {string} Heading or empty string
  */
 function extractSlideHeading(slideText) {
-  const match = slideText.match(/^#{1,3}\s+(.+)$/m);
-  return match ? match[1].trim() : '';
+  const lines = String(slideText || '').split(/\r?\n/);
+  let activeFence = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (activeFence) {
+      if (isClosingFence(line, activeFence)) {
+        activeFence = null;
+      }
+      continue;
+    }
+    const opened = matchOpeningFence(line);
+    if (opened) {
+      activeFence = opened;
+      continue;
+    }
+    const match = line.trim().match(/^#{1,3}\s+(.+)$/);
+    if (match) {
+      return match[1].trim();
+    }
+  }
+  return '';
 }
 
 /**
@@ -184,27 +508,49 @@ function extractSlideHeading(slideText) {
  *
  * @private
  * @param {string} markdownText
+ * @param {object} [options={}]
  * @returns {Array<object>} Normalized sections array
  */
-function parseMarkdownStructure(markdownText) {
+function parseMarkdownStructure(markdownText, options = {}) {
   if (typeof markdownText !== 'string') {
     throw new TypeError('Markdown input must be a string.');
   }
 
-  const cleaned = markdownText.trim();
+  const trimmed = markdownText.trim();
+  if (trimmed.length === 0) {
+    throw new RangeError('Markdown input cannot be empty.');
+  }
+
+  const cleaned = stripYamlFrontmatter(trimmed);
   if (cleaned.length === 0) {
     throw new RangeError('Markdown input cannot be empty.');
   }
 
-  // Split into raw section blocks by `# Section Title`
-  // We use a regex that matches `# ` at the beginning of line
+  // Split into raw section blocks by `# Section Title`, ignoring fenced code blocks
   const lines = cleaned.split(/\r?\n/);
   const rawSections = [];
   let currentSectionTitle = null;
   let currentSectionLines = [];
+  let activeFence = null;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+
+    if (activeFence) {
+      currentSectionLines.push(line);
+      if (isClosingFence(line, activeFence)) {
+        activeFence = null;
+      }
+      continue;
+    }
+
+    const opened = matchOpeningFence(line);
+    if (opened) {
+      activeFence = opened;
+      currentSectionLines.push(line);
+      continue;
+    }
+
     const sectionMatch = line.match(/^#\s+(.+)$/);
 
     if (sectionMatch && !line.startsWith('##')) {
@@ -235,21 +581,21 @@ function parseMarkdownStructure(markdownText) {
 
   // Process pages and detours for each section
   const parsedSections = rawSections.map((sec, y) => {
-    // Split section content into pages using `---` delimiter
-    const rawPages = sec.content
-      .split(/(?:^|\n)---\s*(?:\n|$)/)
-      .map((p) => p.trim())
-      .filter((p) => p.length > 0);
+    // Split section content into pages using `---` delimiter (outside fenced code blocks)
+    const rawPages = splitOutsideFences(
+      sec.content.split(/\r?\n/),
+      (line) => /^---\s*$/.test(line)
+    );
 
     // If section had no slides, create a fallback page with the section title
     const effectivePages = rawPages.length > 0 ? rawPages : [`## ${sec.title}`];
 
     const pages = effectivePages.map((pageText, x) => {
-      // Split page into main slide (z=0) and detours (z>=1) using `+++` delimiter
-      const rawSlides = pageText
-        .split(/(?:^|\n)\+\+\+\s*(?:\n|$)/)
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0);
+      // Split page into main slide (z=0) and detours (z>=1) using `+++` delimiter (outside fences)
+      const rawSlides = splitOutsideFences(
+        pageText.split(/\r?\n/),
+        (line) => /^\+\+\+\s*$/.test(line)
+      );
 
       const mainSlideText = rawSlides[0] || '';
       const detourSlideTexts = rawSlides.slice(1);
@@ -265,7 +611,7 @@ function parseMarkdownStructure(markdownText) {
           id: `detour-${y}-${x}-${z}`,
           title: detourTitle,
           content: detourText,
-          html: renderSlideBodyHTML(detourText)
+          html: renderSlideBodyHTML(detourText, options)
         };
       });
 
@@ -277,7 +623,7 @@ function parseMarkdownStructure(markdownText) {
           id: mainSlideId,
           title: mainTitle,
           content: mainSlideText,
-          html: renderSlideBodyHTML(mainSlideText)
+          html: renderSlideBodyHTML(mainSlideText, options)
         },
         detours
       };
@@ -301,7 +647,7 @@ function parseMarkdownStructure(markdownText) {
  * @returns {Readonly<object>} Immutable Deck Topology.
  */
 export function parseMarkdownToTopology(markdownText, options = {}) {
-  const sections = parseMarkdownStructure(markdownText);
+  const sections = parseMarkdownStructure(markdownText, options);
   return createDeckTopology(sections);
 }
 
@@ -314,11 +660,11 @@ export function parseMarkdownToTopology(markdownText, options = {}) {
  * @returns {string} HTML markup string.
  */
 export function parseMarkdownToHTML(markdownText, options = {}) {
-  const sections = parseMarkdownStructure(markdownText);
-  const deckId = options.deckId || 'deck';
+  const sections = parseMarkdownStructure(markdownText, options);
+  const deckId = escapeHTML(options.deckId || 'deck');
 
-  const sectionHtmls = sections.map((sec, y) => {
-    const pageHtmls = sec.pages.map((page, x) => {
+  const sectionHtmls = sections.map((sec) => {
+    const pageHtmls = sec.pages.map((page) => {
       const hasDetours = page.detours && page.detours.length > 0;
       const detourAttr = hasDetours ? ' data-has-detour="true"' : '';
       const detourClass = hasDetours ? ' has-detour' : '';
@@ -357,6 +703,7 @@ ${sectionHtmls.join('\n\n')}
 
 /**
  * Serializes an internal Deck Topology into paraslides Markdown format.
+ * Preserves slide titles when slide content does not already start with a Markdown heading.
  *
  * @param {object} topology - Valid deck topology.
  * @param {object} [options={}] - Serialization options.
@@ -380,9 +727,13 @@ export function serializeTopologyToMarkdown(topology, options = {}) {
 
       // Main Slide (z = 0)
       const mainTitle = page.title || (page.slide && page.slide.title) || `Page ${x + 1}`;
-      const mainContent = (page.slide && page.slide.content) || (page.content) || '';
-      if (mainContent.trim().length > 0) {
-        slideParts.push(mainContent.trim());
+      const mainContent = ((page.slide && page.slide.content) || page.content || '').trim();
+      if (mainContent.length > 0) {
+        if (/^#{1,6}\s+/.test(mainContent)) {
+          slideParts.push(mainContent);
+        } else {
+          slideParts.push(`## ${mainTitle}\n${mainContent}`);
+        }
       } else {
         slideParts.push(`## ${mainTitle}`);
       }
@@ -392,8 +743,16 @@ export function serializeTopologyToMarkdown(topology, options = {}) {
         for (let d = 0; d < page.detours.length; d++) {
           const detour = page.detours[d];
           const detourTitle = detour.title || `Detour ${d + 1}`;
-          const detourContent = detour.content || `## ${detourTitle}`;
-          slideParts.push(`+++\n${detourContent.trim()}`);
+          const detourContent = (detour.content || '').trim();
+          let formattedDetour;
+          if (detourContent.length > 0) {
+            formattedDetour = /^#{1,6}\s+/.test(detourContent)
+              ? detourContent
+              : `## ${detourTitle}\n${detourContent}`;
+          } else {
+            formattedDetour = `## ${detourTitle}`;
+          }
+          slideParts.push(`+++\n${formattedDetour}`);
         }
       }
 
@@ -407,14 +766,26 @@ export function serializeTopologyToMarkdown(topology, options = {}) {
   return markdownParts.join('\n').trim();
 }
 
+/**
+ * Registers the Markdown serializer (`markdown`, `md`) on a SerializationPort registry.
+ *
+ * @param {object} [registry=getDefaultSerializerRegistry()]
+ * @returns {object} The registry instance.
+ */
+export function registerMarkdownSerializer(registry = getDefaultSerializerRegistry()) {
+  registry.register('markdown', serializeTopologyToMarkdown);
+  registry.register('md', serializeTopologyToMarkdown);
+  return registry;
+}
+
 // Automatically register Markdown serializer with the global serialization registry
-const globalRegistry = getDefaultSerializerRegistry();
-globalRegistry.register('markdown', serializeTopologyToMarkdown);
-globalRegistry.register('md', serializeTopologyToMarkdown);
+registerMarkdownSerializer(getDefaultSerializerRegistry());
 
 export default {
   parseMarkdownToTopology,
   parseMarkdownToHTML,
-  serializeTopologyToMarkdown
+  serializeTopologyToMarkdown,
+  renderInlineMarkdown,
+  renderSlideBodyHTML,
+  registerMarkdownSerializer
 };
-
