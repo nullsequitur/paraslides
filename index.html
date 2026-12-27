@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>paraslides — Browser-Native 3D Presentation Engine & Tutorial</title>
+  <meta name="description" content="paraslides — Zero-dependency, browser-native 3D presentation engine with Vim navigation, attached detour sequences, and Albedo color theming.">
+  <meta property="og:title" content="paraslides — Interactive Manual &amp; 3D Presentation Engine">
+  <meta property="og:description" content="Parallel decks for extra slides, parallax depth, and paragliding through 3D slides all at once.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23171723'/%3E%3Crect x='14' y='16' width='26' height='20' rx='4' fill='%23A68CD6'/%3E%3Crect x='24' y='28' width='26' height='20' rx='4' fill='%23EB9874' fill-opacity='0.92'/%3E%3C/svg%3E">
+  <title>paraslides — Browser-Native 3D Presentation Engine &amp; Tutorial</title>
   <link rel="stylesheet" href="./src/styles/paraslides.css">
 </head>
 <body>
@@ -644,7 +649,10 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
         "darkFallback": "albedo-umbra",
         "lightFallback": "albedo-antumbra",
         "persist": true,
-        "allowRemote": false
+        "allowRemote": false,
+        "sources": [
+          { "type": "albedo", "url": "./src/themes/albedo/manifest.json" }
+        ]
       },
       "navigation": {
         "continuousWrap": true,

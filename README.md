@@ -2,6 +2,8 @@
 
 > **paraslides** (*parallel* decks for extra slides, *parallax* depth, and *paragliding* through 3D slides all at once) is a zero-dependency, browser-native, fully modular 3D presentation engine with Vim navigation, attached detour sequences, and Albedo color theming.
 
+**[Live Interactive Manual & Browser Preview &rarr;](https://nullsequitur.github.io/paraslides/)**
+
 ---
 
 ## Key Features
@@ -142,9 +144,17 @@ Configure themes, navigation policies, keybinding presets, and every module decl
 
 > **Note on Remote GitHub Themes:** Runtime fetching from `github:owner/repo` or `https://...` URLs is **opt-in** (`"allowRemote": true`). Local relative CSS/JSON URLs (`./my-theme.css`) and inline `"custom"` token themes always work offline with zero network calls.
 
-### Build-Time Albedo Theme Sync (GitHub Actions)
+### GitHub Pages Deployment & Build-Time Theme Sync
+
+The interactive manual presentation ([`index.html`](./index.html)) deploys automatically as a live static web page via [`.github/workflows/pages.yml`](./.github/workflows/pages.yml).
 
 ```bash
+# Assemble and verify the static GitHub Pages bundle locally into _site/
+npm run build:pages
+
+# Deploy a custom deck file as index.html in _site/
+node scripts/build-pages.mjs --deck ./my-talk.html --out _site
+
 # Fetch latest release of nullsequitur/albedo into src/themes/albedo/
 npm run sync:themes
 
@@ -155,7 +165,9 @@ node scripts/sync-themes.mjs --allow-fallback
 npm run check:themes
 ```
 
-On push to `main` (or manual dispatch), [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) fetches the latest `nullsequitur/albedo` release (falling back cleanly to the bundled snapshot if no release is published yet), runs `npm test`, and deploys the static site to GitHub Pages.
+On push to `main` (or manual `workflow_dispatch`, where you can also override `deck_file`, `albedo_repo`, or `albedo_ref`), [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) syncs the latest `nullsequitur/albedo` release (falling back cleanly to the vendored snapshot if unavailable), runs `npm test`, assembles and verifies `_site/` via `scripts/build-pages.mjs`, and deploys to GitHub Pages.
+
+> **Enabling on GitHub (or a fork):** Go to **Settings &rarr; Pages &rarr; Build and deployment &rarr; Source** and select **GitHub Actions**. Every push to `main` will publish the live interactive manual at `https://<owner>.github.io/<repo>/`.
 
 ---
 
@@ -246,7 +258,7 @@ Run the test suite using Node's native test runner (zero external test dependenc
 npm test
 ```
 
-Includes **498 unit and integration tests** (100% pass rate) across 131 test suites covering:
+Includes **501 unit and integration tests** (100% pass rate) across 132 test suites covering:
 - Pure topology bounds, state machine invariants, extensible config schema, and theme domain math
 - Inbound/Outbound Navigation, Theme, UI Coordinator, DeckLoader, and Serialization ports
 - Modular input presets, sequence buffer, hash router, and extension advisory
