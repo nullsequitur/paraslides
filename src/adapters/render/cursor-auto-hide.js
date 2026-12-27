@@ -73,12 +73,17 @@ export function injectCursorAutoHideStyles(doc = (typeof document !== 'undefined
  */
 export function attachCursorAutoHide(targetElement, options = {}) {
   const doc = options.document
+    || options.documentRef
     || (targetElement && targetElement.ownerDocument)
     || (typeof document !== 'undefined' ? document : null);
+  const win = options.window || options.windowRef || (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
 
   const element = targetElement || (doc && doc.body) || null;
-  const delayMs = typeof options.delayMs === 'number' ? Math.max(0, options.delayMs) : 2500;
+  const delayMs = typeof options.delayMs === 'number' && Number.isFinite(options.delayMs)
+    ? Math.max(0, options.delayMs)
+    : 2500;
   const fullscreenOnly = Boolean(options.fullscreenOnly);
+  const uiCoordinator = options.uiCoordinator || null;
 
   if (options.injectStyles) {
     injectCursorAutoHideStyles(doc);
@@ -106,7 +111,12 @@ export function attachCursorAutoHide(targetElement, options = {}) {
     }
   }
 
+  function isOverlayBlocking() {
+    return Boolean(uiCoordinator && typeof uiCoordinator.isOverlayOpen === 'function' && uiCoordinator.isOverlayOpen());
+  }
+
   function shouldHide() {
+    if (isOverlayBlocking()) return false;
     if (!fullscreenOnly) return true;
     return isFullscreen(doc);
   }
@@ -126,17 +136,22 @@ export function attachCursorAutoHide(targetElement, options = {}) {
   }
 
   function resetTimer() {
-    if (fullscreenOnly && !isFullscreen(doc)) {
+    if (!shouldHide()) {
       clearTimer();
       return;
     }
     clearTimer();
-    if (delayMs > 0) {
-      timerId = setTimeout(onInactivityTimeout, delayMs);
+    timerId = setTimeout(onInactivityTimeout, delayMs);
+    if (timerId && typeof timerId.unref === 'function') {
+      timerId.unref();
     }
   }
 
-  function handleActivity() {
+  function handleActivity(event) {
+    // Ignore touch-only pointer events so touch taps don't disturb pointer auto-hide state
+    if (event && event.pointerType === 'touch') {
+      return;
+    }
     if (fullscreenOnly && !isFullscreen(doc)) {
       if (isHidden) setCursorHidden(false);
       return;
@@ -158,8 +173,12 @@ export function attachCursorAutoHide(targetElement, options = {}) {
     }
   }
 
-  // Bind activity listeners on document only (falling back to element if doc unavailable)
-  const eventTypes = ['pointermove', 'mousemove', 'pointerdown', 'keydown'];
+  // Bind single pointer movement event (prefer pointermove, fallback to mousemove) + pointerdown + keydown
+  const preferPointerMove = !win
+    || 'PointerEvent' in win
+    || 'onpointermove' in win
+    || !('onmousemove' in win);
+  const eventTypes = [preferPointerMove ? 'pointermove' : 'mousemove', 'pointerdown', 'keydown'];
   const listenerTarget = (doc && typeof doc.addEventListener === 'function') ? doc : element;
 
   if (listenerTarget && typeof listenerTarget.addEventListener === 'function') {
@@ -172,6 +191,20 @@ export function attachCursorAutoHide(targetElement, options = {}) {
     for (const fsEvt of FULLSCREEN_CHANGE_EVENTS) {
       doc.addEventListener(fsEvt, handleFullscreenChange);
     }
+  }
+
+  // Never hide cursor while a modal overlay (Menu / Map) is open
+  let unsubscribeUI = null;
+  if (uiCoordinator && typeof uiCoordinator.subscribe === 'function') {
+    unsubscribeUI = uiCoordinator.subscribe((snapshot) => {
+      if (!snapshot) return;
+      if (snapshot.activeOverlay) {
+        clearTimer();
+        setCursorHidden(false);
+      } else if (shouldHide()) {
+        resetTimer();
+      }
+    });
   }
 
   // Initial schedule
@@ -193,6 +226,11 @@ export function attachCursorAutoHide(targetElement, options = {}) {
       for (const fsEvt of FULLSCREEN_CHANGE_EVENTS) {
         doc.removeEventListener(fsEvt, handleFullscreenChange);
       }
+    }
+
+    if (unsubscribeUI) {
+      unsubscribeUI();
+      unsubscribeUI = null;
     }
   };
 

@@ -75,7 +75,7 @@ describe('Core & Ports Bug Fixes & Extensibility Regressions', () => {
       customPlugin: { foo: 'bar' }
     });
     assert.strictEqual(merged.cursorAutoHide.delayMs, 2500);
-    assert.strictEqual(merged.laserPointer.size, 16);
+    assert.strictEqual(merged.laserPointer.size, 9);
     assert.strictEqual(merged.navigation.continuousWrap, false);
     assert.strictEqual(merged.navigation.countTimeoutMs, 750);
     assert.strictEqual(merged.navigation.verticalMemory, 'sectionMemory');
@@ -148,6 +148,18 @@ describe('Core & Ports Bug Fixes & Extensibility Regressions', () => {
     const resetRes = processCommand(singleDetourDeck, ds, COMMAND_RESET_DETOUR_MEMORY);
     assert.strictEqual(resetRes.state.lastZ[0][0], 1);
 
+    // RESET_DETOUR_MEMORY with { all: true } in DETOUR_MODE also jumps back to z = 1
+    const multiDetour = createDeckTopology({
+      sections: [{ pages: [{ id: 'p0', detours: [{ id: 'd1' }, { id: 'd2' }] }] }]
+    });
+    let ms = createInitialState(multiDetour);
+    ms = processCommand(multiDetour, ms, COMMAND_ENTER_DETOUR).state;
+    ms = processCommand(multiDetour, ms, COMMAND_MOVE_RIGHT).state;
+    assert.strictEqual(ms.z, 2);
+    const resetAllRes = processCommand(multiDetour, ms, { type: COMMAND_RESET_DETOUR_MEMORY, all: true });
+    assert.strictEqual(resetAllRes.state.z, 1);
+    assert.strictEqual(resetAllRes.state.lastZ[0][0], 1);
+
     // Feedback cannot overwrite core coordinates in buildStatePayload
     const safePayload = buildStatePayload(topology, s0, { y: 999, mode: 'HACKED' });
     assert.strictEqual(safePayload.y, 0);
@@ -170,10 +182,17 @@ describe('Core & Ports Bug Fixes & Extensibility Regressions', () => {
     const badState = { y: 99, x: 0, z: 0, mode: MODE_MAIN, lastX: [0, 0, 0], lastZ: [[1, 1], [1, 1, 1], [1]] };
     assert.throws(() => createCommandDispatcher(topology, badState), RangeError);
 
-    // Custom command registration
+    // Empty options object `{}` is treated as options bag, not invalid initialState
+    const emptyOptsDispatcher = createCommandDispatcher(topology, {});
+    assert.strictEqual(emptyOptsDispatcher.getState().y, 0);
+
+    // Custom command registration + invalid state rejection
     dispatcher.registerCommand('CUSTOM_PING', (_top, state) => ({ state, feedback: { pinged: true } }));
     const pingRes = dispatcher.dispatch('CUSTOM_PING');
     assert.strictEqual(pingRes.feedback.pinged, true);
+
+    dispatcher.registerCommand('CUSTOM_BAD_STATE', (_top, state) => ({ state: { ...state, y: 999 } }));
+    assert.throws(() => dispatcher.dispatch('CUSTOM_BAD_STATE'), RangeError);
 
     // Subscriber error isolation & FIFO re-entrancy
     const received = [];

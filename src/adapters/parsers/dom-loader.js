@@ -103,13 +103,17 @@ function resolveRootElement(input) {
     }
   }
 
-  // Case 3: Document node (nodeType === 9 or querySelector without tagName)
-  if (target && (target.nodeType === 9 || (!target.tagName && typeof target.querySelector === 'function'))) {
+  // Case 3: Document (nodeType === 9) or DocumentFragment (nodeType === 11)
+  if (target && (target.nodeType === 9 || target.nodeType === 11 || (!target.tagName && typeof target.querySelector === 'function'))) {
     const deckInsideDoc = target.querySelector('#deck') || target.querySelector('.deck') || target.body;
-    if (!deckInsideDoc) {
+    if (deckInsideDoc) {
+      target = deckInsideDoc;
+    } else if (target.nodeType === 11 && target.querySelector('.deck-section, section')) {
+      // Allow DocumentFragment directly containing <section class="deck-section"> elements
+      return target;
+    } else {
       throw new TypeError('Deck root element (#deck) not found in the provided document.');
     }
-    target = deckInsideDoc;
   }
 
   // Case 4: Element passed that wraps or contains #deck inside
@@ -192,8 +196,10 @@ function findPageElements(sectionEl) {
   if (typeof sectionEl.querySelectorAll === 'function') {
     const queried = Array.from(sectionEl.querySelectorAll('.deck-page'));
     return queried.filter((el) => {
-      const closestSection = el.closest ? el.closest('.deck-section, section') : null;
-      return closestSection === sectionEl || !closestSection;
+      const parentSection = el.parentElement
+        ? el.parentElement.closest?.('.deck-section, section')
+        : (el.closest ? el.closest('.deck-section, section') : null);
+      return parentSection === sectionEl || !parentSection;
     });
   }
 
@@ -395,11 +401,14 @@ export function loadDeckFromDOM(rootElement, options = {}) {
   const allSlideEntries = [];
   const sectionElements = [];
   const pageElements = new Map();
+  const pendingDecorations = [];
 
   sectionEls.forEach((sectionEl, y) => {
     sectionElements[y] = sectionEl;
     if (decorate) {
-      sectionEl.setAttribute?.('data-y', String(y));
+      pendingDecorations.push(() => {
+        sectionEl.setAttribute?.('data-y', String(y));
+      });
     }
 
     const sectionId = sectionEl.getAttribute?.('id') || `section-${y}`;
@@ -415,8 +424,10 @@ export function loadDeckFromDOM(rootElement, options = {}) {
     pageEls.forEach((pageEl, x) => {
       pageElements.set(`${y}:${x}`, pageEl);
       if (decorate) {
-        pageEl.setAttribute?.('data-y', String(y));
-        pageEl.setAttribute?.('data-x', String(x));
+        pendingDecorations.push(() => {
+          pageEl.setAttribute?.('data-y', String(y));
+          pageEl.setAttribute?.('data-x', String(x));
+        });
       }
 
       const pageId = pageEl.getAttribute?.('id') || `page-${y}-${x}`;
@@ -429,23 +440,25 @@ export function loadDeckFromDOM(rootElement, options = {}) {
       const pageTitle = extractPageTitle(pageEl, mainSlideEl, y, x);
       const detourSlideEls = slideEls.slice(1);
 
-      // Decorate primary slide (z = 0, Main Track) cleanly without stale detour classes
+      // Defer DOM decoration until full deck topology validation succeeds
       if (decorate) {
-        mainSlideEl.setAttribute?.('data-y', String(y));
-        mainSlideEl.setAttribute?.('data-x', String(x));
-        mainSlideEl.setAttribute?.('data-z', '0');
-        mainSlideEl.setAttribute?.('data-track', 'main');
-        if (mainSlideEl.classList) {
-          mainSlideEl.classList.add('slide', 'slide-main');
-          mainSlideEl.classList.remove('slide-detour');
-        }
-        if (detourSlideEls.length > 0) {
-          mainSlideEl.setAttribute?.('data-has-detour', 'true');
-          mainSlideEl.classList?.add('has-detour');
-        } else {
-          mainSlideEl.removeAttribute?.('data-has-detour');
-          mainSlideEl.classList?.remove('has-detour');
-        }
+        pendingDecorations.push(() => {
+          mainSlideEl.setAttribute?.('data-y', String(y));
+          mainSlideEl.setAttribute?.('data-x', String(x));
+          mainSlideEl.setAttribute?.('data-z', '0');
+          mainSlideEl.setAttribute?.('data-track', 'main');
+          if (mainSlideEl.classList) {
+            mainSlideEl.classList.add('slide', 'slide-main');
+            mainSlideEl.classList.remove('slide-detour');
+          }
+          if (detourSlideEls.length > 0) {
+            mainSlideEl.setAttribute?.('data-has-detour', 'true');
+            mainSlideEl.classList?.add('has-detour');
+          } else {
+            mainSlideEl.removeAttribute?.('data-has-detour');
+            mainSlideEl.classList?.remove('has-detour');
+          }
+        });
       }
 
       const mainSlideId = mainSlideEl.getAttribute?.('id') || `${pageId}-main`;
@@ -470,15 +483,17 @@ export function loadDeckFromDOM(rootElement, options = {}) {
       detourSlideEls.forEach((detourEl, detourIdx) => {
         const z = detourIdx + 1;
         if (decorate) {
-          detourEl.setAttribute?.('data-y', String(y));
-          detourEl.setAttribute?.('data-x', String(x));
-          detourEl.setAttribute?.('data-z', String(z));
-          detourEl.setAttribute?.('data-track', 'detour');
-          detourEl.removeAttribute?.('data-has-detour');
-          if (detourEl.classList) {
-            detourEl.classList.add('slide', 'slide-detour');
-            detourEl.classList.remove('slide-main', 'has-detour');
-          }
+          pendingDecorations.push(() => {
+            detourEl.setAttribute?.('data-y', String(y));
+            detourEl.setAttribute?.('data-x', String(x));
+            detourEl.setAttribute?.('data-z', String(z));
+            detourEl.setAttribute?.('data-track', 'detour');
+            detourEl.removeAttribute?.('data-has-detour');
+            if (detourEl.classList) {
+              detourEl.classList.add('slide', 'slide-detour');
+              detourEl.classList.remove('slide-main', 'has-detour');
+            }
+          });
         }
 
         const detourId = detourEl.getAttribute?.('id') || `detour-${y}-${x}-${z}`;
@@ -535,6 +550,11 @@ export function loadDeckFromDOM(rootElement, options = {}) {
 
   // Construct pure immutable Deck Topology via Core Domain
   const topology = createDeckTopology(sectionObjects);
+
+  // Apply deferred DOM decorations atomically only after full validation succeeds
+  for (const applyDecoration of pendingDecorations) {
+    applyDecoration();
+  }
 
   // Construct immutable slideMap lookup helper
   const slideMap = Object.freeze({

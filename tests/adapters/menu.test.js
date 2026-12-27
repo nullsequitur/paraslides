@@ -238,6 +238,13 @@ describe('Unified Modular Command/Settings Menu Adapter (src/adapters/render/men
     const solarCard = refreshedCards.find((c) => c.getAttribute('data-theme-id') === 'my-solar');
     assert.strictEqual(solarCard.querySelector('.paraslides-theme-source-badge').textContent, 'custom');
 
+    // Roving keyboard navigation inside Themes panel body (ArrowRight / l moves between theme cards)
+    const themeCards = el.querySelectorAll('.paraslides-theme-card');
+    themeCards[0].focus();
+    mockWindow.dispatchEvent({ type: 'keydown', key: 'ArrowRight', preventDefault() {}, stopImmediatePropagation() {} });
+    assert.strictEqual(mockDoc.activeElement, themeCards[1]);
+    assert.strictEqual(el.querySelector('.paraslides-menu-body').getAttribute('data-active-panel'), 'themes');
+
     menu.destroy();
   });
 
@@ -333,25 +340,41 @@ describe('Unified Modular Command/Settings Menu Adapter (src/adapters/render/men
     const actionButtons = el.querySelectorAll('.paraslides-action-btn');
     const findCmdBtn = (cmd) => actionButtons.find((b) => b.getAttribute('data-command') === cmd);
 
+    // Verify no duplicate shortcut text in action labels
+    const mapBtn = findCmdBtn(COMMAND_TOGGLE_MAP);
+    assert.strictEqual(mapBtn.querySelector('.paraslides-action-label').textContent, 'Overview Map');
+    assert.strictEqual(mapBtn.querySelector('.paraslides-action-key').textContent, 'm');
+
     findCmdBtn(COMMAND_TOGGLE_HUD).click();
+    assert.strictEqual(menu.isOpen(), true);
     findCmdBtn(COMMAND_TOGGLE_ORB).click();
-    findCmdBtn(COMMAND_TOGGLE_LASER).click();
-    findCmdBtn(COMMAND_TOGGLE_TELESTRATOR).click();
     findCmdBtn(COMMAND_CLEAR_TELESTRATOR).click();
-    findCmdBtn(COMMAND_TOGGLE_FULLSCREEN).click();
-    findCmdBtn(COMMAND_TOGGLE_MAP).click();
+
+    // Visual/tool actions auto-close menu so presenter immediately sees the slide/tool
+    findCmdBtn(COMMAND_TOGGLE_LASER).click();
+    assert.strictEqual(menu.isOpen(), false);
+
+    menu.open('actions');
+    el.querySelectorAll('.paraslides-action-btn').find((b) => b.getAttribute('data-command') === COMMAND_TOGGLE_TELESTRATOR).click();
+    assert.strictEqual(menu.isOpen(), false);
+
+    menu.open('actions');
+    el.querySelectorAll('.paraslides-action-btn').find((b) => b.getAttribute('data-command') === COMMAND_TOGGLE_FULLSCREEN).click();
+    assert.strictEqual(menu.isOpen(), false);
+
+    menu.open('actions');
+    el.querySelectorAll('.paraslides-action-btn').find((b) => b.getAttribute('data-command') === COMMAND_TOGGLE_MAP).click();
+    assert.strictEqual(menu.isOpen(), false);
 
     assert.deepStrictEqual(dispatched, [
       COMMAND_TOGGLE_HUD,
       COMMAND_TOGGLE_ORB,
+      COMMAND_CLEAR_TELESTRATOR,
       COMMAND_TOGGLE_LASER,
       COMMAND_TOGGLE_TELESTRATOR,
-      COMMAND_CLEAR_TELESTRATOR,
       COMMAND_TOGGLE_FULLSCREEN,
       COMMAND_TOGGLE_MAP
     ]);
-    // Overview Map closes menu first
-    assert.strictEqual(menu.isOpen(), false);
 
     // Reopen and test print mode buttons
     menu.open('actions');
@@ -366,6 +389,23 @@ describe('Unified Modular Command/Settings Menu Adapter (src/adapters/render/men
     printTrigger.click();
     assert.strictEqual(printed, true);
     assert.strictEqual(menu.isOpen(), false);
+
+    // Toggle menu closed with 'M' and ':' shortcuts
+    menu.open('themes');
+    mockWindow.dispatchEvent({ type: 'keydown', key: 'M', preventDefault() {}, stopImmediatePropagation() {} });
+    assert.strictEqual(menu.isOpen(), false);
+
+    menu.open('themes');
+    mockWindow.dispatchEvent({ type: 'keydown', key: ':', preventDefault() {}, stopImmediatePropagation() {} });
+    assert.strictEqual(menu.isOpen(), false);
+
+    // Roving keyboard navigation inside Actions panel body
+    menu.open('actions');
+    const actionBtns = el.querySelectorAll('.paraslides-action-btn');
+    actionBtns[0].focus();
+    mockWindow.dispatchEvent({ type: 'keydown', key: 'ArrowRight', preventDefault() {}, stopImmediatePropagation() {} });
+    assert.strictEqual(mockDoc.activeElement, actionBtns[1]);
+    assert.strictEqual(el.querySelector('.paraslides-menu-body').getAttribute('data-active-panel'), 'actions');
 
     menu.destroy();
   });

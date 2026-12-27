@@ -110,6 +110,8 @@ const DEFAULT_PRESET_NAMES = Object.freeze(['vim', 'arrows', 'chrome', 'presente
  * @param {boolean} [replaceBindings=false] - If true, skips presets and uses only `overrides`.
  * @returns {Readonly<Record<string, string>>} Frozen composed keybinding dictionary.
  */
+const DANGEROUS_BINDING_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 export function composeKeyBindings(presets = DEFAULT_PRESET_NAMES, overrides = null, replaceBindings = false) {
   const result = {};
 
@@ -121,13 +123,18 @@ export function composeKeyBindings(presets = DEFAULT_PRESET_NAMES, overrides = n
           Object.assign(result, KEY_BINDING_PRESETS[entry]);
         }
       } else if (entry && typeof entry === 'object') {
-        Object.assign(result, entry);
+        for (const [k, v] of Object.entries(entry)) {
+          if (!DANGEROUS_BINDING_KEYS.has(k)) {
+            result[k] = v;
+          }
+        }
       }
     }
   }
 
   if (overrides && typeof overrides === 'object') {
     for (const [key, value] of Object.entries(overrides)) {
+      if (DANGEROUS_BINDING_KEYS.has(key)) continue;
       if (value === null || value === undefined || value === false) {
         delete result[key];
       } else {
@@ -183,12 +190,47 @@ function isMapOverlayOpen(target) {
     || (target && target.ownerDocument)
     || (typeof document !== 'undefined' ? document : null);
   if (doc && typeof doc.querySelector === 'function') {
-    const map = doc.querySelector('#paraslides-map, .paraslides-map-overlay');
-    if (map) {
-      return Boolean(map.classList?.contains?.('is-open') || map.getAttribute?.('data-open') === 'true');
+    const overlay = doc.querySelector('#paraslides-map, .paraslides-map-overlay, #paraslides-menu');
+    if (overlay && (overlay.classList?.contains?.('is-open') || overlay.getAttribute?.('data-open') === 'true')) {
+      return true;
+    }
+    const menu = doc.querySelector('#paraslides-menu');
+    if (menu && (menu.classList?.contains?.('is-open') || menu.getAttribute?.('data-open') === 'true')) {
+      return true;
     }
   }
   return false;
+}
+
+const INTERACTIVE_CONTROL_SELECTOR = 'button, a[href], summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"]';
+
+function isInteractiveControl(element) {
+  if (!element || typeof element !== 'object') return false;
+  const tagName = element.tagName ? String(element.tagName).toUpperCase() : '';
+  if (tagName === 'BUTTON' || tagName === 'SUMMARY') return true;
+  if (tagName === 'A' && typeof element.getAttribute === 'function' && element.getAttribute('href') !== null) {
+    return true;
+  }
+  if (typeof element.getAttribute === 'function') {
+    const role = (element.getAttribute('role') || '').toLowerCase();
+    if (role === 'button' || role === 'link' || role === 'tab' || role === 'menuitem') {
+      return true;
+    }
+  }
+  if (typeof element.closest === 'function') {
+    return Boolean(element.closest(INTERACTIVE_CONTROL_SELECTOR));
+  }
+  return false;
+}
+
+function isFocusedOnInteractiveControl(event, target) {
+  if (isInteractiveControl(event.target)) return true;
+  const activeElement = (target && target.document && target.document.activeElement)
+    || (target && target.ownerDocument && target.ownerDocument.activeElement)
+    || (event.target && event.target.ownerDocument && event.target.ownerDocument.activeElement)
+    || (typeof document !== 'undefined' && document.activeElement)
+    || null;
+  return isInteractiveControl(activeElement);
 }
 
 /**
@@ -339,6 +381,11 @@ export function attachKeyboardAdapter(
       return;
     }
 
+    // Ignore active IME composition events
+    if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
+
     // Ignore events inside editable inputs or contenteditable regions
     if (shouldIgnoreDueToFocus(event, target)) {
       return;
@@ -350,14 +397,21 @@ export function attachKeyboardAdapter(
       return;
     }
 
+    // Let Enter / Space activate focused buttons, links, HUD controls, and presenter orb natively
+    if ((event.key === 'Enter' || event.key === ' ') && isFocusedOnInteractiveControl(event, target)) {
+      return;
+    }
+
     // Ignore chord combinations with Ctrl, Meta, or Alt
     if (event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
 
-    // Allow Shift only for shifted printable keys explicitly registered in resolved bindings
+    // Allow Shift for shifted printable keys in bindings AND for shifted ASCII digits (AZERTY keyboards)
     if (event.shiftKey) {
-      if (!isShiftedPrintableKey(event.key) || !hasOwn(bindings, event.key)) {
+      const isDigit = typeof event.key === 'string' && event.key.length === 1 && event.key >= '0' && event.key <= '9';
+      const allowShiftedDigit = isDigit && (enableCounts || hasOwn(bindings, event.key));
+      if (!allowShiftedDigit && (!isShiftedPrintableKey(event.key) || !hasOwn(bindings, event.key))) {
         return;
       }
     }
@@ -366,6 +420,9 @@ export function attachKeyboardAdapter(
     if (event.key === 'Escape' && seqBuffer.isActive()) {
       if (typeof event.preventDefault === 'function') {
         event.preventDefault();
+      }
+      if (typeof event.stopPropagation === 'function') {
+        event.stopPropagation();
       }
       seqBuffer.reset();
       return;
@@ -377,6 +434,9 @@ export function attachKeyboardAdapter(
         if (typeof event.preventDefault === 'function') {
           event.preventDefault();
         }
+        if (typeof event.stopPropagation === 'function') {
+          event.stopPropagation();
+        }
         seqBuffer.pushDigit(event.key);
         return;
       }
@@ -384,6 +444,9 @@ export function attachKeyboardAdapter(
       if (event.key === '0' && seqBuffer.hasCount()) {
         if (typeof event.preventDefault === 'function') {
           event.preventDefault();
+        }
+        if (typeof event.stopPropagation === 'function') {
+          event.stopPropagation();
         }
         seqBuffer.pushDigit('0');
         return;
@@ -395,6 +458,13 @@ export function attachKeyboardAdapter(
       if (event.key === 'g') {
         if (typeof event.preventDefault === 'function') {
           event.preventDefault();
+        }
+        if (typeof event.stopPropagation === 'function') {
+          event.stopPropagation();
+        }
+        // Ignore auto-repeat so holding 'g' does not trigger 'gg'
+        if (event.repeat) {
+          return;
         }
         if (seqBuffer.getPendingKey() === 'g') {
           const count = enableCounts ? seqBuffer.getCount() : 0;
@@ -427,6 +497,9 @@ export function attachKeyboardAdapter(
       if (typeof event.preventDefault === 'function') {
         event.preventDefault();
       }
+      if (typeof event.stopPropagation === 'function') {
+        event.stopPropagation();
+      }
       const count = enableCounts ? seqBuffer.getCount() : 0;
       seqBuffer.reset();
       let result;
@@ -457,6 +530,16 @@ export function attachKeyboardAdapter(
       }
       seqBuffer.reset();
       return;
+    }
+
+    // Layered Escape precedence: in MAIN mode (z === 0) with no active buffer,
+    // leave Escape unconsumed so fullscreen adapter can exit fullscreen cleanly.
+    if (event.key === 'Escape' && command === COMMAND_EXIT_DETOUR && typeof dispatcher.getState === 'function') {
+      const currentState = dispatcher.getState();
+      if (currentState && currentState.z === 0) {
+        seqBuffer.reset();
+        return;
+      }
     }
 
     if (typeof event.preventDefault === 'function') {

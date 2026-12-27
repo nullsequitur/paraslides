@@ -303,59 +303,33 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
     });
   });
 
-  describe('Locked-Axis Feedback & Pulse Effect', () => {
-    it('triggers .is-locked-pulse on vertical navigation attempt during DETOUR mode', () => {
+  describe('Locked-Axis Quiet No-Op in DETOUR Mode', () => {
+    it('keeps vertical navigation a quiet no-op without disruptive shake/pulse classes during DETOUR mode', () => {
       const deckElement = createStandardMockDeckDOM();
       const { topology } = loadDeckFromDOM(deckElement);
       const dispatcher = createCommandDispatcher(topology);
 
       const hudContainer = createMockElement('aside', { id: 'hud' });
-      const renderer = attachHudRenderer(dispatcher, hudContainer, { pulseDuration: 200 });
+      const renderer = attachHudRenderer(dispatcher, hudContainer);
 
       dispatcher.dispatch('MOVE_DOWN');
       dispatcher.dispatch('MOVE_RIGHT');
       dispatcher.dispatch('ENTER_DETOUR');
 
-      assert.strictEqual(hudContainer.classList.contains('is-locked-pulse'), false);
-      assert.strictEqual(hudContainer.getAttribute('data-locked-attempt'), null);
+      const hintUp = hudContainer.querySelector('.hud-hint-up');
+      const hintDown = hudContainer.querySelector('.hud-hint-down');
+      assert.strictEqual(hintUp.classList.contains('is-disabled'), true);
+      assert.strictEqual(hintDown.classList.contains('is-disabled'), true);
 
       dispatcher.dispatch('MOVE_DOWN');
-
-      assert.ok(hudContainer.classList.contains('is-locked-pulse'));
-      assert.strictEqual(hudContainer.getAttribute('data-locked-attempt'), 'true');
-
-      dispatcher.dispatch('MOVE_RIGHT');
-
       assert.strictEqual(hudContainer.classList.contains('is-locked-pulse'), false);
       assert.strictEqual(hudContainer.getAttribute('data-locked-attempt'), null);
+      assert.strictEqual(hudContainer.getAttribute('data-active-y'), '1');
+      assert.strictEqual(hudContainer.getAttribute('data-active-z'), '1');
 
       dispatcher.dispatch('MOVE_UP');
-
-      assert.ok(hudContainer.classList.contains('is-locked-pulse'));
-      assert.strictEqual(hudContainer.getAttribute('data-locked-attempt'), 'true');
-
-      renderer.destroy();
-    });
-
-    it('clears locked pulse automatically after pulseDuration timeout', async () => {
-      const deckElement = createStandardMockDeckDOM();
-      const { topology } = loadDeckFromDOM(deckElement);
-      const dispatcher = createCommandDispatcher(topology);
-
-      const hudContainer = createMockElement('aside', { id: 'hud' });
-      const renderer = attachHudRenderer(dispatcher, hudContainer, { pulseDuration: 50 });
-
-      dispatcher.dispatch('MOVE_DOWN');
-      dispatcher.dispatch('MOVE_RIGHT');
-      dispatcher.dispatch('ENTER_DETOUR');
-
-      dispatcher.dispatch('MOVE_DOWN');
-      assert.ok(hudContainer.classList.contains('is-locked-pulse'));
-
-      await new Promise((resolve) => setTimeout(resolve, 80));
-
       assert.strictEqual(hudContainer.classList.contains('is-locked-pulse'), false);
-      assert.strictEqual(hudContainer.getAttribute('data-locked-attempt'), null);
+      assert.strictEqual(hudContainer.getAttribute('data-active-y'), '1');
 
       renderer.destroy();
     });
@@ -411,10 +385,10 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       assert.ok(HUD_BASE_STYLES.includes('.hud-coordinates'));
       assert.ok(HUD_BASE_STYLES.includes('.hud-detour-cue'));
       assert.ok(HUD_BASE_STYLES.includes('.hud-radar'));
-      assert.ok(HUD_BASE_STYLES.includes('.is-locked-pulse'));
+      assert.strictEqual(HUD_BASE_STYLES.includes('.is-locked-pulse'), false);
+      assert.strictEqual(HUD_BASE_STYLES.includes('hud-locked-shake'), false);
       assert.ok(HUD_BASE_STYLES.includes('--hud-accent'));
       assert.ok(HUD_BASE_STYLES.includes('--hud-accent-detour'));
-      assert.ok(HUD_BASE_STYLES.includes('--hud-lock-color'));
       assert.ok(HUD_BASE_STYLES.includes('color-mix('));
       assert.ok(HUD_BASE_STYLES.includes('var(--z-dock, 1000)'));
       assert.ok(HUD_BASE_STYLES.includes('prefers-reduced-motion: reduce'));

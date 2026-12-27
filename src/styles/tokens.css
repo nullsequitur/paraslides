@@ -36,14 +36,14 @@
     --dock-gap: 0.85rem;
     --orb-size: 11px;
     --orb-glow-spread: 8px;
-    --laser-size: 16px;
-    --laser-glow: 14px;
-    --telestrator-stroke-width: 3.5px;
+    --laser-size: 9px;
+    --laser-glow: 5px;
+    --telestrator-stroke-width: 3px;
     --telestrator-pointer-size: 14px;
 
-    /* Unified Z-Index Layer Scale */
-    --z-dock: 1000;
+    /* Unified Z-Index Layer Scale (Dock sits above Telestrator so HUD/Orb stay clickable while drawing) */
     --z-telestrator: 1500;
+    --z-dock: 1800;
     --z-map: 2000;
     --z-menu: 2500;
     --z-advisory: 3000;

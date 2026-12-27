@@ -96,6 +96,12 @@ export function isValidStateForTopology(topology, state) {
   if (state.mode !== deriveMode(state.z)) {
     return false;
   }
+  if (
+    state.desiredX !== undefined &&
+    (typeof state.desiredX !== 'number' || !Number.isFinite(state.desiredX) || state.desiredX < 0)
+  ) {
+    return false;
+  }
   const yMax = getYMax(topology);
   if (state.lastX.length !== yMax + 1 || state.lastZ.length !== yMax + 1) {
     return false;
@@ -272,6 +278,9 @@ export function updateCoordinates(currentState, coordsOrY, xOrTopology, targetZP
 
   if (coordsOrY && typeof coordsOrY === 'object') {
     if (coordsOrY.desiredX !== undefined) {
+      if (typeof coordsOrY.desiredX !== 'number' || !Number.isFinite(coordsOrY.desiredX) || coordsOrY.desiredX < 0) {
+        throw new RangeError(`desiredX must be a non-negative finite number, got: ${coordsOrY.desiredX}`);
+      }
       desiredX = coordsOrY.desiredX;
     }
     if (coordsOrY.isStickyEol !== undefined) {

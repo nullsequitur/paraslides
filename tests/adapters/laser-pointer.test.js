@@ -212,6 +212,15 @@ describe('Glowing Laser Spotlight Adapter (src/adapters/render/laser-pointer.js)
     uiCoordinator.setToolActive('telestrator', true, { exclusiveGroup: 'pointer' });
     assert.strictEqual(laser.isEnabled(), false);
 
+    // Re-enable laser and open an overlay -> suspends cursor hiding & laser visibility until closed
+    laser.enable();
+    assert.strictEqual(bodyEl.classList.contains('has-laser-active'), true);
+    uiCoordinator.openOverlay('menu');
+    assert.strictEqual(bodyEl.classList.contains('has-laser-active'), false);
+    assert.strictEqual(bodyEl.querySelector('#laser-spotlight').classList.contains('is-active'), false);
+    uiCoordinator.closeOverlay('menu');
+    assert.strictEqual(bodyEl.classList.contains('has-laser-active'), true);
+
     laser.destroy();
   });
 

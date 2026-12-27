@@ -200,6 +200,7 @@ export function attachPresenterOrb(dispatcher, container, options = {}) {
   }
 
   const doc = options.document
+    || options.documentRef
     || (container && container.ownerDocument)
     || (typeof document !== 'undefined' ? document : null);
   const parent = container || (doc && doc.body) || null;
@@ -268,10 +269,15 @@ export function attachPresenterOrb(dispatcher, container, options = {}) {
       if (isOrbVisible) {
         orbEl.classList?.remove('is-hidden');
         orbEl.removeAttribute?.('data-hidden');
+        orbEl.removeAttribute?.('aria-hidden');
         orbEl.setAttribute?.('tabindex', '0');
       } else {
+        if (doc && doc.activeElement === orbEl && typeof orbEl.blur === 'function') {
+          orbEl.blur();
+        }
         orbEl.classList?.add('is-hidden');
         orbEl.setAttribute?.('data-hidden', 'true');
+        orbEl.setAttribute?.('aria-hidden', 'true');
         orbEl.setAttribute?.('tabindex', '-1');
       }
     }
@@ -359,6 +365,7 @@ export function attachPresenterOrb(dispatcher, container, options = {}) {
   destroy.toggle = () => toggleOrbVisibility();
   destroy.show = () => toggleOrbVisibility(true);
   destroy.hide = () => toggleOrbVisibility(false);
+  destroy.setVisible = (visible) => toggleOrbVisibility(Boolean(visible));
   destroy.isVisible = () => isOrbVisible;
   destroy.getStatus = () => currentStatus;
   destroy.syncOverlap = syncHudOverlap;

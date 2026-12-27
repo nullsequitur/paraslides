@@ -337,5 +337,14 @@ Detour body without markdown heading.
       assert.strictEqual(customReg.has('markdown'), true);
       assert.strictEqual(customReg.has('md'), true);
     });
+
+    it('preserves multi-line pre/code indentation, rejects /\\ redirect URLs, and protects math from emphasis', () => {
+      const md = '# Code\n## Snippet\n```js\nline1\n  line2\nline3\n```\n\n[bad](/\\evil.com) and $a * b * c$';
+      const html = parseMarkdownToHTML(md);
+      assert.ok(html.includes('<pre><code>line1\n  line2\nline3</code></pre>'));
+      assert.ok(!html.includes('href="/\\evil.com"'));
+      assert.ok(html.includes('$a * b * c$'));
+      assert.ok(!html.includes('<em> b </em>'));
+    });
   });
 });

@@ -82,7 +82,8 @@ export const VIEWPORT_BASE_STYLES = `
     transition: transform var(--transition-speed) var(--transition-timing),
                 opacity var(--transition-speed) ease,
                 background-color var(--transition-speed) ease,
-                color var(--transition-speed) ease;
+                color var(--transition-speed) ease,
+                visibility 0s linear var(--transition-speed);
     transform: translateY(calc((var(--y, 0) - var(--active-y, 0)) * 100vh));
     visibility: hidden;
     pointer-events: none;
@@ -92,6 +93,11 @@ export const VIEWPORT_BASE_STYLES = `
   .deck-section[data-active="true"] {
     visibility: visible;
     pointer-events: auto;
+    transition: transform var(--transition-speed) var(--transition-timing),
+                opacity var(--transition-speed) ease,
+                background-color var(--transition-speed) ease,
+                color var(--transition-speed) ease,
+                visibility 0s linear 0s;
   }
 
   .deck-page {
@@ -102,7 +108,8 @@ export const VIEWPORT_BASE_STYLES = `
     height: 100%;
     transform-style: preserve-3d;
     transition: transform var(--transition-speed) var(--transition-timing),
-                opacity var(--transition-speed) ease;
+                opacity var(--transition-speed) ease,
+                visibility 0s linear var(--transition-speed);
     transform: translateX(calc((var(--x, 0) - var(--active-x, 0)) * 100vw));
     visibility: hidden;
     pointer-events: none;
@@ -112,6 +119,9 @@ export const VIEWPORT_BASE_STYLES = `
   .deck-page[data-active="true"] {
     visibility: visible;
     pointer-events: auto;
+    transition: transform var(--transition-speed) var(--transition-timing),
+                opacity var(--transition-speed) ease,
+                visibility 0s linear 0s;
   }
 
   .slide {
@@ -125,6 +135,7 @@ export const VIEWPORT_BASE_STYLES = `
     flex-direction: column;
     justify-content: center;
     align-items: center;
+    overflow-y: auto;
     padding: 4rem 6rem;
     opacity: 0;
     pointer-events: none;
@@ -133,7 +144,7 @@ export const VIEWPORT_BASE_STYLES = `
                 transform var(--transition-speed) var(--transition-timing);
   }
 
-  /* Primary slide styling and mild depth retreat in DETOUR mode */
+  /* Primary slide styling and clean depth retreat in DETOUR mode (zero ghosting) */
   .slide.slide-main {
     transform: translateZ(0) scale(1);
   }
@@ -142,6 +153,7 @@ export const VIEWPORT_BASE_STYLES = `
   .slide.slide-main.is-detour-parent {
     transform: translateZ(-150px) scale(0.95);
     opacity: 0;
+    filter: none;
     pointer-events: none;
   }
 
@@ -223,6 +235,8 @@ function initializeCoordinateMetadata(slideMap) {
         if (!el.hasAttribute?.('data-y')) el.setAttribute?.('data-y', String(slideInfo.y));
         if (!el.hasAttribute?.('data-x')) el.setAttribute?.('data-x', String(slideInfo.x));
         if (!el.hasAttribute?.('data-z')) el.setAttribute?.('data-z', String(slideInfo.z));
+        el.setAttribute?.('aria-hidden', 'true');
+        if ('inert' in el) el.inert = true;
         if (el.style && typeof el.style.setProperty === 'function') {
           el.style.setProperty('--z', String(slideInfo.z));
         }
@@ -392,8 +406,8 @@ export function attachViewportRenderer(dispatcher, rootElement, options = {}) {
     if (nextSection) {
       nextSection.classList?.add('is-active-section');
       nextSection.setAttribute?.('data-active', 'true');
-      previousActiveSection = nextSection;
     }
+    previousActiveSection = nextSection || null;
 
     // 4. Update active Page
     const nextPage = slideMap.getPage ? slideMap.getPage(y, x) : null;
@@ -404,21 +418,25 @@ export function attachViewportRenderer(dispatcher, rootElement, options = {}) {
     if (nextPage) {
       nextPage.classList?.add('is-active-page');
       nextPage.setAttribute?.('data-active', 'true');
-      previousActivePage = nextPage;
     }
+    previousActivePage = nextPage || null;
 
-    // 5. Update active Slide
+    // 5. Update active Slide (prevent hidden sibling slides from capturing focus / AT)
     const nextSlide = getSlideAt(y, x, z);
 
     if (previousActiveSlide && previousActiveSlide !== nextSlide) {
       previousActiveSlide.classList?.remove('is-active');
       previousActiveSlide.removeAttribute?.('data-active');
+      previousActiveSlide.setAttribute?.('aria-hidden', 'true');
+      if ('inert' in previousActiveSlide) previousActiveSlide.inert = true;
     }
     if (nextSlide) {
       nextSlide.classList?.add('is-active');
       nextSlide.setAttribute?.('data-active', 'true');
-      previousActiveSlide = nextSlide;
+      nextSlide.setAttribute?.('aria-hidden', 'false');
+      if ('inert' in nextSlide) nextSlide.inert = false;
     }
+    previousActiveSlide = nextSlide || null;
 
     // 6. Mark parent .slide-main with .is-detour-parent during DETOUR mode
     const nextDetourParent = (mode === 'DETOUR' || z > 0) ? getSlideAt(y, x, 0) : null;

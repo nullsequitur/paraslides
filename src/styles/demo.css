@@ -7,6 +7,7 @@
   .slide-content {
     max-width: var(--content-max-width);
     width: 100%;
+    margin: auto 0;
     text-align: left;
   }
 
@@ -121,32 +122,6 @@
     color: var(--fg-muted);
   }
 
-  /* Detour Context Badge */
-  .badge-detour {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.35rem 0.8rem;
-    border-radius: var(--radius-pill);
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    background-color: color-mix(in srgb, var(--accent-detour) 16%, var(--surface-card));
-    color: var(--accent-detour);
-    border: 1px solid color-mix(in srgb, var(--accent-detour) 42%, var(--border-subtle));
-    margin-bottom: 1.25rem;
-  }
-
-  .badge-detour::before {
-    content: "";
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background-color: var(--accent-detour);
-  }
-
   /* Callout Strip */
   .callout {
     margin-top: 1.5rem;
@@ -219,6 +194,17 @@
     overflow-x: auto;
   }
 
+  .math-formula code,
+  .math-display code,
+  .math-inline code {
+    color: inherit;
+    font-size: inherit;
+  }
+
+  .math-display {
+    display: block;
+  }
+
   /* Keybinding & Reference Tables */
   .key-table,
   .slide table {
@@ -247,5 +233,11 @@
   .key-table td:first-child {
     width: 190px;
     white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card {
+      transition: none;
+    }
   }
 }

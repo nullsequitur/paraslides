@@ -17,6 +17,8 @@
       color-scheme: light;
       --bg-main: #FBFAF7;
       --fg-main: #131420;
+      --bg-detour: #FBFAF7;
+      --fg-detour: #131420;
       --fg-secondary: #2C2F45;
       --fg-muted: #464A65;
       --fg-dim: #5E6176;
@@ -24,10 +26,12 @@
       --accent-detour: #92431C;
       --surface-card: #F6F4F0;
       --surface-panel: #F0EEE9;
+      --surface-hover: #EAE7E0;
       --border-subtle: #C6C2BA;
       --border-muted: #A6A49E;
       --code-bg: #F6F4F0;
       --code-fg: #145E8C;
+      --syntax-type: #0D655C;
       --syntax-math: #94386D;
     }
 
@@ -94,12 +98,12 @@
       page-break-inside: auto !important;
     }
 
-    /* Every printed slide occupies one clean landscape sheet */
+    /* Every printed slide occupies one clean landscape sheet without clipping tall content */
     .slide {
       position: relative !important;
       width: 100vw !important;
       min-height: 100vh !important;
-      height: 100vh !important;
+      height: auto !important;
       opacity: 1 !important;
       visibility: visible !important;
       pointer-events: auto !important;
@@ -109,13 +113,20 @@
       flex-direction: column !important;
       justify-content: center !important;
       align-items: center !important;
-      padding: 3.25rem 4.5rem !important;
+      padding: 2.5rem 4rem !important;
       background: var(--bg-main) !important;
       color: var(--fg-main) !important;
       page-break-after: always !important;
       page-break-inside: avoid !important;
       break-after: page !important;
       break-inside: avoid !important;
+    }
+
+    /* Avoid spurious trailing blank page after the final printed slide */
+    #deck > .deck-section:last-of-type > .deck-page:last-of-type > .slide:last-of-type,
+    #deck > .paraslides-print-appendix > .slide:last-of-type {
+      page-break-after: auto !important;
+      break-after: auto !important;
     }
 
     .slide h1,
@@ -127,6 +138,27 @@
     .slide p,
     .slide li {
       color: var(--fg-secondary) !important;
+    }
+
+    .slide kbd {
+      background: var(--surface-hover) !important;
+      color: var(--fg-main) !important;
+      border: 1px solid var(--border-muted) !important;
+      box-shadow: none !important;
+    }
+
+    .slide pre,
+    .slide code {
+      background: var(--code-bg) !important;
+      color: var(--fg-main) !important;
+      border-color: var(--border-subtle) !important;
+    }
+
+    .slide .card {
+      background: var(--surface-card) !important;
+      color: var(--fg-main) !important;
+      border: 1px solid var(--border-subtle) !important;
+      box-shadow: none !important;
     }
 
     /* Mode: main / main-only omits detour slides */
@@ -147,46 +179,19 @@
       border-left: 4px solid var(--accent-detour) !important;
     }
 
-    /* Mode: appendix places main slides first and detour slides after via flex ordering */
-    #deck[data-print-mode="appendix"] {
-      display: flex !important;
-      flex-direction: column !important;
-    }
-
+    /* Mode: appendix relies on block flow + beforeprint/afterprint DOM grouping (no flex/contents) */
+    #deck[data-print-mode="appendix"],
     #deck[data-print-mode="appendix"] .deck-section,
-    #deck[data-print-mode="appendix"] .deck-page {
-      display: contents !important;
-    }
-
-    #deck[data-print-mode="appendix"] .slide.slide-main {
-      order: 1 !important;
+    #deck[data-print-mode="appendix"] .deck-page,
+    #deck[data-print-mode="appendix"] .paraslides-print-appendix {
+      display: block !important;
+      visibility: visible !important;
     }
 
     #deck[data-print-mode="appendix"] .slide.slide-detour {
-      order: 2 !important;
       display: flex !important;
       visibility: visible !important;
       border-left: 4px solid var(--accent-detour) !important;
-    }
-
-    .slide.slide-detour::before {
-      content: "Detour Appendix";
-      position: absolute;
-      top: 1.75rem;
-      right: 2rem;
-      font-family: var(--font-mono);
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: var(--accent-detour);
-      border: 1px solid var(--accent-detour);
-      padding: 0.2rem 0.55rem;
-      border-radius: var(--radius-sm);
-    }
-
-    #deck[data-print-mode="interleaved"] .slide.slide-detour::before {
-      content: "Detour Slide";
     }
   }
 }

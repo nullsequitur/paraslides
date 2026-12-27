@@ -92,12 +92,12 @@ export const PRINT_BASE_STYLES = `
     page-break-inside: auto !important;
   }
 
-  /* Every slide occupies one full printed page */
+  /* Every slide occupies one full printed page without clipping tall content */
   .slide {
     position: relative !important;
     width: 100vw !important;
     min-height: 100vh !important;
-    height: 100vh !important;
+    height: auto !important;
     box-sizing: border-box !important;
     opacity: 1 !important;
     visibility: visible !important;
@@ -107,13 +107,19 @@ export const PRINT_BASE_STYLES = `
     flex-direction: column !important;
     justify-content: center !important;
     align-items: center !important;
-    padding: 3.5rem 5rem !important;
+    padding: 2.5rem 4rem !important;
     background: #ffffff !important;
     color: #131420 !important;
     page-break-after: always !important;
     page-break-inside: avoid !important;
     break-after: page !important;
     break-inside: avoid !important;
+  }
+
+  #deck > .deck-section:last-of-type > .deck-page:last-of-type > .slide:last-of-type,
+  #deck > .paraslides-print-appendix > .slide:last-of-type {
+    page-break-after: auto !important;
+    break-after: auto !important;
   }
 
   /* Light-paper contrast overrides for typography, code, math, cards, and keys */
@@ -167,18 +173,11 @@ export const PRINT_BASE_STYLES = `
     border-left: 4px solid var(--accent-detour, #9B4922) !important;
   }
 
-  /* Mode: appendix places main track first and detour appendix section at the end */
-  #deck[data-print-mode="appendix"] {
-    display: flex !important;
-    flex-direction: column !important;
-  }
-
-  #deck[data-print-mode="appendix"] .deck-section:not(.paraslides-print-appendix) {
-    order: 1 !important;
-  }
-
+  /* Mode: appendix keeps normal block flow and relies on beforeprint/afterprint DOM grouping */
+  #deck[data-print-mode="appendix"],
+  #deck[data-print-mode="appendix"] .deck-section,
+  #deck[data-print-mode="appendix"] .deck-page,
   #deck[data-print-mode="appendix"] .paraslides-print-appendix {
-    order: 2 !important;
     display: block !important;
     visibility: visible !important;
   }
@@ -187,10 +186,6 @@ export const PRINT_BASE_STYLES = `
     display: flex !important;
     visibility: visible !important;
     border-left: 4px solid var(--accent-detour, #9B4922) !important;
-  }
-
-  #deck[data-print-mode="appendix"] .slide.slide-detour::before {
-    content: "[Appendix · Detour]";
   }
 
   /* Detour indicator badge on print */
@@ -400,12 +395,13 @@ export function attachPrintAdapter(
   let movedDetours = [];
 
   /**
-   * Restores any detour slides moved to the temporary print appendix container.
+   * Restores any detour slides moved to the temporary print appendix container
+   * in reverse order so multi-detour sibling relationships remain intact.
    */
   function restoreAppendixLayout() {
     if (movedDetours.length > 0) {
-      for (const record of movedDetours) {
-        const { node, parent, nextSibling } = record;
+      for (let i = movedDetours.length - 1; i >= 0; i--) {
+        const { node, parent, nextSibling } = movedDetours[i];
         node.removeAttribute?.('data-appendix-slide');
         if (parent) {
           if (typeof parent.insertBefore === 'function' && nextSibling && nextSibling.parentNode === parent) {

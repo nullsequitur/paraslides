@@ -20,17 +20,17 @@ export const LASER_POINTER_BASE_STYLES = `
 @layer paraslides-base {
   #laser-spotlight,
   .paraslides-laser-spotlight {
-    --laser-size: 16px;
-    --laser-glow: 14px;
+    --laser-size: 9px;
+    --laser-glow: 5px;
     position: fixed;
     top: 0;
     left: 0;
-    width: var(--laser-size, 16px);
-    height: var(--laser-size, 16px);
+    width: var(--laser-size, 9px);
+    height: var(--laser-size, 9px);
     border-radius: 50%;
     background-color: var(--laser-current-color, var(--laser-color, var(--accent-main, #A68CD6)));
-    box-shadow: 0 0 var(--laser-glow, 14px) var(--laser-current-color, var(--laser-color, var(--accent-main, #A68CD6))),
-                0 0 calc(var(--laser-glow, 14px) * 1.8) var(--laser-current-color, var(--laser-color, var(--accent-main, #A68CD6)));
+    box-shadow: 0 0 var(--laser-glow, 5px) color-mix(in srgb, var(--laser-current-color, var(--laser-color, var(--accent-main, #A68CD6))) 85%, transparent),
+                0 0 calc(var(--laser-glow, 5px) * 2) color-mix(in srgb, var(--laser-current-color, var(--laser-color, var(--accent-main, #A68CD6))) 45%, transparent);
     pointer-events: none;
     z-index: var(--z-pointer, 4000);
     transform: translate3d(-100px, -100px, 0);
@@ -162,14 +162,15 @@ export function attachLaserPointer(dispatcher, container = null, options = {}) {
   }
 
   const doc = options.document
+    || options.documentRef
     || (container && container.ownerDocument)
     || (typeof document !== 'undefined' ? document : null);
-  const win = options.window || (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
+  const win = options.window || options.windowRef || (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
   const parent = container || (doc && doc.body) || null;
   const uiCoordinator = options.uiCoordinator || null;
 
-  const size = typeof options.size === 'number' ? Math.max(1, options.size) : 16;
-  const glowSpread = typeof options.glowSpread === 'number' ? Math.max(0, options.glowSpread) : 14;
+  const size = typeof options.size === 'number' ? Math.max(1, options.size) : 9;
+  const glowSpread = typeof options.glowSpread === 'number' ? Math.max(0, options.glowSpread) : 5;
   const explicitColor = options.color || null;
 
   if (options.injectStyles) {
@@ -194,20 +195,28 @@ export function attachLaserPointer(dispatcher, container = null, options = {}) {
   }
 
   if (laserEl) {
-    if (size !== 16) setElementStyleProperty(laserEl, '--laser-size', `${size}px`);
-    if (glowSpread !== 14) setElementStyleProperty(laserEl, '--laser-glow', `${glowSpread}px`);
+    if (options.size !== undefined) setElementStyleProperty(laserEl, '--laser-size', `${size}px`);
+    if (options.glowSpread !== undefined) setElementStyleProperty(laserEl, '--laser-glow', `${glowSpread}px`);
     if (explicitColor) setElementStyleProperty(laserEl, '--laser-current-color', explicitColor);
   }
 
   let isLaserActive = false;
+  let isSuspendedByOverlay = false;
+  let lastClientX = null;
+  let lastClientY = null;
 
-  function setLaserActive(active, { fromCoordinator = false } = {}) {
-    const nextState = Boolean(active);
-    if (isLaserActive === nextState) return;
-    isLaserActive = nextState;
-
+  function syncVisualState() {
+    const visible = isLaserActive && !isSuspendedByOverlay;
     if (laserEl) {
-      if (isLaserActive) {
+      if (visible) {
+        if (lastClientX !== null && lastClientY !== null) {
+          const half = size / 2;
+          setElementStyleProperty(
+            laserEl,
+            'transform',
+            `translate3d(${lastClientX - half}px, ${lastClientY - half}px, 0)`
+          );
+        }
         laserEl.classList?.add?.('is-active');
         laserEl.setAttribute?.('data-active', 'true');
       } else {
@@ -218,12 +227,20 @@ export function attachLaserPointer(dispatcher, container = null, options = {}) {
 
     const bodyEl = (doc && doc.body) || (parent && parent.tagName === 'BODY' ? parent : null);
     if (bodyEl) {
-      if (isLaserActive) {
+      if (visible) {
         bodyEl.classList?.add?.('has-laser-active');
       } else {
         bodyEl.classList?.remove?.('has-laser-active');
       }
     }
+  }
+
+  function setLaserActive(active, { fromCoordinator = false } = {}) {
+    const nextState = Boolean(active);
+    if (isLaserActive === nextState) return;
+    isLaserActive = nextState;
+
+    syncVisualState();
 
     if (!fromCoordinator && uiCoordinator && typeof uiCoordinator.setToolActive === 'function') {
       uiCoordinator.setToolActive('laser', isLaserActive, { exclusiveGroup: 'pointer' });
@@ -241,9 +258,12 @@ export function attachLaserPointer(dispatcher, container = null, options = {}) {
   }
 
   function handlePointerMove(e) {
-    if (!isLaserActive || !laserEl || !e) return;
+    if (!e) return;
     const clientX = e.clientX ?? 0;
     const clientY = e.clientY ?? 0;
+    lastClientX = clientX;
+    lastClientY = clientY;
+    if (!isLaserActive || isSuspendedByOverlay || !laserEl) return;
     const half = size / 2;
     setElementStyleProperty(
       laserEl,
@@ -264,12 +284,17 @@ export function attachLaserPointer(dispatcher, container = null, options = {}) {
     moveTarget.addEventListener(moveEventName, handlePointerMove, { passive: true });
   }
 
-  // Subscribe to UI coordinator for mutual exclusion (e.g., Laser Spotlight vs Telestrator)
+  // Subscribe to UI coordinator for mutual exclusion (Laser vs Telestrator) and overlay suspension
   let unsubscribeUI = null;
   if (uiCoordinator && typeof uiCoordinator.subscribe === 'function') {
     unsubscribeUI = uiCoordinator.subscribe((snapshot) => {
-      if (!snapshot || !snapshot.activeTools) return;
-      if (Object.prototype.hasOwnProperty.call(snapshot.activeTools, 'laser')) {
+      if (!snapshot) return;
+      const nextSuspended = Boolean(snapshot.activeOverlay);
+      if (nextSuspended !== isSuspendedByOverlay) {
+        isSuspendedByOverlay = nextSuspended;
+        syncVisualState();
+      }
+      if (snapshot.activeTools && Object.prototype.hasOwnProperty.call(snapshot.activeTools, 'laser')) {
         const coordActive = Boolean(snapshot.activeTools.laser);
         if (coordActive !== isLaserActive) {
           setLaserActive(coordActive, { fromCoordinator: true });

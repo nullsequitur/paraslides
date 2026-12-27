@@ -51,13 +51,30 @@ export function escapeLatexText(str) {
     }
     if (specials.has(ch) && backslashCount % 2 === 0) {
       out += '\\' + ch;
+    } else if (ch === '^' && backslashCount % 2 === 0) {
+      out += '\\^{}';
+    } else if (ch === '~' && backslashCount % 2 === 0) {
+      out += '\\~{}';
     } else {
       out += ch;
     }
     backslashCount = 0;
   }
 
+  // Trailing odd backslash would escape a closing brace in `\section{foo\}`
+  if (backslashCount % 2 === 1) {
+    out = out.slice(0, -1) + '\\textbackslash{}';
+  }
+
   return out;
+}
+
+function hasOddPrecedingBackslashes(text, index) {
+  let count = 0;
+  for (let k = index - 1; k >= 0 && text[k] === '\\'; k--) {
+    count++;
+  }
+  return count % 2 === 1;
 }
 
 /**
@@ -181,7 +198,7 @@ function renderInlineLatex(text) {
 
   while (i < len) {
     let matchedMacro = null;
-    if (text[i] === '\\') {
+    if (text[i] === '\\' && !hasOddPrecedingBackslashes(text, i)) {
       for (const macro of macroMap) {
         if (text.startsWith(macro.prefix, i)) {
           matchedMacro = macro;
@@ -216,26 +233,104 @@ function renderInlineLatex(text) {
 }
 
 /**
- * Parses `\item` and `\item[label]` entries inside an itemize/enumerate body.
+ * Replaces balanced `\begin{envName}...\end{envName}` environments (handling arbitrary nesting).
+ *
+ * @private
+ * @param {string} text
+ * @param {string} envName
+ * @param {(innerBody: string) => string} replacer
+ * @returns {string}
+ */
+function replaceBalancedEnvironment(text, envName, replacer) {
+  const openToken = `\\begin{${envName}}`;
+  const closeToken = `\\end{${envName}}`;
+  let out = '';
+  let pos = 0;
+
+  while (pos < text.length) {
+    const idx = text.indexOf(openToken, pos);
+    if (idx === -1) {
+      out += text.substring(pos);
+      break;
+    }
+    if (hasOddPrecedingBackslashes(text, idx)) {
+      out += text.substring(pos, idx + openToken.length);
+      pos = idx + openToken.length;
+      continue;
+    }
+
+    let depth = 1;
+    let scan = idx + openToken.length;
+    let matchEnd = -1;
+    while (scan < text.length && depth > 0) {
+      const nextOpen = text.indexOf(openToken, scan);
+      const nextClose = text.indexOf(closeToken, scan);
+      if (nextClose === -1) break;
+      if (nextOpen !== -1 && nextOpen < nextClose) {
+        if (!hasOddPrecedingBackslashes(text, nextOpen)) depth++;
+        scan = nextOpen + openToken.length;
+      } else {
+        if (!hasOddPrecedingBackslashes(text, nextClose)) depth--;
+        if (depth === 0) {
+          matchEnd = nextClose;
+          break;
+        }
+        scan = nextClose + closeToken.length;
+      }
+    }
+
+    if (matchEnd === -1) {
+      out += text.substring(pos, idx + openToken.length);
+      pos = idx + openToken.length;
+      continue;
+    }
+
+    out += text.substring(pos, idx);
+    const innerBody = text.substring(idx + openToken.length, matchEnd);
+    out += replacer(innerBody);
+    pos = matchEnd + closeToken.length;
+  }
+
+  return out;
+}
+
+/**
+ * Parses `\item`, `\item<overlay>`, and `\item[label]` entries inside an itemize/enumerate body,
+ * preserving nested sublists cleanly.
  *
  * @private
  * @param {string} listBody
+ * @param {(body: string) => string} [renderNestedListBody]
  * @returns {string}
  */
-function renderListItems(listBody) {
+function renderListItems(listBody, renderNestedListBody = null) {
   const items = [];
-  const itemTokenRegex = /\\item\b/g;
   const positions = [];
+  const tokenRegex = /\\(?:begin\{(itemize|enumerate)\}|end\{(itemize|enumerate)\}|item\b)/g;
+  let nestDepth = 0;
   let m;
 
-  while ((m = itemTokenRegex.exec(listBody)) !== null) {
-    positions.push({ start: m.index, after: m.index + m[0].length });
+  while ((m = tokenRegex.exec(listBody)) !== null) {
+    if (hasOddPrecedingBackslashes(listBody, m.index)) continue;
+    if (m[1]) {
+      nestDepth++;
+    } else if (m[2]) {
+      nestDepth = Math.max(0, nestDepth - 1);
+    } else if (nestDepth === 0) {
+      positions.push({ start: m.index, after: m.index + m[0].length });
+    }
   }
 
   for (let idx = 0; idx < positions.length; idx++) {
     const startAfter = positions[idx].after;
     const end = idx + 1 < positions.length ? positions[idx + 1].start : listBody.length;
     let slice = listBody.substring(startAfter, end);
+
+    // Strip optional Beamer overlay specification `<1->`
+    const overlayMatch = slice.match(/^\s*<[^>]*>/);
+    if (overlayMatch) {
+      slice = slice.substring(overlayMatch[0].length);
+    }
 
     let label = null;
     const leadingTrimmed = slice.trimStart();
@@ -249,12 +344,21 @@ function renderListItems(listBody) {
     }
 
     const bodyText = slice.trim();
+    const hasNestedList = /\\begin\{(itemize|enumerate)\}/.test(bodyText);
+    const renderBody = (txt) => {
+      if (!txt) return '';
+      if (hasNestedList && renderNestedListBody) {
+        return renderNestedListBody(txt);
+      }
+      return renderInlineLatex(txt);
+    };
+
     if (label !== null) {
       const renderedLabel = `<strong>${renderInlineLatex(label)}</strong>`;
-      const renderedBody = bodyText ? ` ${renderInlineLatex(bodyText)}` : '';
+      const renderedBody = bodyText ? ` ${renderBody(bodyText)}` : '';
       items.push(`<li>${renderedLabel}${renderedBody}</li>`);
     } else if (bodyText.length > 0) {
-      items.push(`<li>${renderInlineLatex(bodyText)}</li>`);
+      items.push(`<li>${renderBody(bodyText)}</li>`);
     }
   }
 
@@ -263,7 +367,7 @@ function renderListItems(listBody) {
 
 /**
  * Replaces `\begin{block}{Title}...\end{block}` environments using balanced-brace
- * title extraction and HTML-escaped rendering.
+ * title extraction and recursive block-level rendering.
  *
  * @private
  * @param {string} text
@@ -298,8 +402,11 @@ function replaceBlockEnvironments(text, stash) {
     out += text.substring(pos, idx);
     const title = titleBrace.content;
     const body = text.substring(titleBrace.endIndex + 1, endIdx).trim();
-    const renderedBody = renderInlineLatex(body);
-    const blockHtml = `<div class="card"><h3>${escapeHTML(title)}</h3><p>${renderedBody}</p></div>`;
+    const hasBlockEnv = /\\begin\{(itemize|enumerate|block)\}/.test(body);
+    const renderedBody = hasBlockEnv
+      ? renderLatexBodyHTML(body)
+      : `<p>${renderInlineLatex(body)}</p>`;
+    const blockHtml = `<div class="card"><h3>${escapeHTML(title)}</h3>${renderedBody}</div>`;
     out += `\n\n${stash(blockHtml)}\n\n`;
     pos = endIdx + closeToken.length;
   }
@@ -343,15 +450,27 @@ export function renderLatexBodyHTML(latexBody) {
   // 1. Beamer blocks
   out = replaceBlockEnvironments(out, stashBlock);
 
-  // 2. Itemize environments
-  out = out.replace(/\\begin\{itemize\}([\s\S]*?)\\end\{itemize\}/g, (_, items) => {
-    const liList = renderListItems(items);
+  // 2. Balanced Itemize & Enumerate environments (supports nested lists)
+  const renderNestedItemBody = (nestedRaw) => {
+    let nested = replaceBalancedEnvironment(nestedRaw, 'itemize', (sub) => (
+      `<ul>\n${renderListItems(sub, renderNestedItemBody)}\n</ul>`
+    ));
+    nested = replaceBalancedEnvironment(nested, 'enumerate', (sub) => (
+      `<ol>\n${renderListItems(sub, renderNestedItemBody)}\n</ol>`
+    ));
+    const parts = nested.split(/(<(?:ul|ol)>[\s\S]*?<\/(?:ul|ol)>)/);
+    return parts.map((part) => (
+      /^<(?:ul|ol)>/.test(part) ? part : renderInlineLatex(part.trim())
+    )).filter(Boolean).join('\n');
+  };
+
+  out = replaceBalancedEnvironment(out, 'itemize', (items) => {
+    const liList = renderListItems(items, renderNestedItemBody);
     return `\n\n${stashBlock(`<ul>\n${liList}\n</ul>`)}\n\n`;
   });
 
-  // 3. Enumerate environments
-  out = out.replace(/\\begin\{enumerate\}([\s\S]*?)\\end\{enumerate\}/g, (_, items) => {
-    const liList = renderListItems(items);
+  out = replaceBalancedEnvironment(out, 'enumerate', (items) => {
+    const liList = renderListItems(items, renderNestedItemBody);
     return `\n\n${stashBlock(`<ol>\n${liList}\n</ol>`)}\n\n`;
   });
 
@@ -398,8 +517,18 @@ function extractAndStripFrametitle(rawBody) {
   let match;
 
   while ((match = regex.exec(body)) !== null) {
+    if (hasOddPrecedingBackslashes(body, match.index)) continue;
     let scan = match.index + match[0].length;
     while (scan < body.length && /\s/.test(body[scan])) scan++;
+
+    // Optional overlay specification \frametitle<1>{Title}
+    if (body[scan] === '<') {
+      const closeOverlay = body.indexOf('>', scan + 1);
+      if (closeOverlay !== -1) {
+        scan = closeOverlay + 1;
+        while (scan < body.length && /\s/.test(body[scan])) scan++;
+      }
+    }
 
     // Optional short title \frametitle[Short]{Long}
     if (body[scan] === '[') {
@@ -514,12 +643,22 @@ function parseLatexStructure(latexText) {
       continue;
     }
 
-    // Extract optional frame options [...] and optional frame title {Title}
+    // Extract optional overlay <...>, frame options [...], frame title {Title}, and optional {Subtitle}
     let frameTitle = '';
     let bodyStartIndex = tokenRegex.lastIndex;
     let scanPos = bodyStartIndex;
 
     while (scanPos < envEndIndex && /\s/.test(clean[scanPos])) scanPos++;
+
+    // Optional Beamer overlay spec <1-2>
+    if (clean[scanPos] === '<') {
+      const closeOverlay = clean.indexOf('>', scanPos + 1);
+      if (closeOverlay !== -1 && closeOverlay < envEndIndex) {
+        scanPos = closeOverlay + 1;
+        bodyStartIndex = scanPos;
+        while (scanPos < envEndIndex && /\s/.test(clean[scanPos])) scanPos++;
+      }
+    }
 
     // Optional Beamer frame options, e.g. [fragile], [t], [allowframebreaks]
     if (clean[scanPos] === '[') {
@@ -531,12 +670,21 @@ function parseLatexStructure(latexText) {
       }
     }
 
-    // Optional frame title: \begin{frame}[fragile]{Title} or \begin{frame}{Title}
+    // Optional frame title: \begin{frame}[fragile]{Title} or \begin{frame}{Title}{Subtitle}
     if (clean[scanPos] === '{') {
       const braceResult = extractBraceContent(clean, scanPos);
       if (braceResult && braceResult.endIndex < envEndIndex) {
         frameTitle = braceResult.content.trim();
         bodyStartIndex = braceResult.endIndex + 1;
+        scanPos = bodyStartIndex;
+        while (scanPos < envEndIndex && /\s/.test(clean[scanPos])) scanPos++;
+        // Optional second brace argument {Subtitle}
+        if (clean[scanPos] === '{') {
+          const subtitleResult = extractBraceContent(clean, scanPos);
+          if (subtitleResult && subtitleResult.endIndex < envEndIndex) {
+            bodyStartIndex = subtitleResult.endIndex + 1;
+          }
+        }
       }
     }
 
@@ -620,6 +768,19 @@ export function parseLatexToTopology(latexText, options = {}) {
  * @param {object} [options={}] - Options.
  * @returns {string} Semantic HTML markup.
  */
+function indentLatexHtml(html, indent) {
+  const lines = String(html || '').split('\n');
+  let insidePre = false;
+  return lines.map((line) => {
+    const wasInsidePre = insidePre;
+    const opensPre = /<pre\b[^>]*>/i.test(line);
+    const closesPre = /<\/pre>/i.test(line);
+    if (opensPre && !closesPre) insidePre = true;
+    else if (closesPre) insidePre = false;
+    return wasInsidePre ? line : (indent + line);
+  }).join('\n');
+}
+
 export function parseLatexToHTML(latexText, options = {}) {
   const sections = parseLatexStructure(latexText);
   const deckId = escapeHTML(options.deckId || 'deck');
@@ -633,7 +794,7 @@ export function parseLatexToHTML(latexText, options = {}) {
       const mainSlideHtml = `          <article class="slide slide-main${detourClass}" data-slide-title="${escapeHTML(page.slide.title)}"${detourAttr}>
             <div class="slide-content">
               <h2>${escapeHTML(page.slide.title)}</h2>
-${page.slide.html.split('\n').map((l) => '              ' + l).join('\n')}
+${indentLatexHtml(page.slide.html, '              ')}
             </div>
           </article>`;
 
@@ -642,7 +803,7 @@ ${page.slide.html.split('\n').map((l) => '              ' + l).join('\n')}
         return `          <article class="slide slide-detour" data-slide-title="${escapeHTML(detour.title)}" data-z="${z}">
             <div class="slide-content">
               <h2>${escapeHTML(detour.title)}</h2>
-${detour.html.split('\n').map((l) => '              ' + l).join('\n')}
+${indentLatexHtml(detour.html, '              ')}
             </div>
           </article>`;
       });

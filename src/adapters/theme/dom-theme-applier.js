@@ -16,7 +16,8 @@
 import {
   THEME_AUTO,
   buildThemeCSS,
-  isSafeThemeUrl
+  isSafeThemeUrl,
+  isRemoteThemeUrl
 } from '../../core/theme.js';
 
 export const ACTIVE_THEME_STYLE_ID = 'paraslides-active-theme';
@@ -98,6 +99,7 @@ export function attachThemeApplier(themeManager, options = {}) {
     ? options.storageKey.trim()
     : DEFAULT_THEME_STORAGE_KEY;
   const persist = options.persist !== false;
+  const allowRemote = Boolean(options.allowRemote);
   const storage = options.storage !== undefined
     ? options.storage
     : resolveDefaultStorage(windowRef);
@@ -127,14 +129,22 @@ export function attachThemeApplier(themeManager, options = {}) {
     }
   }
 
-  // 2. Restore persisted theme before subscribing so hydration renders the restored theme
+  // 2. Restore persisted theme before subscribing so hydration renders the restored theme.
+  // Track the stored ID even if it belongs to an async external source not registered yet.
+  let restoredPersistedTheme = false;
+  let deferredPersistedId = null;
   if (persist && storage) {
     const storedId = safeStorageGet(storage, storageKey);
-    if (storedId && (storedId === THEME_AUTO || themeManager.hasTheme?.(storedId))) {
-      try {
-        themeManager.setTheme(storedId);
-      } catch {
-        // Ignore if theme was removed or invalid
+    if (storedId) {
+      if (storedId === THEME_AUTO || themeManager.hasTheme?.(storedId)) {
+        try {
+          themeManager.setTheme(storedId);
+          restoredPersistedTheme = true;
+        } catch {
+          // Ignore if theme was removed or invalid
+        }
+      } else {
+        deferredPersistedId = storedId;
       }
     }
   }
@@ -184,16 +194,18 @@ export function attachThemeApplier(themeManager, options = {}) {
       ? theme.cssUrl.trim()
       : null;
 
-    if (!cssUrl || !isSafeThemeUrl(cssUrl)) {
-      if (injectedLinkEl && injectedLinkEl.parentNode) {
-        injectedLinkEl.parentNode.removeChild(injectedLinkEl);
+    const existingLink = injectedLinkEl
+      || (typeof documentRef.querySelector === 'function' ? documentRef.querySelector(`link[${THEME_LINK_ATTR}]`) : null);
+
+    if (!cssUrl || !isSafeThemeUrl(cssUrl) || (isRemoteThemeUrl(cssUrl) && !allowRemote)) {
+      if (existingLink && existingLink.parentNode) {
+        existingLink.parentNode.removeChild(existingLink);
       }
       injectedLinkEl = null;
       return;
     }
 
-    let linkEl = injectedLinkEl
-      || (typeof documentRef.querySelector === 'function' ? documentRef.querySelector(`link[${THEME_LINK_ATTR}]`) : null);
+    let linkEl = existingLink;
 
     if (!linkEl && typeof documentRef.createElement === 'function') {
       linkEl = documentRef.createElement('link');
@@ -226,11 +238,14 @@ export function attachThemeApplier(themeManager, options = {}) {
     const activeId = snapshot.activeId || (theme ? theme.id : '');
 
     if (targetElement && typeof targetElement.setAttribute === 'function') {
-      if (activeId) {
+      if (theme && activeId) {
         targetElement.setAttribute('data-theme', activeId);
-      }
-      if (theme && theme.mode) {
-        targetElement.setAttribute('data-theme-mode', theme.mode);
+        if (theme.mode) {
+          targetElement.setAttribute('data-theme-mode', theme.mode);
+        }
+      } else if (!theme) {
+        targetElement.removeAttribute?.('data-theme');
+        targetElement.removeAttribute?.('data-theme-mode');
       }
     }
 
@@ -246,7 +261,32 @@ export function attachThemeApplier(themeManager, options = {}) {
     }
   }
 
-  let unsubscribe = themeManager.subscribe(handleThemeSnapshot);
+  function cleanupMediaListener() {
+    if (mediaQueryList) {
+      if (typeof mediaQueryList.removeEventListener === 'function') {
+        mediaQueryList.removeEventListener('change', handleMediaChange);
+      } else if (typeof mediaQueryList.removeListener === 'function') {
+        mediaQueryList.removeListener(handleMediaChange);
+      }
+      mediaQueryList = null;
+    }
+  }
+
+  let unsubscribe;
+  try {
+    unsubscribe = themeManager.subscribe(handleThemeSnapshot);
+  } catch (err) {
+    cleanupMediaListener();
+    if (injectedStyleEl && injectedStyleEl.parentNode && typeof injectedStyleEl.parentNode.removeChild === 'function') {
+      injectedStyleEl.parentNode.removeChild(injectedStyleEl);
+    }
+    injectedStyleEl = null;
+    if (injectedLinkEl && injectedLinkEl.parentNode && typeof injectedLinkEl.parentNode.removeChild === 'function') {
+      injectedLinkEl.parentNode.removeChild(injectedLinkEl);
+    }
+    injectedLinkEl = null;
+    throw err;
+  }
 
   function applyTheme(id) {
     return themeManager.setTheme(id);
@@ -265,14 +305,7 @@ export function attachThemeApplier(themeManager, options = {}) {
       unsubscribe = null;
     }
 
-    if (mediaQueryList) {
-      if (typeof mediaQueryList.removeEventListener === 'function') {
-        mediaQueryList.removeEventListener('change', handleMediaChange);
-      } else if (typeof mediaQueryList.removeListener === 'function') {
-        mediaQueryList.removeListener(handleMediaChange);
-      }
-      mediaQueryList = null;
-    }
+    cleanupMediaListener();
 
     if (injectedStyleEl && injectedStyleEl.parentNode && typeof injectedStyleEl.parentNode.removeChild === 'function') {
       injectedStyleEl.parentNode.removeChild(injectedStyleEl);
@@ -288,7 +321,9 @@ export function attachThemeApplier(themeManager, options = {}) {
   return Object.freeze({
     destroy,
     getCurrentThemeId,
-    applyTheme
+    applyTheme,
+    hasRestoredPersistedTheme: () => restoredPersistedTheme,
+    getDeferredPersistedId: () => deferredPersistedId
   });
 }
 

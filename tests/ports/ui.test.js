@@ -54,4 +54,19 @@ describe('UI & Overlay Coordination Port (src/ports/ui.js)', () => {
     assert.strictEqual(ui.getFlag('hudVisible'), false);
     assert.deepStrictEqual(snapshots, ['hydrate', 'flag:change']);
   });
+
+  it('normalizes trimmed overlay, tool, and flag IDs consistently', () => {
+    const ui = createUICoordinator();
+    assert.strictEqual(ui.toggleOverlay(' menu '), true);
+    assert.strictEqual(ui.isOverlayOpen(' menu '), true);
+    assert.strictEqual(ui.toggleOverlay(' menu '), false);
+    assert.strictEqual(ui.isOverlayOpen('menu'), false);
+
+    assert.strictEqual(ui.toggleTool(' laser '), true);
+    assert.strictEqual(ui.isToolActive(' laser '), true);
+    assert.strictEqual(ui.toggleTool(' laser '), false);
+
+    ui.setFlag(' hudVisible ', true);
+    assert.strictEqual(ui.getFlag('hudVisible'), true);
+  });
 });

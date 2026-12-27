@@ -122,29 +122,90 @@ export function toggleFullscreen(
  *   destroy: () => void
  * } & (() => void)}
  */
+function lockEscapeKey(win) {
+  const nav = (win && win.navigator) || (typeof navigator !== 'undefined' ? navigator : null);
+  if (nav && nav.keyboard && typeof nav.keyboard.lock === 'function') {
+    try {
+      const res = nav.keyboard.lock(['Escape']);
+      if (res && typeof res.catch === 'function') {
+        res.catch(() => {});
+      }
+    } catch {
+      // Ignore unsupported Keyboard Lock API errors (Firefox/Safari)
+    }
+  }
+}
+
+function unlockEscapeKey(win) {
+  const nav = (win && win.navigator) || (typeof navigator !== 'undefined' ? navigator : null);
+  if (nav && nav.keyboard && typeof nav.keyboard.unlock === 'function') {
+    try {
+      nav.keyboard.unlock();
+    } catch {
+      // Ignore unsupported errors
+    }
+  }
+}
+
 export function attachFullscreenAdapter(dispatcher, targetElement, options = {}) {
   if (!dispatcher || typeof dispatcher.subscribe !== 'function') {
     throw new TypeError('Dispatcher must provide a subscribe() function.');
   }
 
   const doc = options.document
+    || options.documentRef
     || (targetElement && targetElement.ownerDocument)
     || (typeof document !== 'undefined' ? document : null);
+  const win = options.window
+    || options.windowRef
+    || (doc && doc.defaultView)
+    || (typeof window !== 'undefined' ? window : null);
+  const uiCoordinator = options.uiCoordinator || null;
 
   const getElement = () => targetElement
     || (doc ? doc.documentElement : null)
     || (typeof document !== 'undefined' ? document.documentElement : null);
 
+  let currentZ = 0;
+
   const unsubscribe = dispatcher.subscribe((event) => {
+    if (typeof event?.z === 'number') {
+      currentZ = event.z;
+    }
     if (event.feedback?.toggleFullscreen || event.toggleFullscreen) {
       toggleFullscreen(getElement(), doc);
     }
   });
 
   const handleFullscreenChange = () => {
-    if (typeof options.onChange === 'function') {
-      options.onChange(isFullscreen(doc));
+    const active = isFullscreen(doc);
+    if (active) {
+      lockEscapeKey(win);
+    } else {
+      unlockEscapeKey(win);
     }
+    if (typeof options.onChange === 'function') {
+      options.onChange(active);
+    }
+  };
+
+  // Layered Escape precedence when Chromium Keyboard Lock intercepts Escape in fullscreen:
+  // 1. Open overlay (menu/map) -> overlay closes and consumes Escape.
+  // 2. DETOUR mode (z > 0) -> vim-keys exits detour and consumes Escape.
+  // 3. MAIN mode with no overlay -> explicitly exit fullscreen here.
+  const handleEscapeKeyDown = (event) => {
+    if (!event || event.key !== 'Escape' || event.defaultPrevented) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (!isFullscreen(doc)) return;
+    if (uiCoordinator && typeof uiCoordinator.isOverlayOpen === 'function' && uiCoordinator.isOverlayOpen()) {
+      return;
+    }
+    const state = typeof dispatcher.getState === 'function' ? dispatcher.getState() : null;
+    const z = state && typeof state.z === 'number' ? state.z : currentZ;
+    if (z > 0) return;
+
+    event.preventDefault?.();
+    exitFullscreen(doc);
   };
 
   if (doc && typeof doc.addEventListener === 'function') {
@@ -153,11 +214,20 @@ export function attachFullscreenAdapter(dispatcher, targetElement, options = {})
     }
   }
 
+  const keyTarget = win || doc;
+  if (keyTarget && typeof keyTarget.addEventListener === 'function') {
+    keyTarget.addEventListener('keydown', handleEscapeKeyDown, false);
+  }
+
   const destroy = function destroy() {
+    unlockEscapeKey(win);
     if (doc && typeof doc.removeEventListener === 'function') {
       for (const fsEvt of FULLSCREEN_CHANGE_EVENTS) {
         doc.removeEventListener(fsEvt, handleFullscreenChange);
       }
+    }
+    if (keyTarget && typeof keyTarget.removeEventListener === 'function') {
+      keyTarget.removeEventListener('keydown', handleEscapeKeyDown, false);
     }
     unsubscribe();
   };

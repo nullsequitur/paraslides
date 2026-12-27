@@ -914,6 +914,9 @@ export function createThemesPanel(options = {}) {
         input.setAttribute?.('type', 'text');
         input.setAttribute?.('placeholder', 'github:owner/repo or https://.../theme.json');
         input.setAttribute?.('aria-label', 'Remote theme source');
+        if (ctx.remoteState?.inputValue) {
+          input.value = ctx.remoteState.inputValue;
+        }
 
         const loadBtn = makeElement(doc, 'button', 'paraslides-theme-remote-btn');
         loadBtn.setAttribute?.('type', 'button');
@@ -922,26 +925,40 @@ export function createThemesPanel(options = {}) {
         const statusEl = makeElement(doc, 'div', 'paraslides-theme-remote-status');
         statusEl.setAttribute?.('role', 'status');
         statusEl.setAttribute?.('aria-live', 'polite');
+        if (ctx.remoteState?.statusText) {
+          statusEl.textContent = ctx.remoteState.statusText;
+          if (ctx.remoteState.statusState) {
+            statusEl.setAttribute?.('data-state', ctx.remoteState.statusState);
+          }
+        }
+
+        const setStatus = (text, state) => {
+          if (ctx.remoteState) {
+            ctx.remoteState.statusText = text;
+            ctx.remoteState.statusState = state;
+          }
+          const liveStatus = panelContainer.querySelector?.('.paraslides-theme-remote-status') || statusEl;
+          liveStatus.textContent = text;
+          liveStatus.setAttribute?.('data-state', state);
+        };
 
         const triggerLoad = async () => {
           const spec = String(input.value || '').trim();
+          if (ctx.remoteState) ctx.remoteState.inputValue = spec;
           if (!spec) {
-            statusEl.textContent = 'Enter a github:owner/repo slug or HTTPS URL.';
-            statusEl.setAttribute?.('data-state', 'error');
+            setStatus('Enter a github:owner/repo slug or HTTPS URL.', 'error');
             return;
           }
-          statusEl.textContent = 'Loading theme...';
-          statusEl.setAttribute?.('data-state', 'loading');
+          setStatus('Loading theme...', 'loading');
           try {
             const loaded = await themeManager.loadSource(spec);
             const count = Array.isArray(loaded) ? loaded.length : (loaded ? 1 : 0);
-            statusEl.textContent = count > 0
-              ? `Loaded ${count} theme${count === 1 ? '' : 's'}.`
-              : 'Theme source loaded.';
-            statusEl.setAttribute?.('data-state', 'success');
+            setStatus(
+              count > 0 ? `Loaded ${count} theme${count === 1 ? '' : 's'}.` : 'Theme source loaded.',
+              'success'
+            );
           } catch (err) {
-            statusEl.textContent = err?.message || 'Failed to load remote theme.';
-            statusEl.setAttribute?.('data-state', 'error');
+            setStatus(err?.message || 'Failed to load remote theme.', 'error');
           }
         };
 
@@ -974,11 +991,11 @@ export function createThemesPanel(options = {}) {
 export function createActionsPanel(options = {}) {
   const QUICK_ACTIONS = [
     { label: 'Overview Map', key: 'm', command: COMMAND_TOGGLE_MAP, closeMenuFirst: true },
-    { label: 'Fullscreen', key: 'f', command: COMMAND_TOGGLE_FULLSCREEN },
+    { label: 'Fullscreen', key: 'f', command: COMMAND_TOGGLE_FULLSCREEN, closeMenuFirst: true },
+    { label: 'Laser Spotlight', key: 'p', command: COMMAND_TOGGLE_LASER, closeMenuFirst: true },
+    { label: 'Telestrator', key: 't', command: COMMAND_TOGGLE_TELESTRATOR, closeMenuFirst: true },
     { label: 'Toggle HUD', key: 'b', command: COMMAND_TOGGLE_HUD },
     { label: 'Toggle Orb', key: 'B', command: COMMAND_TOGGLE_ORB },
-    { label: 'Laser Spotlight', key: 'p', command: COMMAND_TOGGLE_LASER },
-    { label: 'Telestrator', key: 't', command: COMMAND_TOGGLE_TELESTRATOR },
     { label: 'Clear Drawing', key: 'c', command: COMMAND_CLEAR_TELESTRATOR }
   ];
 
@@ -995,7 +1012,10 @@ export function createActionsPanel(options = {}) {
     render(panelContainer, ctx) {
       const doc = ctx.document;
       const dispatcher = ctx.dispatcher;
-      const printAdapter = options.printAdapter || ctx.printAdapter;
+      const printAdapter = options.printAdapter
+        || (typeof options.getPrintAdapter === 'function' ? options.getPrintAdapter() : null)
+        || (typeof ctx.getPrintAdapter === 'function' ? ctx.getPrintAdapter() : null)
+        || ctx.printAdapter;
 
       clearChildren(panelContainer);
 
@@ -1011,7 +1031,7 @@ export function createActionsPanel(options = {}) {
         btn.setAttribute?.('data-command', action.command);
 
         const labelSpan = makeElement(doc, 'span', 'paraslides-action-label');
-        labelSpan.textContent = `${action.label} (${action.key})`;
+        labelSpan.textContent = action.label;
         btn.appendChild(labelSpan);
 
         const keySpan = makeElement(doc, 'span', 'paraslides-action-key');
@@ -1030,14 +1050,18 @@ export function createActionsPanel(options = {}) {
 
       panelContainer.appendChild(grid);
 
-      // Optional Print Mode Selector when printAdapter is provided
+      // Optional Print Mode Segmented Control + Separate Print Action Button
       if (printAdapter && typeof printAdapter.setPrintMode === 'function') {
         const printSection = makeElement(doc, 'div', 'paraslides-print-section');
         const printHeading = makeElement(doc, 'h3', 'paraslides-actions-section-title');
         printHeading.textContent = 'Print / PDF Export Mode';
         printSection.appendChild(printHeading);
 
+        const controlsRow = makeElement(doc, 'div', 'paraslides-print-controls');
         const modesRow = makeElement(doc, 'div', 'paraslides-print-modes');
+        modesRow.setAttribute?.('role', 'group');
+        modesRow.setAttribute?.('aria-label', 'Print layout mode');
+
         const currentMode = typeof printAdapter.getPrintMode === 'function'
           ? printAdapter.getPrintMode()
           : 'interleaved';
@@ -1063,18 +1087,20 @@ export function createActionsPanel(options = {}) {
           modesRow.appendChild(modeBtn);
         }
 
+        controlsRow.appendChild(modesRow);
+
         if (typeof printAdapter.print === 'function') {
-          const printBtn = makeElement(doc, 'button', 'paraslides-action-btn paraslides-print-trigger-btn');
+          const printBtn = makeElement(doc, 'button', 'paraslides-print-trigger-btn');
           printBtn.setAttribute?.('type', 'button');
           printBtn.textContent = 'Print / Save PDF';
           printBtn.addEventListener?.('click', () => {
             ctx.close?.();
             printAdapter.print();
           });
-          modesRow.appendChild(printBtn);
+          controlsRow.appendChild(printBtn);
         }
 
-        printSection.appendChild(modesRow);
+        printSection.appendChild(controlsRow);
         panelContainer.appendChild(printSection);
       }
     }
@@ -1128,8 +1154,12 @@ export function attachMenu(dispatcher, options = {}) {
   const themeManager = options.themeManager || null;
   const uiCoordinator = options.uiCoordinator || null;
   const printAdapter = options.printAdapter || null;
+  const getPrintAdapter = typeof options.getPrintAdapter === 'function'
+    ? options.getPrintAdapter
+    : () => printAdapter;
   const config = options.config || null;
   const allowRemoteThemes = Boolean(options.allowRemoteThemes || config?.theme?.allowRemote);
+  const remoteState = { inputValue: '', statusText: '', statusState: '' };
 
   if (options.injectStyles !== false) {
     injectMenuStyles(doc);
@@ -1180,7 +1210,7 @@ export function attachMenu(dispatcher, options = {}) {
   bodyEl.setAttribute?.('role', 'tabpanel');
 
   const footerEl = makeElement(doc, 'div', 'paraslides-menu-footer');
-  footerEl.textContent = '[←/→] Switch Tabs · [Tab] Navigate · [Esc] Close';
+  footerEl.textContent = '[←/→] Tabs & Items · [h/j/k/l] Navigate · [Enter] Select · [M/:/Esc] Close';
 
   dialogEl.appendChild(headerEl);
   dialogEl.appendChild(bodyEl);
@@ -1204,17 +1234,66 @@ export function attachMenu(dispatcher, options = {}) {
       dispatcher,
       themeManager,
       uiCoordinator,
-      printAdapter,
+      printAdapter: getPrintAdapter(),
+      getPrintAdapter,
       config,
       allowRemoteThemes,
+      remoteState,
       close: () => close(),
-      rerender: () => renderActivePanel()
+      rerender: () => renderActivePanel({ preserveFocus: true })
     };
   }
 
+  function isDescendantOf(node, ancestor) {
+    if (!node || !ancestor) return false;
+    if (typeof ancestor.contains === 'function') {
+      return ancestor.contains(node);
+    }
+    let cur = node;
+    while (cur) {
+      if (cur === ancestor) return true;
+      cur = cur.parentNode || cur.parentElement;
+    }
+    return false;
+  }
+
+  function captureFocusDescriptor() {
+    const active = doc && doc.activeElement;
+    if (!active || !isDescendantOf(active, dialogEl)) return null;
+    const panelId = active.getAttribute?.('data-panel-id');
+    if (panelId) return { selector: `[data-panel-id="${panelId}"]` };
+    const themeId = active.getAttribute?.('data-theme-id');
+    if (themeId) return { selector: `[data-theme-id="${themeId}"]` };
+    const printMode = active.getAttribute?.('data-print-mode');
+    if (printMode) return { selector: `[data-print-mode="${printMode}"]` };
+    const cmd = active.getAttribute?.('data-command');
+    if (cmd) return { selector: `[data-command="${cmd}"]` };
+    if (active.classList?.contains?.('paraslides-theme-reset-btn')) return { selector: '.paraslides-theme-reset-btn' };
+    if (active.classList?.contains?.('paraslides-theme-remote-input')) return { selector: '.paraslides-theme-remote-input' };
+    if (active.classList?.contains?.('paraslides-theme-remote-btn')) return { selector: '.paraslides-theme-remote-btn' };
+    if (active.classList?.contains?.('paraslides-print-trigger-btn')) return { selector: '.paraslides-print-trigger-btn' };
+    return null;
+  }
+
   function renderTabs() {
-    clearChildren(tabsEl);
     const sorted = getSortedPanels();
+    const existingTabs = Array.from(tabsEl.children || []);
+    const sameOrder = existingTabs.length === sorted.length &&
+      existingTabs.every((btn, idx) => btn.getAttribute?.('data-panel-id') === sorted[idx].id);
+
+    if (sameOrder) {
+      for (let i = 0; i < sorted.length; i++) {
+        const isActive = sorted[i].id === activePanelId;
+        const tabBtn = existingTabs[i];
+        tabBtn.setAttribute?.('aria-selected', String(isActive));
+        tabBtn.setAttribute?.('tabindex', isActive ? '0' : '-1');
+        if (isActive) tabBtn.classList?.add('is-active');
+        else tabBtn.classList?.remove('is-active');
+      }
+      return;
+    }
+
+    clearChildren(tabsEl);
     for (const panel of sorted) {
       const isActive = panel.id === activePanelId;
       const tabBtn = makeElement(doc, 'button', 'paraslides-menu-tab');
@@ -1234,7 +1313,8 @@ export function attachMenu(dispatcher, options = {}) {
     }
   }
 
-  function renderActivePanel() {
+  function renderActivePanel({ preserveFocus = false } = {}) {
+    const savedFocus = preserveFocus ? captureFocusDescriptor() : null;
     const sorted = getSortedPanels();
     if (!panels.has(activePanelId)) {
       activePanelId = sorted.length > 0 ? sorted[0].id : null;
@@ -1248,6 +1328,11 @@ export function attachMenu(dispatcher, options = {}) {
     bodyEl.setAttribute?.('data-active-panel', activePanelId);
     if (panel && typeof panel.render === 'function') {
       panel.render(bodyEl, createPanelContext());
+    }
+
+    if (savedFocus && typeof dialogEl.querySelector === 'function') {
+      const restored = dialogEl.querySelector(savedFocus.selector);
+      restored?.focus?.();
     }
   }
 
@@ -1368,6 +1453,27 @@ export function attachMenu(dispatcher, options = {}) {
       panels.get(activePanelId).onClose?.(createPanelContext());
     }
 
+    // Restore or blur focus BEFORE hiding the dialog with aria-hidden="true"
+    const activeEl = doc && doc.activeElement;
+    if (
+      previousFocusedElement &&
+      previousFocusedElement !== doc?.body &&
+      typeof previousFocusedElement.focus === 'function'
+    ) {
+      try {
+        previousFocusedElement.focus();
+      } catch {
+        // Ignore detached element
+      }
+    } else if (activeEl && typeof activeEl.blur === 'function') {
+      try {
+        activeEl.blur();
+      } catch {
+        // Ignore blur failure
+      }
+    }
+    previousFocusedElement = null;
+
     menuEl.classList?.remove('is-open');
     menuEl.setAttribute?.('data-open', 'false');
     menuEl.setAttribute?.('aria-hidden', 'true');
@@ -1375,15 +1481,6 @@ export function attachMenu(dispatcher, options = {}) {
     if (!fromCoordinator && uiCoordinator && typeof uiCoordinator.closeOverlay === 'function') {
       uiCoordinator.closeOverlay('menu');
     }
-
-    if (previousFocusedElement && typeof previousFocusedElement.focus === 'function') {
-      try {
-        previousFocusedElement.focus();
-      } catch {
-        // Ignore detached element
-      }
-    }
-    previousFocusedElement = null;
 
     if (typeof options.onToggle === 'function') {
       options.onToggle(false);
@@ -1410,6 +1507,28 @@ export function attachMenu(dispatcher, options = {}) {
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   }
 
+  function switchTab(delta) {
+    const sorted = getSortedPanels();
+    if (sorted.length <= 1) return;
+    const currentIdx = sorted.findIndex((p) => p.id === activePanelId);
+    const nextIdx = (currentIdx + delta + sorted.length) % sorted.length;
+    setActivePanel(sorted[nextIdx].id);
+    const nextTab = tabsEl.querySelector?.('.paraslides-menu-tab.is-active');
+    nextTab?.focus?.();
+  }
+
+  function getPanelFocusables() {
+    if (typeof bodyEl.querySelectorAll !== 'function') return [];
+    return Array.from(bodyEl.querySelectorAll('button, input, select, textarea, a[href], [tabindex]'))
+      .filter((el) => el.getAttribute?.('tabindex') !== '-1' && !el.disabled);
+  }
+
+  function getDialogFocusables() {
+    if (typeof dialogEl.querySelectorAll !== 'function') return [];
+    return Array.from(dialogEl.querySelectorAll('button, input, select, textarea, a[href], [tabindex]'))
+      .filter((el) => el.getAttribute?.('tabindex') !== '-1' && !el.disabled);
+  }
+
   function handleKeydown(event) {
     if (!isMenuOpen || !event) return;
 
@@ -1420,33 +1539,84 @@ export function attachMenu(dispatcher, options = {}) {
       return;
     }
 
-    // Do not hijack arrow keys while typing inside inputs
-    if (isEditableTarget(event.target)) {
+    // Do not hijack typing keys inside inputs/textareas/selects
+    const activeEl = (doc && doc.activeElement) || event.target;
+    if (isEditableTarget(event.target) || isEditableTarget(activeEl)) {
       return;
     }
 
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      const sorted = getSortedPanels();
-      if (sorted.length > 1) {
-        event.preventDefault?.();
-        event.stopImmediatePropagation?.();
-        const currentIdx = sorted.findIndex((p) => p.id === activePanelId);
-        const delta = event.key === 'ArrowRight' ? 1 : -1;
-        const nextIdx = (currentIdx + delta + sorted.length) % sorted.length;
-        setActivePanel(sorted[nextIdx].id);
-        const nextTab = tabsEl.querySelector?.('.paraslides-menu-tab.is-active');
-        nextTab?.focus?.();
+    // Toggle menu closed with 'M' or ':' (matching documented toggle shortcut)
+    if ((event.key === 'M' || event.key === ':') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault?.();
+      event.stopImmediatePropagation?.();
+      if (!event.repeat) {
+        close();
       }
       return;
     }
 
-    // Basic Tab / Shift+Tab cycling within dialog focusables
-    if (event.key === 'Tab' && typeof dialogEl.querySelectorAll === 'function') {
-      const focusables = [
-        ...Array.from(dialogEl.querySelectorAll('button')),
-        ...Array.from(dialogEl.querySelectorAll('input'))
-      ].filter((el) => el.getAttribute?.('tabindex') !== '-1' && !el.disabled);
+    // '[' and ']' always switch panel tabs from anywhere inside the menu
+    if (event.key === '[' || event.key === ']') {
+      event.preventDefault?.();
+      event.stopImmediatePropagation?.();
+      switchTab(event.key === ']' ? 1 : -1);
+      return;
+    }
 
+    const focusInBody = isDescendantOf(activeEl, bodyEl);
+    const focusInTabs = isDescendantOf(activeEl, tabsEl);
+
+    // Roving keyboard navigation inside active panel body (Arrows + Vim h/j/k/l)
+    if (focusInBody) {
+      const items = getPanelFocusables();
+      const idx = items.indexOf(activeEl);
+      if (event.key === 'ArrowRight' || event.key === 'l' || event.key === 'ArrowDown' || event.key === 'j') {
+        if (items.length > 0) {
+          event.preventDefault?.();
+          event.stopImmediatePropagation?.();
+          const step = (event.key === 'ArrowDown' || event.key === 'j') ? 2 : 1;
+          const nextIdx = idx === -1 ? 0 : Math.min(items.length - 1, idx + step);
+          items[nextIdx]?.focus?.();
+        }
+        return;
+      }
+      if (event.key === 'ArrowLeft' || event.key === 'h' || event.key === 'ArrowUp' || event.key === 'k') {
+        if (items.length > 0) {
+          event.preventDefault?.();
+          event.stopImmediatePropagation?.();
+          if ((event.key === 'ArrowUp' || event.key === 'k') && idx <= 0) {
+            tabsEl.querySelector?.('.paraslides-menu-tab.is-active')?.focus?.();
+          } else {
+            const step = (event.key === 'ArrowUp' || event.key === 'k') ? 2 : 1;
+            const prevIdx = idx === -1 ? 0 : Math.max(0, idx - step);
+            items[prevIdx]?.focus?.();
+          }
+        }
+        return;
+      }
+    }
+
+    // From tab bar (or header/unfocused dialog), ArrowLeft/ArrowRight switches tabs; ArrowDown enters panel body
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || (focusInTabs && (event.key === 'h' || event.key === 'l'))) {
+      event.preventDefault?.();
+      event.stopImmediatePropagation?.();
+      switchTab((event.key === 'ArrowRight' || event.key === 'l') ? 1 : -1);
+      return;
+    }
+
+    if ((event.key === 'ArrowDown' || event.key === 'j') && !focusInBody) {
+      const items = getPanelFocusables();
+      if (items.length > 0) {
+        event.preventDefault?.();
+        event.stopImmediatePropagation?.();
+        items[0]?.focus?.();
+      }
+      return;
+    }
+
+    // DOM-order Tab / Shift+Tab focus trap inside modal dialog
+    if (event.key === 'Tab') {
+      const focusables = getDialogFocusables();
       if (focusables.length > 0 && doc && doc.activeElement) {
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
@@ -1463,7 +1633,7 @@ export function attachMenu(dispatcher, options = {}) {
 
   // Register built-in panels
   registerPanel(createThemesPanel({ themeManager, allowRemoteThemes }));
-  registerPanel(createActionsPanel({ printAdapter }));
+  registerPanel(createActionsPanel({ printAdapter, getPrintAdapter }));
 
   // Attach DOM listeners
   menuEl.addEventListener?.('click', handleBackdropClick);
@@ -1474,12 +1644,12 @@ export function attachMenu(dispatcher, options = {}) {
     keyTarget.addEventListener('keydown', handleKeydown, true);
   }
 
-  // Subscribe to themeManager to auto-rerender Themes panel on changes
+  // Subscribe to themeManager to auto-rerender Themes panel on changes (preserving focus!)
   let unsubscribeTheme = null;
   if (themeManager && typeof themeManager.subscribe === 'function') {
     unsubscribeTheme = themeManager.subscribe(() => {
       if (isMenuOpen && activePanelId === 'themes') {
-        renderActivePanel();
+        renderActivePanel({ preserveFocus: true });
       }
     });
   }

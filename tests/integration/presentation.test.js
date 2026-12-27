@@ -235,9 +235,10 @@ describe('End-to-End Presentation Integration (index.html simulation)', () => {
     assert.strictEqual(deckEl.getAttribute('data-active-z'), '2');
     assert.strictEqual(deckEl.getAttribute('data-mode'), 'DETOUR');
 
-    // HUD receives vertical locked pulse visual indicator
-    assert.ok(hudEl.classList.contains('is-locked-pulse'));
-    assert.strictEqual(hudEl.getAttribute('data-locked-attempt'), 'true');
+    // HUD keeps vertical lock quiet (dimmed vertical arrows, no disruptive shake)
+    assert.strictEqual(hudEl.classList.contains('is-locked-pulse'), false);
+    assert.strictEqual(hudEl.querySelector('.hud-hint-up').classList.contains('is-disabled'), true);
+    assert.strictEqual(hudEl.querySelector('.hud-hint-down').classList.contains('is-disabled'), true);
 
     // Attempt MOVE_UP with 'k'
     pressKey(mockWin, 'k');
@@ -245,15 +246,12 @@ describe('End-to-End Presentation Integration (index.html simulation)', () => {
     assert.strictEqual(deckEl.getAttribute('data-active-z'), '2');
 
     // ------------------------------------------------------------------------
-    // Step 7: Scrub Left in Detour with 'h' -> (1, 1, 1) & Clears Lock Pulse
+    // Step 7: Scrub Left in Detour with 'h' -> (1, 1, 1)
     // ------------------------------------------------------------------------
     pressKey(mockWin, 'h');
 
     assert.strictEqual(deckEl.getAttribute('data-active-z'), '1');
     assert.ok(detourSlide1.classList.contains('is-active'));
-    // Valid move clears lock pulse
-    assert.strictEqual(hudEl.classList.contains('is-locked-pulse'), false);
-    assert.strictEqual(hudEl.getAttribute('data-locked-attempt'), null);
 
     // ------------------------------------------------------------------------
     // Step 8: Exit Detour Mode with 'o' -> Returns to (1, 1, 0) in MAIN mode

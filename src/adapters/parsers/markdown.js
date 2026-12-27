@@ -45,18 +45,15 @@ function sanitizeLinkUrl(rawUrl) {
   const trimmed = rawUrl.trim();
   if (!trimmed) return null;
 
-  // Strip whitespace and ASCII control characters when inspecting the scheme
-  // to neutralize obfuscations like "java\tscript:" or "  javascript:".
-  const inspected = trimmed.replace(/[\u0000-\u001F\u007F\s]+/g, '');
-  const lower = inspected.toLowerCase();
+  // Reject embedded control characters or backslashes (which browsers normalize to `/` on http(s) origins)
+  if (/[\u0000-\u001F\u007F\\]/.test(trimmed)) return null;
 
+  const lower = trimmed.toLowerCase();
   if (
     lower.startsWith('http://') ||
     lower.startsWith('https://') ||
     lower.startsWith('mailto:')
   ) {
-    // Reject embedded control characters in the final URL
-    if (/[\u0000-\u001F\u007F]/.test(trimmed)) return null;
     return trimmed;
   }
 
@@ -64,9 +61,8 @@ function sanitizeLinkUrl(rawUrl) {
     trimmed.startsWith('#') ||
     trimmed.startsWith('./') ||
     trimmed.startsWith('../') ||
-    (trimmed.startsWith('/') && !trimmed.startsWith('//'))
+    (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/\\'))
   ) {
-    if (/[\u0000-\u001F\u007F]/.test(trimmed)) return null;
     return trimmed;
   }
 
@@ -118,9 +114,10 @@ function isClosingFence(line, fence) {
  * @returns {string}
  */
 function stripYamlFrontmatter(text) {
-  const lines = text.split(/\r?\n/);
+  const normalized = text.replace(/^\uFEFF/, '');
+  const lines = normalized.split(/\r?\n/);
   if (lines.length < 3 || !/^---\s*$/.test(lines[0])) {
-    return text;
+    return normalized;
   }
 
   let closeIdx = -1;
@@ -132,27 +129,27 @@ function stripYamlFrontmatter(text) {
   }
 
   if (closeIdx === -1) {
-    return text;
+    return normalized;
   }
 
   const frontmatterLines = lines.slice(1, closeIdx);
   let hasKeyValue = false;
   for (const fmLine of frontmatterLines) {
     const trimmed = fmLine.trim();
-    if (!trimmed) continue;
+    if (!trimmed || trimmed.startsWith('#')) continue;
     if (/^[A-Za-z0-9_-]+\s*:/.test(fmLine)) {
       hasKeyValue = true;
-    } else if (/^\s+\S/.test(fmLine) && hasKeyValue) {
+    } else if (hasKeyValue && (/^\s+\S/.test(fmLine) || /^-\s+\S/.test(fmLine))) {
       // Indented continuation or YAML list item under a key
       continue;
     } else {
       // Not valid YAML frontmatter (e.g. slide content between --- delimiters)
-      return text;
+      return normalized;
     }
   }
 
   if (!hasKeyValue) {
-    return text;
+    return normalized;
   }
 
   return lines.slice(closeIdx + 1).join('\n').trim();
@@ -224,10 +221,25 @@ function replaceMarkdownLinks(text, replacer) {
   const len = text.length;
 
   while (i < len) {
-    if (text[i] === '[') {
-      const closeBracket = text.indexOf(']', i + 1);
+    const isImage = text[i] === '!' && i + 1 < len && text[i + 1] === '[';
+    if (text[i] === '[' || isImage) {
+      const bracketStart = isImage ? i + 1 : i;
+      // Find matching closing ']' with balanced inner brackets
+      let bDepth = 1;
+      let closeBracket = -1;
+      for (let k = bracketStart + 1; k < len; k++) {
+        if (text[k] === '[') bDepth++;
+        else if (text[k] === ']') {
+          bDepth--;
+          if (bDepth === 0) {
+            closeBracket = k;
+            break;
+          }
+        }
+      }
+
       if (closeBracket !== -1 && closeBracket + 1 < len && text[closeBracket + 1] === '(') {
-        const label = text.substring(i + 1, closeBracket);
+        const label = text.substring(bracketStart + 1, closeBracket);
         // Scan balanced parentheses for the URL
         let depth = 1;
         let j = closeBracket + 2;
@@ -241,7 +253,7 @@ function replaceMarkdownLinks(text, replacer) {
         }
         if (depth === 0) {
           const rawUrl = text.substring(closeBracket + 2, j);
-          out += replacer(label, rawUrl);
+          out += replacer(label, rawUrl, isImage);
           i = j + 1;
           continue;
         }
@@ -284,11 +296,13 @@ function renderEscapedEmphasis(text) {
  * @returns {string}
  */
 export function renderInlineMarkdown(text) {
-  if (!text) return '';
+  if (text === null || text === undefined || text === '') return '';
+
+  let out = String(text);
 
   const tokens = [];
   let sentinel = '\u0000MDTOK';
-  while (text.includes(sentinel)) {
+  while (out.includes(sentinel)) {
     sentinel += '_';
   }
 
@@ -298,17 +312,24 @@ export function renderInlineMarkdown(text) {
     return `${sentinel}${idx}\u0000`;
   };
 
-  let out = String(text);
-
   // 1. Inline code spans (escaped and isolated from emphasis/links)
   out = out.replace(/`([^`]+)`/g, (_, code) => stash(`<code>${escapeHTML(code)}</code>`));
 
   // 2. Preserve safe, attribute-free inline <kbd>...</kbd>
   out = out.replace(/<kbd>([^<>]*)<\/kbd>/gi, (_, keyText) => stash(`<kbd>${escapeHTML(keyText)}</kbd>`));
 
-  // 3. Links with protocol allowlist and escaped href
-  out = replaceMarkdownLinks(out, (label, rawUrl) => {
+  // 3. Protect inline/display math spans ($...$ and $$...$$) from emphasis mangling (e.g. $a * b * c$)
+  out = out.replace(/\$\$[\s\S]+?\$\$|\$(?!\s)(?:\\\$|[^$\n])+?(?<!\s)\$/g, (mathExpr) => stash(escapeHTML(mathExpr)));
+
+  // 4. Links & images with protocol allowlist and escaped href/src
+  out = replaceMarkdownLinks(out, (label, rawUrl, isImage) => {
     const safeUrl = sanitizeLinkUrl(rawUrl);
+    if (isImage) {
+      if (!safeUrl) {
+        return stash(escapeHTML(label));
+      }
+      return stash(`<img src="${escapeHTML(safeUrl)}" alt="${escapeHTML(label)}">`);
+    }
     const renderedLabel = renderEscapedEmphasis(label);
     if (!safeUrl) {
       // Neutralize unsafe protocol links (javascript:, data:, vbscript:, etc.)
@@ -317,10 +338,10 @@ export function renderInlineMarkdown(text) {
     return stash(`<a href="${escapeHTML(safeUrl)}">${renderedLabel}</a>`);
   });
 
-  // 4. Escape remaining HTML entities and apply bold/italic
+  // 5. Escape remaining HTML entities and apply bold/italic
   out = renderEscapedEmphasis(out);
 
-  // 5. Restore tokens (in reverse order so nested tokens inside links expand cleanly)
+  // 6. Restore tokens (in reverse order so nested tokens inside links expand cleanly)
   for (let idx = tokens.length - 1; idx >= 0; idx--) {
     const placeholder = `${sentinel}${idx}\u0000`;
     out = out.split(placeholder).join(tokens[idx]);
@@ -400,30 +421,13 @@ export function renderSlideBodyHTML(content, options = {}) {
       continue;
     }
 
-    // Heading 1 (# is section level, but if inside slide, render as h1)
-    if (/^#\s+(.+)$/.test(line)) {
+    // Headings h1..h6
+    const headingMatch = line.match(/^(#{1,6})\s+(.+)$/);
+    if (headingMatch) {
       flushParagraph();
       flushList();
-      const text = line.replace(/^#\s+/, '');
-      htmlParts.push(`<h1>${renderInlineMarkdown(text)}</h1>`);
-      continue;
-    }
-
-    // Heading 2
-    if (/^##\s+(.+)$/.test(line)) {
-      flushParagraph();
-      flushList();
-      const text = line.replace(/^##\s+/, '');
-      htmlParts.push(`<h2>${renderInlineMarkdown(text)}</h2>`);
-      continue;
-    }
-
-    // Heading 3
-    if (/^###\s+(.+)$/.test(line)) {
-      flushParagraph();
-      flushList();
-      const text = line.replace(/^###\s+/, '');
-      htmlParts.push(`<h3>${renderInlineMarkdown(text)}</h3>`);
+      const level = headingMatch[1].length;
+      htmlParts.push(`<h${level}>${renderInlineMarkdown(headingMatch[2])}</h${level}>`);
       continue;
     }
 
@@ -451,7 +455,7 @@ export function renderSlideBodyHTML(content, options = {}) {
     // Raw HTML line pass-through ONLY when explicitly opted in via allowUnsafeHtml
     if (
       allowUnsafeHtml &&
-      (/^<[a-z]+[^>]*>.*<\/[a-z]+>$/i.test(line) || /^<[a-z]+[^>]*\/?>$/i.test(line))
+      (/^<[a-z][a-z0-9]*[^>]*>.*<\/[a-z][a-z0-9]*>$/i.test(line) || /^<[a-z][a-z0-9]*[^>]*\/?>$/i.test(line))
     ) {
       flushParagraph();
       flushList();
@@ -494,7 +498,7 @@ function extractSlideHeading(slideText) {
       activeFence = opened;
       continue;
     }
-    const match = line.trim().match(/^#{1,3}\s+(.+)$/);
+    const match = line.trim().match(/^#{1,6}\s+(.+)$/);
     if (match) {
       return match[1].trim();
     }
@@ -659,6 +663,22 @@ export function parseMarkdownToTopology(markdownText, options = {}) {
  * @param {object} [options={}] - Options.
  * @returns {string} HTML markup string.
  */
+function indentHtmlPreservingPre(html, indent) {
+  const lines = String(html || '').split('\n');
+  let insidePre = false;
+  return lines.map((line) => {
+    const wasInsidePre = insidePre;
+    const opensPre = /<pre\b[^>]*>/i.test(line);
+    const closesPre = /<\/pre>/i.test(line);
+    if (opensPre && !closesPre) {
+      insidePre = true;
+    } else if (closesPre) {
+      insidePre = false;
+    }
+    return wasInsidePre ? line : (indent + line);
+  }).join('\n');
+}
+
 export function parseMarkdownToHTML(markdownText, options = {}) {
   const sections = parseMarkdownStructure(markdownText, options);
   const deckId = escapeHTML(options.deckId || 'deck');
@@ -671,7 +691,7 @@ export function parseMarkdownToHTML(markdownText, options = {}) {
 
       const mainSlideHtml = `          <article class="slide slide-main${detourClass}" data-slide-title="${escapeHTML(page.slide.title)}"${detourAttr}>
             <div class="slide-content">
-${page.slide.html.split('\n').map((l) => '              ' + l).join('\n')}
+${indentHtmlPreservingPre(page.slide.html, '              ')}
             </div>
           </article>`;
 
@@ -679,7 +699,7 @@ ${page.slide.html.split('\n').map((l) => '              ' + l).join('\n')}
         const z = dIdx + 1;
         return `          <article class="slide slide-detour" data-slide-title="${escapeHTML(detour.title)}" data-z="${z}">
             <div class="slide-content">
-${detour.html.split('\n').map((l) => '              ' + l).join('\n')}
+${indentHtmlPreservingPre(detour.html, '              ')}
             </div>
           </article>`;
       });
@@ -725,9 +745,27 @@ export function serializeTopologyToMarkdown(topology, options = {}) {
       const page = sec.pages[x];
       const slideParts = [];
 
+      // Demote bare `# Heading` outside fences to `## Heading` so round-tripping doesn't split sections
+      const demoteH1 = (text) => {
+        const lines = text.split(/\r?\n/);
+        let activeFence = null;
+        return lines.map((l) => {
+          if (activeFence) {
+            if (isClosingFence(l, activeFence)) activeFence = null;
+            return l;
+          }
+          const opened = matchOpeningFence(l);
+          if (opened) {
+            activeFence = opened;
+            return l;
+          }
+          return /^#\s+/.test(l) ? `#${l}` : l;
+        }).join('\n');
+      };
+
       // Main Slide (z = 0)
       const mainTitle = page.title || (page.slide && page.slide.title) || `Page ${x + 1}`;
-      const mainContent = ((page.slide && page.slide.content) || page.content || '').trim();
+      const mainContent = demoteH1(((page.slide && page.slide.content) || page.content || '').trim());
       if (mainContent.length > 0) {
         if (/^#{1,6}\s+/.test(mainContent)) {
           slideParts.push(mainContent);
@@ -743,7 +781,7 @@ export function serializeTopologyToMarkdown(topology, options = {}) {
         for (let d = 0; d < page.detours.length; d++) {
           const detour = page.detours[d];
           const detourTitle = detour.title || `Detour ${d + 1}`;
-          const detourContent = (detour.content || '').trim();
+          const detourContent = demoteH1((detour.content || '').trim());
           let formattedDetour;
           if (detourContent.length > 0) {
             formattedDetour = /^#{1,6}\s+/.test(detourContent)

@@ -343,5 +343,31 @@ describe('URL Hash Routing Adapter (src/adapters/input/hash-router.js)', () => {
 
       router.destroy();
     });
+
+    it('handles SecurityError thrown by history.replaceState gracefully without crashing mount', () => {
+      let currentHash = '';
+      const mockWin = {
+        location: {
+          get hash() { return currentHash; },
+          set hash(val) { currentHash = val; },
+          pathname: '/deck.html',
+          search: ''
+        },
+        history: {
+          replaceState() {
+            throw new Error('SecurityError: sandboxed iframe');
+          }
+        },
+        addEventListener() {},
+        removeEventListener() {}
+      };
+
+      const dispatcher = createCommandDispatcher(topology);
+      const router = attachHashRouter(dispatcher, mockWin, { useReplaceState: true });
+      assert.equal(currentHash, '#0/0');
+      dispatcher.dispatch(COMMAND_MOVE_RIGHT);
+      assert.equal(currentHash, '#0/1');
+      router.destroy();
+    });
   });
 });

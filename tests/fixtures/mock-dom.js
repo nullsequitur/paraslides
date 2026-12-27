@@ -205,6 +205,28 @@ export function createMockElement(tagName, options = {}) {
       return child;
     },
 
+    insertBefore(newChild, refChild) {
+      if (!newChild || typeof newChild !== 'object') {
+        throw new TypeError('Child must be an object.');
+      }
+      if (newChild.parentNode && newChild.parentNode.removeChild) {
+        newChild.parentNode.removeChild(newChild);
+      }
+      newChild.parentNode = element;
+      newChild.parentElement = element;
+      if (!refChild) {
+        childNodes.push(newChild);
+        return newChild;
+      }
+      const idx = childNodes.indexOf(refChild);
+      if (idx === -1) {
+        childNodes.push(newChild);
+      } else {
+        childNodes.splice(idx, 0, newChild);
+      }
+      return newChild;
+    },
+
     removeChild(child) {
       const idx = childNodes.indexOf(child);
       if (idx !== -1) {

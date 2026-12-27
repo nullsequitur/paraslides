@@ -15,19 +15,11 @@ import {
   resolveGitHubThemeSpec,
   parseAlbedoManifest,
   normalizeThemeDescriptor,
-  isSafeThemeUrl
+  isSafeThemeUrl,
+  isRemoteThemeUrl
 } from '../../core/theme.js';
 
-/**
- * Checks whether a validated URL points to a remote HTTP(S) origin rather than a local relative path.
- *
- * @private
- * @param {string} url
- * @returns {boolean}
- */
-function isRemoteHttpUrl(url) {
-  return /^https?:\/\//i.test(String(url || '').trim());
-}
+const CSS_URL_RE = /\.css(?:[?#].*)?$/i;
 
 /**
  * Derives a safe ThemeDescriptor id from a repository slug or asset URL.
@@ -121,6 +113,7 @@ export function createGitHubThemeLoader(options = {}) {
     const sourceLabel = `github:${resolved.repo}${resolved.ref && resolved.ref !== 'latest' ? `@${resolved.ref}` : ''}`;
 
     let manifestError = null;
+    let manifestNotFound = resolved.manifestUrl === null;
 
     // 1. Try fetching manifest JSON when configured
     if (resolved.manifestUrl) {
@@ -138,6 +131,9 @@ export function createGitHubThemeLoader(options = {}) {
           return parseThemeJsonPayload(data, sourceLabel, resolved.cssUrl);
         }
         const status = res && typeof res.status === 'number' ? res.status : 'unknown';
+        if (status === 404) {
+          manifestNotFound = true;
+        }
         manifestError = new Error(
           `GitHub manifest request failed for "${resolved.manifestUrl}" (HTTP ${status}).`
         );
@@ -146,8 +142,9 @@ export function createGitHubThemeLoader(options = {}) {
       }
     }
 
-    // 2. Fallback to CSS-backed theme descriptor when manifest is absent or unavailable (e.g. 404)
-    if (resolved.cssUrl) {
+    // 2. Fallback to CSS-backed theme descriptor ONLY when manifest is explicitly null or returned 404
+    // (do not silently register ghost themes on network failures, 5xx, or malformed JSON).
+    if (manifestNotFound && resolved.cssUrl) {
       if (!isSafeThemeUrl(resolved.cssUrl)) {
         throw new TypeError(`Unsafe GitHub CSS URL rejected: ${JSON.stringify(resolved.cssUrl)}`);
       }
@@ -207,7 +204,7 @@ export function createUrlThemeLoader(options = {}) {
 
     if (typeof spec === 'string') {
       url = spec.trim();
-      kind = url.toLowerCase().endsWith('.css') ? 'css' : 'json';
+      kind = CSS_URL_RE.test(url) ? 'css' : 'json';
     } else if (spec && typeof spec === 'object') {
       specObj = spec;
       url = typeof spec.url === 'string' ? spec.url.trim() : '';
@@ -215,7 +212,7 @@ export function createUrlThemeLoader(options = {}) {
       if (rawType === 'css' || rawType === 'json') {
         kind = rawType;
       } else {
-        kind = url.toLowerCase().endsWith('.css') ? 'css' : 'json';
+        kind = CSS_URL_RE.test(url) ? 'css' : 'json';
       }
     } else {
       throw new TypeError('URL theme spec must be a URL string or an object with a "url" property.');
@@ -229,7 +226,7 @@ export function createUrlThemeLoader(options = {}) {
       ? Boolean(loadOptions.allowRemote)
       : defaultAllowRemote;
 
-    if (isRemoteHttpUrl(url) && !allowRemote) {
+    if (isRemoteThemeUrl(url) && !allowRemote) {
       throw new Error(
         `Remote theme URL "${url}" is blocked. Set \`theme.allowRemote: true\` to opt in to remote HTTPS themes.`
       );

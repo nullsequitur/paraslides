@@ -41,12 +41,19 @@ export const DEFAULT_ALBEDO_OUT_DIR = path.join(REPO_ROOT, 'src', 'themes', 'alb
  */
 export function parseCliArgs(argv = []) {
   const opts = {
-    repo: process.env.ALBEDO_REPO || DEFAULT_ALBEDO_REPO,
-    ref: process.env.ALBEDO_REF || 'latest',
+    repo: (process.env.ALBEDO_REPO || '').trim() || DEFAULT_ALBEDO_REPO,
+    ref: (process.env.ALBEDO_REF || '').trim() || 'latest',
     outDir: DEFAULT_ALBEDO_OUT_DIR,
     allowFallback: false,
     checkOnly: false,
     help: false
+  };
+
+  const requireFlagValue = (flag, value) => {
+    if (typeof value !== 'string' || !value.trim() || value.startsWith('--')) {
+      throw new TypeError(`Flag "${flag}" requires a non-empty value.`);
+    }
+    return value.trim();
   };
 
   for (let i = 0; i < argv.length; i++) {
@@ -57,18 +64,18 @@ export function parseCliArgs(argv = []) {
       opts.checkOnly = true;
     } else if (arg === '--help' || arg === '-h') {
       opts.help = true;
-    } else if (arg === '--repo' && argv[i + 1]) {
-      opts.repo = argv[++i];
+    } else if (arg === '--repo') {
+      opts.repo = requireFlagValue('--repo', argv[++i]);
     } else if (arg.startsWith('--repo=')) {
-      opts.repo = arg.slice('--repo='.length);
-    } else if (arg === '--ref' && argv[i + 1]) {
-      opts.ref = argv[++i];
+      opts.repo = requireFlagValue('--repo', arg.slice('--repo='.length));
+    } else if (arg === '--ref') {
+      opts.ref = requireFlagValue('--ref', argv[++i]);
     } else if (arg.startsWith('--ref=')) {
-      opts.ref = arg.slice('--ref='.length);
-    } else if (arg === '--out' && argv[i + 1]) {
-      opts.outDir = path.resolve(argv[++i]);
+      opts.ref = requireFlagValue('--ref', arg.slice('--ref='.length));
+    } else if (arg === '--out') {
+      opts.outDir = path.resolve(requireFlagValue('--out', argv[++i]));
     } else if (arg.startsWith('--out=')) {
-      opts.outDir = path.resolve(arg.slice('--out='.length));
+      opts.outDir = path.resolve(requireFlagValue('--out', arg.slice('--out='.length)));
     }
   }
 
@@ -150,15 +157,18 @@ export async function validateVendoredSnapshot(outDir = DEFAULT_ALBEDO_OUT_DIR) 
 export async function syncAlbedoThemes(options = {}) {
   const repo = typeof options.repo === 'string' && options.repo.trim()
     ? options.repo.trim()
-    : (process.env.ALBEDO_REPO || DEFAULT_ALBEDO_REPO);
+    : ((process.env.ALBEDO_REPO || '').trim() || DEFAULT_ALBEDO_REPO);
   const ref = typeof options.ref === 'string' && options.ref.trim()
     ? options.ref.trim()
-    : (process.env.ALBEDO_REF || 'latest');
+    : ((process.env.ALBEDO_REF || '').trim() || 'latest');
   const outDir = options.outDir ? path.resolve(options.outDir) : DEFAULT_ALBEDO_OUT_DIR;
   const allowFallback = Boolean(options.allowFallback);
   const checkOnly = Boolean(options.checkOnly);
   const fetchFn = typeof options.fetchImpl === 'function' ? options.fetchImpl : globalThis.fetch;
   const logger = options.logger || console;
+  const timeoutMs = typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+    ? options.timeoutMs
+    : 15000;
 
   if (checkOnly) {
     const validated = await validateVendoredSnapshot(outDir);
@@ -187,9 +197,21 @@ export async function syncAlbedoThemes(options = {}) {
       throw new Error('No fetch implementation available.');
     }
 
+    const headers = { 'User-Agent': 'paraslides-sync-themes/0.5' };
+    if (process.env.GITHUB_TOKEN) {
+      headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    }
+
+    const reqInit = {
+      headers,
+      ...(typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? { signal: AbortSignal.timeout(timeoutMs) }
+        : {})
+    };
+
     const [cssRes, manifestRes] = await Promise.all([
-      fetchFn(resolved.cssUrl),
-      fetchFn(resolved.manifestUrl)
+      fetchFn(resolved.cssUrl, reqInit),
+      fetchFn(resolved.manifestUrl, reqInit)
     ]);
 
     if (!cssRes || !cssRes.ok) {
@@ -240,10 +262,24 @@ export async function syncAlbedoThemes(options = {}) {
   });
 
   await fs.mkdir(outDir, { recursive: true });
-  await Promise.all([
-    fs.writeFile(path.join(outDir, 'albedo.css'), downloaded.cssText, 'utf8'),
-    fs.writeFile(path.join(outDir, 'manifest.json'), downloaded.manifestText, 'utf8')
-  ]);
+  const suffix = `.tmp-${process.pid}-${Date.now()}`;
+  const cssTmp = path.join(outDir, `albedo.css${suffix}`);
+  const manifestTmp = path.join(outDir, `manifest.json${suffix}`);
+  const cssDest = path.join(outDir, 'albedo.css');
+  const manifestDest = path.join(outDir, 'manifest.json');
+  try {
+    await Promise.all([
+      fs.writeFile(cssTmp, downloaded.cssText, 'utf8'),
+      fs.writeFile(manifestTmp, downloaded.manifestText, 'utf8')
+    ]);
+    await Promise.all([
+      fs.rename(cssTmp, cssDest),
+      fs.rename(manifestTmp, manifestDest)
+    ]);
+  } catch (err) {
+    await Promise.allSettled([fs.rm(cssTmp, { force: true }), fs.rm(manifestTmp, { force: true })]);
+    throw err;
+  }
 
   const flavorIds = flavors.map((f) => f.id);
   logger.log?.(

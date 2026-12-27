@@ -131,4 +131,68 @@ describe('Fullscreen Adapter (src/adapters/render/fullscreen.js)', () => {
     assert.throws(() => attachFullscreenAdapter(null), TypeError);
     assert.throws(() => attachFullscreenAdapter({}), TypeError);
   });
+
+  it('locks Escape on entering fullscreen and enforces layered Escape precedence (overlay -> detour -> fullscreen)', () => {
+    const { mockDoc, mockElement } = createMockFullscreenEnvironment();
+    const dispatcher = createCommandDispatcher(topology);
+    const winListeners = new Map();
+    const lockedCalls = [];
+    let unlockedCount = 0;
+
+    const mockWin = {
+      navigator: {
+        keyboard: {
+          lock(keys) {
+            lockedCalls.push(keys);
+            return Promise.resolve();
+          },
+          unlock() {
+            unlockedCount++;
+          }
+        }
+      },
+      addEventListener(type, fn) {
+        if (!winListeners.has(type)) winListeners.set(type, new Set());
+        winListeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        winListeners.get(type)?.delete(fn);
+      },
+      dispatchKey(ev) {
+        for (const fn of winListeners.get('keydown') || []) fn(ev);
+      }
+    };
+
+    let overlayOpen = true;
+    const mockUI = { isOverlayOpen: () => overlayOpen };
+
+    const adapter = attachFullscreenAdapter(dispatcher, mockElement, {
+      document: mockDoc,
+      window: mockWin,
+      uiCoordinator: mockUI
+    });
+
+    // Enter fullscreen -> requests Keyboard Lock for Escape
+    adapter.request();
+    assert.equal(adapter.isFullscreen(), true);
+    assert.deepEqual(lockedCalls, [['Escape']]);
+
+    // 1. Overlay open -> Escape does NOT exit fullscreen
+    mockWin.dispatchKey({ key: 'Escape', defaultPrevented: false, preventDefault() {} });
+    assert.equal(adapter.isFullscreen(), true);
+
+    // 2. Detour mode (z > 0) -> Escape does NOT exit fullscreen
+    overlayOpen = false;
+    dispatcher.dispatch({ type: 'NAVIGATE_TO', y: 1, x: 1, z: 1 });
+    mockWin.dispatchKey({ key: 'Escape', defaultPrevented: false, preventDefault() {} });
+    assert.equal(adapter.isFullscreen(), true);
+
+    // 3. Main mode + no overlays -> Escape exits fullscreen and unlocks keyboard
+    dispatcher.dispatch({ type: 'EXIT_DETOUR' });
+    mockWin.dispatchKey({ key: 'Escape', defaultPrevented: false, preventDefault() {} });
+    assert.equal(adapter.isFullscreen(), false);
+    assert.ok(unlockedCount >= 1);
+
+    adapter.destroy();
+  });
 });

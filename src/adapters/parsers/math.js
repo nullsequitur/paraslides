@@ -61,7 +61,8 @@ function resolveRenderer(options = {}) {
       try {
         return globalThis.katex.renderToString(latex, {
           displayMode,
-          throwOnError: false
+          throwOnError: false,
+          trust: false
         });
       } catch (err) {
         return defaultMathRenderer(latex, { displayMode });
@@ -86,8 +87,8 @@ export function extractMath(text) {
   const len = text.length;
 
   while (i < len) {
-    // Check escaped dollar sign \$
-    if (text[i] === '\\' && i + 1 < len && text[i + 1] === '$') {
+    // Skip any escaped character pair (handles \$ as well as \\$ where \\ is an escaped backslash)
+    if (text[i] === '\\' && i + 1 < len) {
       i += 2;
       continue;
     }
@@ -137,8 +138,8 @@ export function extractMath(text) {
           continue;
         }
         if (text[j] === '$') {
-          // Avoid matching empty $$
-          if (j === start + 1) break;
+          // Avoid matching empty $$ or colliding with a display-math opener $$
+          if (j === start + 1 || (j + 1 < len && text[j + 1] === '$')) break;
           closing = j;
           break;
         }
@@ -216,7 +217,12 @@ function isInsideIgnoredElement(node, stopAt) {
   if (!current) return false;
 
   if (typeof current.closest === 'function') {
-    return Boolean(current.closest(IGNORED_SELECTOR));
+    const match = current.closest(IGNORED_SELECTOR);
+    if (!match) return false;
+    if (stopAt && typeof stopAt.contains === 'function') {
+      return match === stopAt || stopAt.contains(match);
+    }
+    return true;
   }
 
   while (current && current !== stopAt) {

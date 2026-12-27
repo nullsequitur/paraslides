@@ -14,7 +14,7 @@
  *   - Reflects navigation capabilities (canMoveUp, canMoveLeft, canMoveDown, canMoveRight)
  *   - Reflects section wrap hints: `↳` for next row wrap, `↰` for prev row wrap
  * - Optional Menu button (.hud-menu-btn) dispatching COMMAND_TOGGLE_MENU
- * - Locked-axis transient pulse (.is-locked-pulse and data-locked-attempt="true")
+ * - Quiet locked-axis state in DETOUR mode via disabled vertical radar hints
  * - Shared `.paraslides-dock` flex container support alongside standalone fixed positioning
  *
  * Pure ES module with zero external runtime dependencies.
@@ -198,26 +198,6 @@ export const HUD_BASE_STYLES = `
     pointer-events: none;
   }
 
-  #hud.is-locked-pulse,
-  .paraslides-hud.is-locked-pulse {
-    animation: hud-locked-shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-    border-color: var(--hud-lock-color, var(--color-danger, #ED91A2)) !important;
-    box-shadow: 0 0 14px color-mix(in srgb, var(--hud-lock-color, var(--color-danger, #ED91A2)) 60%, transparent) !important;
-  }
-
-  .hud-locked-warning {
-    color: var(--hud-lock-color, var(--color-danger, #ED91A2));
-    font-weight: 600;
-    font-size: 0.78rem;
-  }
-
-  @keyframes hud-locked-shake {
-    10%, 90% { transform: translate3d(-1px, 0, 0); }
-    20%, 80% { transform: translate3d(2px, 0, 0); }
-    30%, 50%, 70% { transform: translate3d(-3px, 0, 0); }
-    40%, 60% { transform: translate3d(3px, 0, 0); }
-  }
-
   @media (prefers-reduced-motion: reduce) {
     #hud,
     .paraslides-hud,
@@ -225,11 +205,6 @@ export const HUD_BASE_STYLES = `
     .hud-menu-btn,
     .hud-hint {
       transition: none;
-    }
-
-    #hud.is-locked-pulse,
-    .paraslides-hud.is-locked-pulse {
-      animation: none;
     }
   }
 }
@@ -646,9 +621,6 @@ export function attachHudRenderer(dispatcher, hudElement, options = {}) {
     }
   }
 
-  let lockedTimer = null;
-  const pulseDuration = typeof options.pulseDuration === 'number' ? options.pulseDuration : 600;
-
   let isBarHidden = false;
 
   /**
@@ -659,39 +631,22 @@ export function attachHudRenderer(dispatcher, hudElement, options = {}) {
   function toggleBarVisibility(force) {
     isBarHidden = force !== undefined ? Boolean(force) : !isBarHidden;
     if (isBarHidden) {
+      const doc = container.ownerDocument || (typeof document !== 'undefined' ? document : null);
+      const activeEl = doc && doc.activeElement;
+      if (activeEl && container.contains?.(activeEl) && typeof activeEl.blur === 'function') {
+        activeEl.blur();
+      }
       container.classList?.add('is-hidden');
       container.setAttribute?.('data-hidden', 'true');
+      container.setAttribute?.('aria-hidden', 'true');
     } else {
       container.classList?.remove('is-hidden');
       container.removeAttribute?.('data-hidden');
+      container.removeAttribute?.('aria-hidden');
     }
     if (typeof options.onVisibilityChange === 'function') {
       options.onVisibilityChange(!isBarHidden);
     }
-  }
-
-  /**
-   * Clears any active locked-axis transient pulse state.
-   */
-  function clearLockedPulse() {
-    if (lockedTimer !== null) {
-      clearTimeout(lockedTimer);
-      lockedTimer = null;
-    }
-    container.classList?.remove('is-locked-pulse');
-    container.removeAttribute?.('data-locked-attempt');
-  }
-
-  /**
-   * Triggers the locked-axis visual pulse and accessibility cue.
-   */
-  function triggerLockedPulse() {
-    clearLockedPulse();
-    container.classList?.add('is-locked-pulse');
-    container.setAttribute?.('data-locked-attempt', 'true');
-    lockedTimer = setTimeout(() => {
-      clearLockedPulse();
-    }, pulseDuration);
   }
 
   /**
@@ -742,10 +697,12 @@ export function attachHudRenderer(dispatcher, hudElement, options = {}) {
       detourCueEl.textContent = 'i';
       detourCueEl.setAttribute?.('data-mode', 'MAIN');
       if (hasDetour) {
+        const cueLabel = `Enter detour (${detourCount} slide${detourCount === 1 ? '' : 's'})`;
         detourCueEl.classList?.add('is-active');
         detourCueEl.classList?.remove('is-disabled');
         detourCueEl.setAttribute?.('data-enabled', 'true');
         detourCueEl.setAttribute?.('aria-disabled', 'false');
+        detourCueEl.setAttribute?.('aria-label', cueLabel);
         detourCueEl.setAttribute?.('tabindex', '0');
         detourCueEl.setAttribute?.('title', `Detour (${detourCount} slide${detourCount === 1 ? '' : 's'}) i`);
       } else {
@@ -753,6 +710,7 @@ export function attachHudRenderer(dispatcher, hudElement, options = {}) {
         detourCueEl.classList?.add('is-disabled');
         detourCueEl.setAttribute?.('data-enabled', 'false');
         detourCueEl.setAttribute?.('aria-disabled', 'true');
+        detourCueEl.setAttribute?.('aria-label', 'No detours on this slide');
         detourCueEl.setAttribute?.('tabindex', '-1');
         detourCueEl.setAttribute?.('title', 'No detours on this slide');
       }
@@ -764,6 +722,7 @@ export function attachHudRenderer(dispatcher, hudElement, options = {}) {
       detourCueEl.classList?.remove('is-disabled');
       detourCueEl.setAttribute?.('data-enabled', 'true');
       detourCueEl.setAttribute?.('aria-disabled', 'false');
+      detourCueEl.setAttribute?.('aria-label', 'Return from detour');
       detourCueEl.setAttribute?.('tabindex', '0');
       detourCueEl.setAttribute?.('title', 'Return from Detour o');
     }
@@ -813,20 +772,12 @@ export function attachHudRenderer(dispatcher, hudElement, options = {}) {
     radarEl.setAttribute?.('data-will-wrap-left', String(willWrapPrevSection));
     radarEl.setAttribute?.('data-will-wrap-right', String(willWrapNextSection));
 
-    // 5. Locked-axis Warning / Pulse
-    const isLockedAttempt = Boolean(event.feedback?.verticalLockedAttempt || event.verticalLockedAttempt);
-    if (isLockedAttempt) {
-      triggerLockedPulse();
-    } else {
-      clearLockedPulse();
-    }
-
-    // 6. HUD visibility toggle (via 'b' key / COMMAND_TOGGLE_HUD)
+    // 5. HUD visibility toggle (via 'b' key / COMMAND_TOGGLE_HUD)
     if (event.feedback?.toggleHud || event.toggleHud) {
       toggleBarVisibility();
     }
 
-    // 7. Optional onRender callback
+    // 6. Optional onRender callback
     if (typeof options.onRender === 'function') {
       options.onRender(event);
     }
@@ -836,10 +787,9 @@ export function attachHudRenderer(dispatcher, hudElement, options = {}) {
   let unsubscribe = dispatcher.subscribe(handleStateChange);
 
   /**
-   * Unsubscribes from dispatcher, cancels timers, and cleans up HUD references.
+   * Unsubscribes from dispatcher and cleans up HUD listeners.
    */
   const destroy = function destroy() {
-    clearLockedPulse();
     if (typeof detourCueEl?.removeEventListener === 'function') {
       detourCueEl.removeEventListener('click', handleDetourCueActivate);
       detourCueEl.removeEventListener('keydown', handleDetourCueKeydown);
@@ -856,6 +806,7 @@ export function attachHudRenderer(dispatcher, hudElement, options = {}) {
   destroy.toggle = toggleBarVisibility;
   destroy.show = () => toggleBarVisibility(false);
   destroy.hide = () => toggleBarVisibility(true);
+  destroy.setVisible = (visible) => toggleBarVisibility(!visible);
   destroy.isVisible = () => !isBarHidden;
   destroy.destroy = destroy;
 

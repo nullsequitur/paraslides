@@ -7,8 +7,14 @@
  * and presenter tools. Pure JavaScript with zero DOM/CSS dependencies.
  */
 
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function isPlainObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }
 
 function deepClone(value) {
@@ -18,8 +24,12 @@ function deepClone(value) {
   if (Array.isArray(value)) {
     return value.map(deepClone);
   }
+  if (!isPlainObject(value)) {
+    return value;
+  }
   const copy = {};
   for (const key of Object.keys(value)) {
+    if (DANGEROUS_KEYS.has(key)) continue;
     copy[key] = deepClone(value[key]);
   }
   return copy;
@@ -104,8 +114,8 @@ export const DEFAULT_CONFIG = deepFreeze({
   },
   laserPointer: {
     enabled: true,
-    size: 16,
-    glowSpread: 14,
+    size: 9,
+    glowSpread: 5,
     color: null
   },
   telestrator: {
@@ -139,13 +149,19 @@ export function registerConfigSection(name, defaults, hooks = {}) {
     throw new TypeError('Config section defaults must be a plain object.');
   }
   const key = name.trim();
-  registeredSections.set(key, {
+  if (DANGEROUS_KEYS.has(key) || Object.prototype.hasOwnProperty.call(DEFAULT_CONFIG, key)) {
+    throw new TypeError(`Cannot register reserved or built-in config section: "${key}".`);
+  }
+  const entry = {
     defaults: deepFreeze(deepClone(defaults)),
     validate: typeof hooks.validate === 'function' ? hooks.validate : null,
     merge: typeof hooks.merge === 'function' ? hooks.merge : null
-  });
+  };
+  registeredSections.set(key, entry);
   return () => {
-    registeredSections.delete(key);
+    if (registeredSections.get(key) === entry) {
+      registeredSections.delete(key);
+    }
   };
 }
 
@@ -337,42 +353,26 @@ function clampFinite(value, min, fallback) {
  * @param {object|null|undefined} [overrides=null] - User configuration overrides.
  * @returns {object} Merged configuration object.
  */
-export function mergeConfig(base = createDefaultConfig(), overrides = null) {
-  const defaults = createDefaultConfig();
-  const safeBase = isPlainObject(base) ? base : defaults;
+function applySectionOverrides(result, source) {
+  if (!isPlainObject(source)) return;
 
-  const result = deepClone(defaults);
-
-  // Overlay safeBase onto defaults so partial bases never lose default keys
-  for (const key of Object.keys(safeBase)) {
-    if (isPlainObject(safeBase[key]) && isPlainObject(result[key])) {
-      result[key] = { ...result[key], ...deepClone(safeBase[key]) };
-    } else if (safeBase[key] !== undefined) {
-      result[key] = deepClone(safeBase[key]);
-    }
-  }
-
-  if (!isPlainObject(overrides)) {
-    return result;
-  }
-
-  if (isPlainObject(overrides.cursorAutoHide)) {
-    const src = overrides.cursorAutoHide;
+  if (isPlainObject(source.cursorAutoHide)) {
+    const src = source.cursorAutoHide;
     if (typeof src.enabled === 'boolean') result.cursorAutoHide.enabled = src.enabled;
     result.cursorAutoHide.delayMs = clampFinite(src.delayMs, 0, result.cursorAutoHide.delayMs);
     if (typeof src.fullscreenOnly === 'boolean') result.cursorAutoHide.fullscreenOnly = src.fullscreenOnly;
   }
 
-  if (isPlainObject(overrides.laserPointer)) {
-    const src = overrides.laserPointer;
+  if (isPlainObject(source.laserPointer)) {
+    const src = source.laserPointer;
     if (typeof src.enabled === 'boolean') result.laserPointer.enabled = src.enabled;
     result.laserPointer.size = clampFinite(src.size, 1, result.laserPointer.size);
     result.laserPointer.glowSpread = clampFinite(src.glowSpread, 0, result.laserPointer.glowSpread);
     if (typeof src.color === 'string' || src.color === null) result.laserPointer.color = src.color;
   }
 
-  if (isPlainObject(overrides.telestrator)) {
-    const src = overrides.telestrator;
+  if (isPlainObject(source.telestrator)) {
+    const src = source.telestrator;
     if (typeof src.enabled === 'boolean') result.telestrator.enabled = src.enabled;
     result.telestrator.fadeDurationMs = clampFinite(src.fadeDurationMs, 0, result.telestrator.fadeDurationMs);
     result.telestrator.strokeWidth = clampFinite(src.strokeWidth, 1, result.telestrator.strokeWidth);
@@ -380,8 +380,8 @@ export function mergeConfig(base = createDefaultConfig(), overrides = null) {
     if (typeof src.color === 'string' || src.color === null) result.telestrator.color = src.color;
   }
 
-  if (isPlainObject(overrides.navigation)) {
-    const src = overrides.navigation;
+  if (isPlainObject(source.navigation)) {
+    const src = source.navigation;
     if (typeof src.continuousWrap === 'boolean') result.navigation.continuousWrap = src.continuousWrap;
     result.navigation.countTimeoutMs = clampFinite(src.countTimeoutMs, 0, result.navigation.countTimeoutMs);
     result.navigation.maxCount = Math.trunc(clampFinite(src.maxCount, 1, result.navigation.maxCount));
@@ -390,8 +390,8 @@ export function mergeConfig(base = createDefaultConfig(), overrides = null) {
     }
   }
 
-  if (isPlainObject(overrides.theme)) {
-    const src = overrides.theme;
+  if (isPlainObject(source.theme)) {
+    const src = source.theme;
     if (typeof src.active === 'string' && src.active.trim().length > 0) result.theme.active = src.active.trim();
     if (typeof src.darkFallback === 'string' && src.darkFallback.trim().length > 0) result.theme.darkFallback = src.darkFallback.trim();
     if (typeof src.lightFallback === 'string' && src.lightFallback.trim().length > 0) result.theme.lightFallback = src.lightFallback.trim();
@@ -405,78 +405,91 @@ export function mergeConfig(base = createDefaultConfig(), overrides = null) {
     }
   }
 
-  if (isPlainObject(overrides.input)) {
-    const src = overrides.input;
+  if (isPlainObject(source.input)) {
+    const src = source.input;
     if (typeof src.enabled === 'boolean') result.input.enabled = src.enabled;
     if (Array.isArray(src.presets)) result.input.presets = [...src.presets];
-    if (isPlainObject(src.bindings)) result.input.bindings = { ...result.input.bindings, ...src.bindings };
+    if (isPlainObject(src.bindings)) {
+      result.input.bindings = { ...result.input.bindings, ...deepClone(src.bindings) };
+    }
     if (typeof src.capture === 'boolean') result.input.capture = src.capture;
     if (typeof src.enableCounts === 'boolean') result.input.enableCounts = src.enableCounts;
     if (typeof src.enableSequences === 'boolean') result.input.enableSequences = src.enableSequences;
   }
 
-  if (isPlainObject(overrides.hud)) {
-    if (typeof overrides.hud.enabled === 'boolean') result.hud.enabled = overrides.hud.enabled;
-    if (typeof overrides.hud.visible === 'boolean') result.hud.visible = overrides.hud.visible;
+  if (isPlainObject(source.hud)) {
+    if (typeof source.hud.enabled === 'boolean') result.hud.enabled = source.hud.enabled;
+    if (typeof source.hud.visible === 'boolean') result.hud.visible = source.hud.visible;
   }
 
-  if (isPlainObject(overrides.presenterOrb)) {
-    if (typeof overrides.presenterOrb.enabled === 'boolean') result.presenterOrb.enabled = overrides.presenterOrb.enabled;
-    if (typeof overrides.presenterOrb.visible === 'boolean') result.presenterOrb.visible = overrides.presenterOrb.visible;
+  if (isPlainObject(source.presenterOrb)) {
+    if (typeof source.presenterOrb.enabled === 'boolean') result.presenterOrb.enabled = source.presenterOrb.enabled;
+    if (typeof source.presenterOrb.visible === 'boolean') result.presenterOrb.visible = source.presenterOrb.visible;
   }
 
-  if (isPlainObject(overrides.mapMode)) {
-    if (typeof overrides.mapMode.enabled === 'boolean') result.mapMode.enabled = overrides.mapMode.enabled;
+  if (isPlainObject(source.mapMode)) {
+    if (typeof source.mapMode.enabled === 'boolean') result.mapMode.enabled = source.mapMode.enabled;
   }
 
-  if (isPlainObject(overrides.menu)) {
-    if (typeof overrides.menu.enabled === 'boolean') result.menu.enabled = overrides.menu.enabled;
-    if (typeof overrides.menu.defaultPanel === 'string' && overrides.menu.defaultPanel.trim()) {
-      result.menu.defaultPanel = overrides.menu.defaultPanel.trim();
+  if (isPlainObject(source.menu)) {
+    if (typeof source.menu.enabled === 'boolean') result.menu.enabled = source.menu.enabled;
+    if (typeof source.menu.defaultPanel === 'string' && source.menu.defaultPanel.trim()) {
+      result.menu.defaultPanel = source.menu.defaultPanel.trim();
     }
   }
 
-  if (isPlainObject(overrides.fullscreen)) {
-    if (typeof overrides.fullscreen.enabled === 'boolean') result.fullscreen.enabled = overrides.fullscreen.enabled;
+  if (isPlainObject(source.fullscreen)) {
+    if (typeof source.fullscreen.enabled === 'boolean') result.fullscreen.enabled = source.fullscreen.enabled;
   }
 
-  if (isPlainObject(overrides.hashRouter)) {
-    if (typeof overrides.hashRouter.enabled === 'boolean') result.hashRouter.enabled = overrides.hashRouter.enabled;
-    if (typeof overrides.hashRouter.useReplaceState === 'boolean') result.hashRouter.useReplaceState = overrides.hashRouter.useReplaceState;
+  if (isPlainObject(source.hashRouter)) {
+    if (typeof source.hashRouter.enabled === 'boolean') result.hashRouter.enabled = source.hashRouter.enabled;
+    if (typeof source.hashRouter.useReplaceState === 'boolean') result.hashRouter.useReplaceState = source.hashRouter.useReplaceState;
   }
 
-  if (isPlainObject(overrides.print)) {
-    if (typeof overrides.print.enabled === 'boolean') result.print.enabled = overrides.print.enabled;
-    if (['main', 'interleaved', 'appendix'].includes(overrides.print.mode)) {
-      result.print.mode = overrides.print.mode;
+  if (isPlainObject(source.print)) {
+    if (typeof source.print.enabled === 'boolean') result.print.enabled = source.print.enabled;
+    if (['main', 'interleaved', 'appendix'].includes(source.print.mode)) {
+      result.print.mode = source.print.mode;
     }
   }
 
-  if (isPlainObject(overrides.extensionAdvisory)) {
-    if (typeof overrides.extensionAdvisory.enabled === 'boolean') result.extensionAdvisory.enabled = overrides.extensionAdvisory.enabled;
-    result.extensionAdvisory.autoDismissMs = clampFinite(overrides.extensionAdvisory.autoDismissMs, 0, result.extensionAdvisory.autoDismissMs);
+  if (isPlainObject(source.extensionAdvisory)) {
+    if (typeof source.extensionAdvisory.enabled === 'boolean') result.extensionAdvisory.enabled = source.extensionAdvisory.enabled;
+    result.extensionAdvisory.autoDismissMs = clampFinite(source.extensionAdvisory.autoDismissMs, 0, result.extensionAdvisory.autoDismissMs);
   }
 
-  if (isPlainObject(overrides.math)) {
-    if (typeof overrides.math.enabled === 'boolean') result.math.enabled = overrides.math.enabled;
+  if (isPlainObject(source.math)) {
+    if (typeof source.math.enabled === 'boolean') result.math.enabled = source.math.enabled;
   }
 
-  // Merge registered extension sections and preserve any custom user sections
+  // Merge registered extension sections and preserve any safe custom user sections
   const builtInKeys = new Set(Object.keys(DEFAULT_CONFIG));
-  for (const key of Object.keys(overrides)) {
-    if (builtInKeys.has(key)) continue;
+  for (const key of Object.keys(source)) {
+    if (DANGEROUS_KEYS.has(key) || builtInKeys.has(key)) continue;
     const reg = registeredSections.get(key);
     if (reg) {
-      if (isPlainObject(overrides[key])) {
+      if (isPlainObject(source[key])) {
         result[key] = reg.merge
-          ? reg.merge(result[key] || deepClone(reg.defaults), overrides[key])
-          : { ...(result[key] || deepClone(reg.defaults)), ...deepClone(overrides[key]) };
+          ? reg.merge(result[key] || deepClone(reg.defaults), deepClone(source[key]))
+          : { ...(result[key] || deepClone(reg.defaults)), ...deepClone(source[key]) };
       }
-    } else if (overrides[key] !== undefined) {
-      result[key] = isPlainObject(result[key]) && isPlainObject(overrides[key])
-        ? { ...result[key], ...deepClone(overrides[key]) }
-        : deepClone(overrides[key]);
+    } else if (source[key] !== undefined) {
+      result[key] = isPlainObject(result[key]) && isPlainObject(source[key])
+        ? { ...result[key], ...deepClone(source[key]) }
+        : deepClone(source[key]);
     }
+  }
+}
+
+export function mergeConfig(base = createDefaultConfig(), overrides = null) {
+  const result = createDefaultConfig();
+
+  if (isPlainObject(base)) {
+    applySectionOverrides(result, base);
+  }
+  if (isPlainObject(overrides)) {
+    applySectionOverrides(result, overrides);
   }
 
   return result;

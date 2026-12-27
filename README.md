@@ -53,24 +53,26 @@ paraslides treats your slide deck like an open document in Vim: **Sections are R
 | :--- | :--- | :--- | :--- |
 | **`l`** | `ArrowRight` | Next column (`x + 1`, wraps to next row when `continuousWrap` is enabled) | Next detour slide (`z + 1`) |
 | **`h`** | `ArrowLeft` | Previous column (`x - 1`, wraps to prev row when `continuousWrap` is enabled) | Previous detour slide (`z - 1`) |
-| **`j`** | `ArrowDown` | Next row (`y + 1`, uses `stickyColumn` or `sectionMemory`) | **Locked** (emits warning pulse) |
-| **`k`** | `ArrowUp` | Previous row (`y - 1`, uses `stickyColumn` or `sectionMemory`) | **Locked** (emits warning pulse) |
+| **`j`** | `ArrowDown` | Next row (`y + 1`, uses `stickyColumn` or `sectionMemory`) | **Locked** (quiet no-op; vertical arrows dimmed) |
+| **`k`** | `ArrowUp` | Previous row (`y - 1`, uses `stickyColumn` or `sectionMemory`) | **Locked** (quiet no-op; vertical arrows dimmed) |
 | **`Space`** / **`Enter`** | — | **Linear next slide** (advances forward across pages & rows) | Next detour slide / exit to next main slide |
 | **`i`** | — | **Enter Detour** (resumes `lastZ[y][x]`) | No-op (already in Detour) |
 | **`I`** | `Shift + i` | **Reset Detour Memory** for current page | Reset detour to `z = 1` |
 | **`o`** | `Escape` | No-op | **Exit Detour** (returns to parent slide) |
 | **`M`** / **`:`** | — | **Toggle Modular Menu & Theme Picker** | **Toggle Modular Menu & Theme Picker** |
 | **`m`** | — | **Toggle 2D Overview Map Mode** | **Toggle 2D Overview Map Mode** |
-| **`f`** | — | **Toggle Fullscreen** | **Toggle Fullscreen** |
+| **`f`** | — | **Toggle Fullscreen** (layered `Escape`: Overlay &rarr; Detour &rarr; Fullscreen*) | **Toggle Fullscreen** |
 | **`b`** | — | **Toggle HUD Navigation Bar** | **Toggle HUD Navigation Bar** |
 | **`B`** | `Shift + b` | **Toggle Presenter Status Orb** | **Toggle Presenter Status Orb** |
 | **`p`** | — | **Toggle Laser Spotlight** (exclusive with Telestrator) | **Toggle Laser Spotlight** |
 | **`t`** | — | **Toggle Telestrator Pen** (exclusive with Laser) | **Toggle Telestrator Pen** |
 | **`c`** | — | **Clear Telestrator Drawings** | **Clear Telestrator Drawings** |
 | **`0`** / **`$`** | — | Jump to row start (`x = 0`) / row end (`x = X_max`) | Jump to detour start (`z = 1`) / end (`z = Z_max`) |
-| **`gg`** / **`G`** | — | Jump to top row (`y = 0`) / bottom row (`y = Y_max`) | **Locked** (emits warning pulse) |
+| **`gg`** / **`G`** | — | Jump to top row (`y = 0`) / bottom row (`y = Y_max`) | **Locked** (quiet no-op) |
 | **`[count]key`** | — | Count multiplier (e.g. `3l`, `2j`, `4gg`, clamped to `maxCount`) | Count multiplier on `h`/`l` |
 | **`Ctrl + P`** | — | Print / Save to PDF (`main`, `interleaved`, or `appendix`) | Print / Save to PDF |
+
+> \* **Fullscreen `Escape` Precedence:** On Chromium/Edge, paraslides uses the Keyboard Lock API (`navigator.keyboard.lock(['Escape'])`) so pressing `Escape` closes open overlays (Menu / Map) first, exits Detour second, and exits Fullscreen only from Main mode with no overlays open. Firefox and Safari reserve short-press `Escape` for exiting fullscreen at the browser level by design — <kbd>o</kbd>, <kbd>M</kbd>/<kbd>:</kbd>, and <kbd>m</kbd> always work without exiting fullscreen in every browser.
 
 ---
 
@@ -132,8 +134,8 @@ Configure themes, navigation policies, keybinding presets, and every module decl
   "menu": { "enabled": true, "defaultPanel": "themes" },
   "print": { "enabled": true, "mode": "main" },
   "cursorAutoHide": { "enabled": true, "delayMs": 2500, "fullscreenOnly": true },
-  "laserPointer": { "enabled": true, "size": 18, "glowSpread": 14 },
-  "telestrator": { "enabled": true, "fadeDurationMs": 3000, "strokeWidth": 3.5 }
+  "laserPointer": { "enabled": true, "size": 9, "glowSpread": 5 },
+  "telestrator": { "enabled": true, "fadeDurationMs": 3000, "strokeWidth": 3 }
 }
 </script>
 ```
@@ -244,7 +246,7 @@ Run the test suite using Node's native test runner (zero external test dependenc
 npm test
 ```
 
-Includes **481 unit and integration tests** (100% pass rate) across 130 test suites covering:
+Includes **498 unit and integration tests** (100% pass rate) across 131 test suites covering:
 - Pure topology bounds, state machine invariants, extensible config schema, and theme domain math
 - Inbound/Outbound Navigation, Theme, UI Coordinator, DeckLoader, and Serialization ports
 - Modular input presets, sequence buffer, hash router, and extension advisory

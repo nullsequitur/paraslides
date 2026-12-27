@@ -15,6 +15,8 @@ import {
   MODE_DETOUR,
   updateCoordinates,
   resetDetourMemory,
+  cloneState,
+  isValidStateForTopology,
   getLastX,
   getLastZ
 } from './state.js';
@@ -192,9 +194,19 @@ export function computeCapabilities(topology, state, options = {}) {
  * @param {object} [options={}] - Optional navigation configuration.
  * @returns {Readonly<object>} Frozen state snapshot payload.
  */
+function deepFreezeValue(val) {
+  if (val === null || typeof val !== 'object') return val;
+  if (Object.isFrozen(val)) return val;
+  Object.freeze(val);
+  for (const key of Object.keys(val)) {
+    deepFreezeValue(val[key]);
+  }
+  return val;
+}
+
 export function buildStatePayload(topology, state, feedback = {}, options = {}) {
   const capabilities = computeCapabilities(topology, state, options);
-  const frozenFeedback = Object.freeze({ ...feedback });
+  const frozenFeedback = deepFreezeValue({ ...feedback });
 
   return Object.freeze({
     ...frozenFeedback,
@@ -245,14 +257,16 @@ export function processCommand(topology, currentState, command, options = {}) {
   if (customHandler) {
     const customRes = customHandler(topology, currentState, command) || {};
     if (customRes.state) {
-      nextState = customRes.state;
+      if (!isValidStateForTopology(topology, customRes.state)) {
+        throw new RangeError(`Custom command "${commandType}" returned an invalid state for the deck topology.`);
+      }
+      nextState = Object.isFrozen(customRes.state) ? customRes.state : cloneState(customRes.state);
     }
     if (customRes.feedback && typeof customRes.feedback === 'object') {
       feedback = { ...customRes.feedback };
     }
     const payload = buildStatePayload(topology, nextState, feedback, options);
-    const frozenFeedback = Object.freeze({ ...feedback });
-    return Object.freeze({ state: nextState, payload, feedback: frozenFeedback });
+    return Object.freeze({ state: nextState, payload, feedback: payload.feedback });
   }
 
   const isDetour = currentState.mode === MODE_DETOUR;
@@ -381,6 +395,9 @@ export function processCommand(topology, currentState, command, options = {}) {
     case COMMAND_RESET_DETOUR_MEMORY: {
       if (typeof command === 'object' && command !== null && command.all === true) {
         nextState = resetDetourMemory(currentState);
+        if (isDetour && currentState.z !== 1) {
+          nextState = updateCoordinates(nextState, currentState.y, currentState.x, 1, topology);
+        }
       } else {
         const targetY = (typeof command === 'object' && command !== null && Number.isInteger(command.y))
           ? command.y

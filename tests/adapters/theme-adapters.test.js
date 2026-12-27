@@ -172,7 +172,8 @@ describe('DOM Theme Applier (src/adapters/theme/dom-theme-applier.js)', () => {
     const applier = attachThemeApplier(tm, {
       documentRef: doc,
       windowRef: win,
-      persist: false
+      persist: false,
+      allowRemote: true
     });
 
     assert.strictEqual(doc.querySelector(`link[${THEME_LINK_ATTR}]`), null);
@@ -199,6 +200,31 @@ describe('DOM Theme Applier (src/adapters/theme/dom-theme-applier.js)', () => {
     applier.destroy();
     assert.strictEqual(doc.querySelector(`link[${THEME_LINK_ATTR}]`), null);
     assert.strictEqual(doc.getElementById(ACTIVE_THEME_STYLE_ID), null);
+  });
+
+  it('blocks remote cssUrl injection when allowRemote is false', () => {
+    const doc = createMockDocument();
+    const win = createMockWindow(true);
+    const tm = createThemeManager();
+
+    tm.registerTheme({
+      id: 'blocked-remote-css',
+      label: 'Blocked Remote CSS',
+      mode: 'dark',
+      cssUrl: 'https://evil.example/track.css',
+      tokens: { '--bg-main': '#111111' }
+    });
+
+    const applier = attachThemeApplier(tm, {
+      documentRef: doc,
+      windowRef: win,
+      persist: false,
+      allowRemote: false
+    });
+
+    tm.setTheme('blocked-remote-css');
+    assert.strictEqual(doc.querySelector(`link[${THEME_LINK_ATTR}]`), null);
+    applier.destroy();
   });
 });
 
@@ -373,12 +399,25 @@ describe('GitHub & URL Theme Loaders (src/adapters/theme/github-loader.js)', () 
     assert.strictEqual(localCss[0].cssUrl, './themes/local.css');
     assert.strictEqual(localCss[0].mode, 'light');
 
-    // Remote HTTPS allowed when allowRemote is true
+    // Remote HTTPS allowed when allowRemote is true (including query-string CSS URLs)
     const remoteCss = await loader(
       { type: 'css', url: 'https://example.com/custom.css', id: 'remote-css' },
       { allowRemote: true }
     );
     assert.strictEqual(remoteCss[0].cssUrl, 'https://example.com/custom.css');
+
+    const queryCss = await loader('./themes/local.css?v=2');
+    assert.strictEqual(queryCss[0].cssUrl, './themes/local.css?v=2');
+
+    // Backslash protocol-relative URL rejected
+    await assert.rejects(() => loader('/\\evil.example/theme.css'), TypeError);
+
+    // Non-404 manifest errors in GitHub loader must reject rather than registering ghost themes
+    const failingGhLoader = createGitHubThemeLoader({
+      allowRemote: true,
+      fetchImpl: async () => { throw new Error('Network offline'); }
+    });
+    await assert.rejects(() => failingGhLoader('github:acme/offline-theme'), /Network offline/);
   });
 });
 
@@ -479,5 +518,19 @@ describe('Build-Time Theme Sync Script (scripts/sync-themes.mjs)', () => {
     assert.strictEqual(parsed.ref, 'v2.0.0');
     assert.strictEqual(parsed.allowFallback, true);
     assert.strictEqual(parsed.checkOnly, true);
+
+    assert.throws(() => parseCliArgs(['--out=']), TypeError);
+    assert.throws(() => parseCliArgs(['--repo', '--allow-fallback']), TypeError);
+  });
+
+  it('keeps BUILTIN_ALBEDO_FLAVORS in parity with vendored src/themes/albedo/manifest.json', async () => {
+    const manifestText = await fs.readFile(path.join(DEFAULT_ALBEDO_OUT_DIR, 'manifest.json'), 'utf8');
+    const manifest = JSON.parse(manifestText);
+    assert.strictEqual(manifest.flavors.length, BUILTIN_ALBEDO_FLAVORS.length);
+    for (let i = 0; i < manifest.flavors.length; i++) {
+      assert.strictEqual(BUILTIN_ALBEDO_FLAVORS[i].id, manifest.flavors[i].id);
+      assert.deepStrictEqual(BUILTIN_ALBEDO_FLAVORS[i].neutrals, manifest.flavors[i].neutrals);
+      assert.deepStrictEqual(BUILTIN_ALBEDO_FLAVORS[i].accents, manifest.flavors[i].accents);
+    }
   });
 });

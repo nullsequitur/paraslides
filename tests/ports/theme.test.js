@@ -90,4 +90,12 @@ describe('Theme Management Port (src/ports/theme.js)', () => {
     assert.strictEqual(called, true);
     assert.strictEqual(errors.length, 1);
   });
+
+  it('cycles safely with large negative or non-integer steps', () => {
+    const tm = createThemeManager();
+    const snap = tm.cycleTheme(-5);
+    assert.strictEqual(snap.activeId, 'albedo-corona');
+    const snap2 = tm.cycleTheme(NaN);
+    assert.strictEqual(snap2.activeId, 'albedo-umbra');
+  });
 });

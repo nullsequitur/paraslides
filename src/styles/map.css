@@ -199,4 +199,13 @@
     font-family: var(--font-mono);
     font-weight: 600;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    #paraslides-map,
+    .paraslides-map-overlay,
+    .paraslides-map-close-btn,
+    .paraslides-map-card {
+      transition: none !important;
+    }
+  }
 }

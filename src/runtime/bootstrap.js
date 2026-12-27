@@ -100,16 +100,28 @@ export function createModuleRegistry(initialModules = []) {
 
   function mountAll(ctx, { exclude = [] } = {}) {
     const excludeSet = new Set(exclude);
-    for (const [id, def] of definitions.entries()) {
-      if (excludeSet.has(id)) continue;
-      if (typeof def.enabled === 'function' && !def.enabled(ctx.config, ctx)) {
-        continue;
+    try {
+      for (const [id, def] of definitions.entries()) {
+        if (excludeSet.has(id)) continue;
+        if (typeof def.enabled === 'function' && !def.enabled(ctx.config, ctx)) {
+          continue;
+        }
+        // If re-mounting an already-mounted ID, tear down the prior handle first
+        if (mounted.has(id)) {
+          teardownHandle(mounted.get(id));
+          mounted.delete(id);
+          const prevIdx = mountOrder.indexOf(id);
+          if (prevIdx !== -1) mountOrder.splice(prevIdx, 1);
+        }
+        const handle = def.mount(ctx);
+        if (handle !== null && handle !== undefined) {
+          mounted.set(id, handle);
+          mountOrder.push(id);
+        }
       }
-      const handle = def.mount(ctx);
-      if (handle !== null && handle !== undefined) {
-        mounted.set(id, handle);
-        mountOrder.push(id);
-      }
+    } catch (err) {
+      destroyAll();
+      throw err;
     }
     return mounted;
   }
@@ -196,6 +208,7 @@ export function createBuiltinModules() {
           windowRef: ctx.windowRef,
           targetElement: ctx.themeTarget,
           persist: ctx.config.theme?.persist !== false,
+          allowRemote: Boolean(ctx.config.theme?.allowRemote),
           storage: ctx.storage
         });
       }
@@ -243,8 +256,12 @@ export function createBuiltinModules() {
           injectStyles: false,
           showMenuButton: ctx.config.menu?.enabled !== false
         });
-        if (ctx.config.hud?.visible === false && typeof handle.setVisible === 'function') {
-          handle.setVisible(false);
+        if (ctx.config.hud?.visible === false) {
+          if (typeof handle.setVisible === 'function') {
+            handle.setVisible(false);
+          } else if (typeof handle.hide === 'function') {
+            handle.hide();
+          }
         }
         return handle;
       }
@@ -258,10 +275,15 @@ export function createBuiltinModules() {
         if (!target) return null;
         const handle = attachPresenterOrb(ctx.dispatcher, target, {
           injectStyles: false,
+          document: ctx.documentRef,
           documentRef: ctx.documentRef
         });
-        if (ctx.config.presenterOrb?.visible === false && typeof handle.setVisible === 'function') {
-          handle.setVisible(false);
+        if (ctx.config.presenterOrb?.visible === false) {
+          if (typeof handle.setVisible === 'function') {
+            handle.setVisible(false);
+          } else if (typeof handle.hide === 'function') {
+            handle.hide();
+          }
         }
         return handle;
       }
@@ -274,6 +296,7 @@ export function createBuiltinModules() {
         const mode = ctx.config.print?.mode || 'main';
         const normalizedMode = mode === 'main' ? 'main-only' : mode;
         return attachPrintAdapter(ctx.deckEl, ctx.windowRef, {
+          mode: normalizedMode,
           defaultMode: normalizedMode,
           injectStyles: false
         });
@@ -287,6 +310,7 @@ export function createBuiltinModules() {
         return attachMapMode(ctx.dispatcher, ctx.overlayRoot || ctx.deckEl, {
           topology: ctx.topology,
           keyTarget: ctx.windowRef,
+          document: ctx.documentRef,
           documentRef: ctx.documentRef,
           uiCoordinator: ctx.uiCoordinator,
           bufferTimeout: ctx.config.navigation?.countTimeoutMs,
@@ -301,11 +325,14 @@ export function createBuiltinModules() {
         if (ctx.injectStyles) injectMenuStyles(ctx.documentRef);
         return attachMenu(ctx.dispatcher, {
           container: ctx.overlayRoot || ctx.deckEl,
+          document: ctx.documentRef,
           documentRef: ctx.documentRef,
+          window: ctx.windowRef,
           windowRef: ctx.windowRef,
           themeManager: ctx.themeManager,
           uiCoordinator: ctx.uiCoordinator,
           printAdapter: ctx.registry.get('print'),
+          getPrintAdapter: () => ctx.registry.get('print'),
           config: ctx.config,
           defaultPanel: ctx.config.menu?.defaultPanel || 'themes',
           allowRemoteThemes: Boolean(ctx.config.theme?.allowRemote),
@@ -319,7 +346,11 @@ export function createBuiltinModules() {
       mount(ctx) {
         const fsTarget = ctx.documentRef?.documentElement || ctx.deckEl;
         return attachFullscreenAdapter(ctx.dispatcher, fsTarget, {
-          documentRef: ctx.documentRef
+          document: ctx.documentRef,
+          documentRef: ctx.documentRef,
+          window: ctx.windowRef,
+          windowRef: ctx.windowRef,
+          uiCoordinator: ctx.uiCoordinator
         });
       }
     },
@@ -356,9 +387,12 @@ export function createBuiltinModules() {
       mount(ctx) {
         if (!ctx.overlayRoot) return null;
         return attachVimExtensionAdvisory(ctx.overlayRoot, {
+          window: ctx.windowRef,
           windowRef: ctx.windowRef,
+          document: ctx.documentRef,
           documentRef: ctx.documentRef,
-          autoDismissMs: ctx.config.extensionAdvisory?.autoDismissMs
+          autoDismissMs: ctx.config.extensionAdvisory?.autoDismissMs,
+          injectStyles: ctx.injectStyles
         });
       }
     },
@@ -370,7 +404,9 @@ export function createBuiltinModules() {
         if (ctx.injectStyles) injectCursorAutoHideStyles(ctx.documentRef);
         return attachCursorAutoHide(ctx.overlayRoot, {
           ...ctx.config.cursorAutoHide,
+          document: ctx.documentRef,
           documentRef: ctx.documentRef,
+          uiCoordinator: ctx.uiCoordinator,
           injectStyles: false
         });
       }
@@ -383,6 +419,7 @@ export function createBuiltinModules() {
         if (ctx.injectStyles) injectLaserPointerStyles(ctx.documentRef);
         return attachLaserPointer(ctx.dispatcher, ctx.overlayRoot, {
           ...ctx.config.laserPointer,
+          document: ctx.documentRef,
           documentRef: ctx.documentRef,
           uiCoordinator: ctx.uiCoordinator,
           injectStyles: false
@@ -397,7 +434,9 @@ export function createBuiltinModules() {
         if (ctx.injectStyles) injectTelestratorStyles(ctx.documentRef);
         return attachTelestrator(ctx.dispatcher, ctx.overlayRoot, {
           ...ctx.config.telestrator,
+          document: ctx.documentRef,
           documentRef: ctx.documentRef,
+          window: ctx.windowRef,
           windowRef: ctx.windowRef,
           uiCoordinator: ctx.uiCoordinator,
           injectStyles: false
@@ -408,7 +447,7 @@ export function createBuiltinModules() {
       id: 'math',
       enabled: (cfg) => cfg.math?.enabled !== false,
       mount(ctx) {
-        attachMathToDOM(ctx.deckEl);
+        attachMathToDOM(ctx.deckEl, { document: ctx.documentRef });
         return { destroy() {} };
       }
     }
@@ -474,8 +513,14 @@ export function mountPresentation(deckTarget, options = {}) {
   themeManager.registerLoader('json', urlLoader);
   themeManager.registerLoader('css', urlLoader);
 
-  // Register any inline custom themes declared in config.theme.custom
-  registerCustomThemesFromConfig(themeManager, config.theme);
+  // Register any inline custom themes declared in config.theme.custom without crashing on malformed entries
+  try {
+    registerCustomThemesFromConfig(themeManager, config.theme);
+  } catch (err) {
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn('[paraslides] Ignoring invalid custom theme entry in config.theme.custom:', err);
+    }
+  }
 
   const hudEl = options.hudElement || (doc && typeof doc.getElementById === 'function' ? doc.getElementById('hud') : null);
   const overlayRoot = options.overlayRoot || doc?.body || deckEl;
@@ -509,24 +554,50 @@ export function mountPresentation(deckTarget, options = {}) {
 
   registry.mountAll(ctx, { exclude: options.excludeModules || [] });
 
+  let destroyed = false;
+  let userSelectedTheme = false;
+  const unsubThemeSelection = themeManager.subscribe((snapshot) => {
+    if (snapshot && (snapshot.reason === 'select' || snapshot.reason === 'cycle' || snapshot.reason === 'reset')) {
+      userSelectedTheme = true;
+    }
+  });
+
   /**
    * Loads any external theme sources declared in `config.theme.sources`.
    * Failures on individual sources are collected without crashing the presentation.
+   * Respects user/persisted theme selections and stops immediately if destroyed.
    */
   async function loadThemeSources() {
+    if (destroyed) return [];
     const sources = Array.isArray(config.theme?.sources) ? config.theme.sources : [];
     const results = [];
     for (const spec of sources) {
+      if (destroyed) break;
       try {
         const loaded = await themeManager.loadSource(spec);
+        if (destroyed) break;
         results.push({ spec, ok: true, themes: loaded });
       } catch (err) {
         results.push({ spec, ok: false, error: err });
       }
     }
-    // Re-apply requested active theme in case it came from an external source
-    if (config.theme?.active && themeManager.hasTheme(config.theme.active)) {
-      themeManager.setTheme(config.theme.active);
+    if (destroyed) return results;
+
+    if (!userSelectedTheme) {
+      const themeApplier = registry.get('theme');
+      const deferredId = themeApplier?.getDeferredPersistedId?.() || null;
+      const restoredPersisted = Boolean(themeApplier?.hasRestoredPersistedTheme?.());
+
+      if (deferredId && themeManager.hasTheme(deferredId)) {
+        themeManager.setTheme(deferredId);
+      } else if (
+        !restoredPersisted &&
+        config.theme?.active &&
+        themeManager.hasTheme(config.theme.active) &&
+        themeManager.getActiveThemeId() !== config.theme.active
+      ) {
+        themeManager.setTheme(config.theme.active);
+      }
     }
     return results;
   }
@@ -536,10 +607,12 @@ export function mountPresentation(deckTarget, options = {}) {
     ? loadThemeSources()
     : Promise.resolve([]);
 
-  let destroyed = false;
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    if (typeof unsubThemeSelection === 'function') {
+      unsubThemeSelection();
+    }
     registry.destroyAll();
   }
 

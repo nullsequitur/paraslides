@@ -11,6 +11,7 @@ import {
   injectCursorAutoHideStyles,
   CURSOR_AUTO_HIDE_STYLES
 } from '../../src/adapters/render/cursor-auto-hide.js';
+import { createUICoordinator } from '../../src/ports/ui.js';
 import { createMockElement } from '../fixtures/mock-dom.js';
 
 describe('Cursor Auto-Hide Adapter (src/adapters/render/cursor-auto-hide.js)', () => {
@@ -108,9 +109,9 @@ describe('Cursor Auto-Hide Adapter (src/adapters/render/cursor-auto-hide.js)', (
       delayMs: 25
     });
 
-    // Listeners registered on doc only (including cross-vendor fullscreen events)
+    // Single pointer movement listener (pointermove only, no duplicate mousemove) + pointerdown + keydown
     assert.strictEqual(listeners.get('pointermove')?.size, 1);
-    assert.strictEqual(listeners.get('mousemove')?.size, 1);
+    assert.strictEqual(listeners.get('mousemove'), undefined);
     assert.strictEqual(listeners.get('pointerdown')?.size, 1);
     assert.strictEqual(listeners.get('keydown')?.size, 1);
     assert.strictEqual(listeners.get('mozfullscreenchange')?.size, 1);
@@ -202,5 +203,32 @@ describe('Cursor Auto-Hide Adapter (src/adapters/render/cursor-auto-hide.js)', (
     assert.strictEqual(listeners.get('pointermove')?.size || 0, 0);
     assert.strictEqual(listeners.get('mozfullscreenchange')?.size || 0, 0);
     assert.strictEqual(listeners.get('MSFullscreenChange')?.size || 0, 0);
+  });
+
+  it('ignores touch-only pointer events and stays visible while modal overlays are open', async () => {
+    const { mockDoc } = createMockEnvironment();
+    const container = createMockElement('body');
+    const uiCoordinator = createUICoordinator();
+
+    const autoHide = attachCursorAutoHide(container, {
+      document: mockDoc,
+      uiCoordinator,
+      delayMs: 25
+    });
+
+    await new Promise((r) => setTimeout(r, 45));
+    assert.strictEqual(autoHide.isHidden(), true);
+
+    // Touch-only event must not disturb hidden cursor state
+    mockDoc.dispatchEvent({ type: 'pointermove', pointerType: 'touch' });
+    assert.strictEqual(autoHide.isHidden(), true);
+
+    // Opening a modal overlay immediately reveals cursor and prevents re-hiding
+    uiCoordinator.openOverlay('menu');
+    assert.strictEqual(autoHide.isHidden(), false);
+    await new Promise((r) => setTimeout(r, 45));
+    assert.strictEqual(autoHide.isHidden(), false);
+
+    autoHide.destroy();
   });
 });

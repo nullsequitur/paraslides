@@ -237,6 +237,16 @@ describe('Math Rendering Adapter (src/adapters/parsers/math.js)', () => {
       const matches = extractMath(mixed);
       assert.strictEqual(matches.length, 1);
       assert.strictEqual(matches[0].latex, 'x + 1 = 2');
+
+      // Double backslash before $ starts real math; currency before $$ does not swallow $$
+      const doubleSlash = extractMath('Line break \\\\$x + y$');
+      assert.strictEqual(doubleSlash.length, 1);
+      assert.strictEqual(doubleSlash[0].latex, 'x + y');
+
+      const currencyBeforeDisplay = extractMath('Cost is $5.00 ($$E=mc^2$$)');
+      assert.strictEqual(currencyBeforeDisplay.length, 1);
+      assert.strictEqual(currencyBeforeDisplay[0].type, 'display');
+      assert.strictEqual(currencyBeforeDisplay[0].latex, 'E=mc^2');
     });
   });
 

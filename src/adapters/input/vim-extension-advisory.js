@@ -97,7 +97,7 @@ export const ADVISORY_BASE_STYLES = `
     top: 1rem;
     left: 50%;
     transform: translateX(-50%);
-    z-index: 10000;
+    z-index: var(--z-advisory, 3000);
     display: flex;
     align-items: center;
     gap: 0.75rem;
@@ -108,7 +108,7 @@ export const ADVISORY_BASE_STYLES = `
     border: 1px solid var(--hud-border, rgba(255, 255, 255, 0.15));
     border-left: 3px solid var(--hud-accent, var(--accent-detour, #ff8c5c));
     border-radius: 8px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -128,9 +128,9 @@ export const ADVISORY_BASE_STYLES = `
     font-family: inherit;
     font-size: 0.75rem;
     font-weight: 700;
-    color: var(--hud-fg, #fff);
-    background: rgba(255, 255, 255, 0.12);
-    border: 1px solid var(--hud-border, rgba(255, 255, 255, 0.2));
+    color: var(--hud-fg, var(--fg-main, #eef0f6));
+    background: var(--surface-hover, rgba(128, 128, 148, 0.2));
+    border: 1px solid var(--hud-border, var(--border-subtle, rgba(128, 128, 148, 0.35)));
     border-radius: 4px;
   }
 
@@ -140,7 +140,7 @@ export const ADVISORY_BASE_STYLES = `
     justify-content: center;
     background: none;
     border: none;
-    color: var(--hud-fg-dim, rgba(255, 255, 255, 0.5));
+    color: var(--hud-fg-dim, rgba(128, 128, 148, 0.8));
     font-size: 1rem;
     font-weight: 700;
     cursor: pointer;
@@ -149,8 +149,8 @@ export const ADVISORY_BASE_STYLES = `
   }
 
   .paraslides-extension-advisory .advisory-close:hover {
-    color: var(--hud-fg, #fff);
-    background: rgba(255, 255, 255, 0.1);
+    color: var(--hud-fg, var(--fg-main, #eef0f6));
+    background: var(--surface-hover, rgba(128, 128, 148, 0.2));
   }
 }
 `.trim();
@@ -206,16 +206,22 @@ function appendSafeText(doc, parentNode, text) {
 export function attachVimExtensionAdvisory(container, options = {}) {
   const doc = 'document' in options
     ? options.document
-    : (typeof document !== 'undefined' ? document : null);
+    : ('documentRef' in options
+      ? options.documentRef
+      : (typeof document !== 'undefined' ? document : null));
   const win = 'window' in options
     ? options.window
-    : (typeof window !== 'undefined' ? window : null);
+    : ('windowRef' in options
+      ? options.windowRef
+      : (typeof window !== 'undefined' ? window : null));
   const parent = container || (doc && doc.body) || null;
+  const shouldInjectStyles = options.injectStyles !== false;
 
   let advisoryEl = null;
   let closeBtnEl = null;
   let dismissTimer = null;
   let loadListenerAttached = false;
+  let isDestroyed = false;
 
   function dismiss() {
     if (dismissTimer !== null) {
@@ -235,9 +241,11 @@ export function attachVimExtensionAdvisory(container, options = {}) {
   }
 
   function showAdvisory(extensionName) {
-    if (advisoryEl || !doc || !parent || typeof doc.createElement !== 'function') return;
+    if (isDestroyed || advisoryEl || !doc || !parent || typeof doc.createElement !== 'function') return;
 
-    injectAdvisoryStyles(doc);
+    if (shouldInjectStyles) {
+      injectAdvisoryStyles(doc);
+    }
 
     advisoryEl = doc.createElement('aside');
     if (advisoryEl.classList && typeof advisoryEl.classList.add === 'function') {
@@ -266,6 +274,7 @@ export function attachVimExtensionAdvisory(container, options = {}) {
       closeBtnEl.classList.add('advisory-close');
     }
     closeBtnEl.textContent = '×';
+    closeBtnEl.setAttribute?.('type', 'button');
     closeBtnEl.setAttribute?.('aria-label', 'Dismiss notification');
     closeBtnEl.addEventListener?.('click', dismiss);
     advisoryEl.appendChild(closeBtnEl);
@@ -273,12 +282,16 @@ export function attachVimExtensionAdvisory(container, options = {}) {
     parent.appendChild(advisoryEl);
 
     const duration = typeof options.autoDismissMs === 'number' ? options.autoDismissMs : 10000;
-    if (duration > 0) {
+    if (Number.isFinite(duration) && duration > 0) {
       dismissTimer = setTimeout(dismiss, duration);
+      if (dismissTimer && typeof dismissTimer.unref === 'function') {
+        dismissTimer.unref();
+      }
     }
   }
 
   function check() {
+    if (isDestroyed) return false;
     const status = detectVimExtension(doc, win);
     if (status.detected) {
       showAdvisory(status.name);
@@ -290,8 +303,8 @@ export function attachVimExtensionAdvisory(container, options = {}) {
   // Initial check
   const initiallyDetected = check();
 
-  // Only attach window load listener if extension was not already detected
-  if (!initiallyDetected && win && typeof win.addEventListener === 'function') {
+  // Only attach window load listener if extension was not already detected and doc isn't already complete
+  if (!initiallyDetected && doc?.readyState !== 'complete' && win && typeof win.addEventListener === 'function') {
     loadListenerAttached = true;
     win.addEventListener('load', check, { once: true });
   }
@@ -300,6 +313,7 @@ export function attachVimExtensionAdvisory(container, options = {}) {
     check,
     dismiss,
     destroy() {
+      isDestroyed = true;
       dismiss();
       if (loadListenerAttached && win && typeof win.removeEventListener === 'function') {
         win.removeEventListener('load', check);

@@ -17,20 +17,30 @@
                 color var(--transition-speed) ease;
   }
 
-  #deck[data-mode="MAIN"] {
+  #deck[data-mode="MAIN"],
+  #deck[data-mode="MAIN"] .deck-section,
+  #deck[data-mode="MAIN"] .slide {
     --bg-current: var(--bg-main);
     --fg-current: var(--fg-main);
     --accent-current: var(--accent-main);
-    background-color: var(--bg-main);
-    color: var(--fg-main);
   }
 
-  #deck[data-mode="DETOUR"] {
+  #deck[data-mode="MAIN"] {
+    background-color: var(--bg-current);
+    color: var(--fg-current);
+  }
+
+  #deck[data-mode="DETOUR"],
+  #deck[data-mode="DETOUR"] .deck-section,
+  #deck[data-mode="DETOUR"] .slide {
     --bg-current: var(--bg-detour);
     --fg-current: var(--fg-detour);
     --accent-current: var(--accent-detour);
-    background-color: var(--bg-detour);
-    color: var(--fg-detour);
+  }
+
+  #deck[data-mode="DETOUR"] {
+    background-color: var(--bg-current);
+    color: var(--fg-current);
   }
 
   /* Y-Axis: Section (supports per-section CSS custom property overrides) */
@@ -40,12 +50,13 @@
     width: 100%;
     height: 100%;
     color: var(--fg-current, var(--fg-main));
-    background-color: var(--section-bg, transparent);
+    background-color: var(--section-bg, var(--bg-current));
     transform-style: preserve-3d;
     transition: transform var(--transition-speed) var(--transition-timing),
                 opacity var(--transition-speed) ease,
                 background-color var(--transition-speed) ease,
-                color var(--transition-speed) ease;
+                color var(--transition-speed) ease,
+                visibility 0s linear var(--transition-speed);
     transform: translateY(calc((var(--y, 0) - var(--active-y, 0)) * 100vh));
     visibility: hidden;
     pointer-events: none;
@@ -55,6 +66,11 @@
   .deck-section[data-active="true"] {
     visibility: visible;
     pointer-events: auto;
+    transition: transform var(--transition-speed) var(--transition-timing),
+                opacity var(--transition-speed) ease,
+                background-color var(--transition-speed) ease,
+                color var(--transition-speed) ease,
+                visibility 0s linear 0s;
   }
 
   /* X-Axis: Page */
@@ -65,7 +81,8 @@
     height: 100%;
     transform-style: preserve-3d;
     transition: transform var(--transition-speed) var(--transition-timing),
-                opacity var(--transition-speed) ease;
+                opacity var(--transition-speed) ease,
+                visibility 0s linear var(--transition-speed);
     transform: translateX(calc((var(--x, 0) - var(--active-x, 0)) * 100vw));
     visibility: hidden;
     pointer-events: none;
@@ -75,6 +92,9 @@
   .deck-page[data-active="true"] {
     visibility: visible;
     pointer-events: auto;
+    transition: transform var(--transition-speed) var(--transition-timing),
+                opacity var(--transition-speed) ease,
+                visibility 0s linear 0s;
   }
 
   /* Z-Axis: Slide */
@@ -87,13 +107,13 @@
     flex-direction: column;
     justify-content: center;
     align-items: center;
+    overflow-y: auto;
     padding: var(--slide-padding-y) var(--slide-padding-x);
     opacity: 0;
     pointer-events: none;
     transform-style: preserve-3d;
     transition: opacity var(--transition-speed) ease,
-                transform var(--transition-speed) var(--transition-timing),
-                filter var(--transition-speed) ease;
+                transform var(--transition-speed) var(--transition-timing);
     transform: translateZ(calc((var(--z, 0) - var(--active-z, 0)) * -600px));
   }
 
@@ -108,17 +128,12 @@
     transform: translate3d(0, 0, 0) scale(1);
   }
 
-  /* DETOUR Mode: Primary parent slide retreats softly into depth */
-  #deck[data-mode="DETOUR"] .slide.slide-main {
-    transform: translateZ(-150px) scale(0.95);
-    opacity: 0;
-    pointer-events: none;
-  }
-
+  /* DETOUR Mode: Primary parent slide retreats cleanly with zero ghosting behind detour content */
+  #deck[data-mode="DETOUR"] .slide.slide-main,
   #deck[data-mode="DETOUR"] .slide.slide-main.is-detour-parent {
     transform: scale(0.95) translateZ(-150px);
-    opacity: 0.22;
-    filter: blur(2px);
+    opacity: 0;
+    filter: none;
     pointer-events: none;
   }
 
@@ -185,8 +200,8 @@
     height: var(--laser-size);
     border-radius: 50%;
     background-color: var(--laser-current-color, var(--laser-color));
-    box-shadow: 0 0 var(--laser-glow) var(--laser-current-color, var(--laser-color)),
-                0 0 calc(var(--laser-glow) * 1.8) var(--laser-current-color, var(--laser-color));
+    box-shadow: 0 0 var(--laser-glow) color-mix(in srgb, var(--laser-current-color, var(--laser-color)) 85%, transparent),
+                0 0 calc(var(--laser-glow) * 2) color-mix(in srgb, var(--laser-current-color, var(--laser-color)) 45%, transparent);
     pointer-events: none;
     z-index: var(--z-pointer);
     transform: translate3d(-100px, -100px, 0);
@@ -203,6 +218,11 @@
   #laser-spotlight[data-mode="DETOUR"],
   .paraslides-laser-spotlight[data-mode="DETOUR"] {
     --laser-current-color: var(--accent-detour);
+  }
+
+  body.is-cursor-hidden #laser-spotlight,
+  body[data-cursor-hidden="true"] #laser-spotlight {
+    opacity: 0 !important;
   }
 
   #telestrator-pointer,
@@ -236,7 +256,7 @@
 
   body.is-cursor-hidden #telestrator-pointer,
   body[data-cursor-hidden="true"] #telestrator-pointer {
-    opacity: 0;
+    opacity: 0 !important;
   }
 
   .paraslides-extension-advisory {

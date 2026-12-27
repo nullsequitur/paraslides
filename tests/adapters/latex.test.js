@@ -251,5 +251,31 @@ Clean body content.
       assert.strictEqual(getZMax(topology2, 0, 1), getZMax(topology1, 0, 1));
       assert.strictEqual(topology2.sections[0].title, topology1.sections[0].title);
     });
+
+    it('parses nested itemize lists, lists inside Beamer blocks, overlay specs, and escapes trailing backslashes', () => {
+      const nestedLatex = `
+\\begin{document}
+\\begin{frame}<1-2>{Nested Test}{Subtitle}
+\\begin{block}{Summary}
+\\begin{itemize}
+  \\item<1-> Outer A
+  \\begin{itemize}
+    \\item Inner 1
+  \\end{itemize}
+  \\item Outer B
+\\end{itemize}
+\\end{block}
+\\end{frame}
+\\end{document}
+`;
+      const html = parseLatexToHTML(nestedLatex);
+      assert.ok(!html.includes('\\begin{itemize}'));
+      assert.ok(!html.includes('<1-2>'));
+      assert.ok(!html.includes('{Subtitle}'));
+      assert.ok(html.includes('<li>Outer A'));
+      assert.ok(html.includes('<li>Inner 1</li>'));
+      assert.ok(html.includes('<li>Outer B</li>'));
+      assert.ok(html.includes('<div class="card"><h3>Summary</h3><ul>'));
+    });
   });
 });

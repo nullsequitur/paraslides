@@ -32,7 +32,7 @@ describe('Inbound Declarative Config Loader (src/adapters/parsers/config-loader.
     const config = loadConfigFromDOM(deck, { document: mockDoc });
 
     assert.strictEqual(config.cursorAutoHide.delayMs, 2500);
-    assert.strictEqual(config.laserPointer.size, 16);
+    assert.strictEqual(config.laserPointer.size, 9);
     assert.strictEqual(config.telestrator.fadeDurationMs, 3000);
   });
 
@@ -149,7 +149,7 @@ describe('Inbound Declarative Config Loader (src/adapters/parsers/config-loader.
       );
 
       assert.strictEqual(config.cursorAutoHide.delayMs, 2500);
-      assert.strictEqual(config.laserPointer.size, 16);
+      assert.strictEqual(config.laserPointer.size, 9);
       assert.ok(warnings.length >= 2);
     }
   });
@@ -197,7 +197,7 @@ describe('Inbound Declarative Config Loader (src/adapters/parsers/config-loader.
     );
 
     assert.strictEqual(config.cursorAutoHide.delayMs, 2500);
-    assert.strictEqual(config.laserPointer.size, 16);
+    assert.strictEqual(config.laserPointer.size, 9);
     assert.ok(warnings.length >= 1);
   });
 

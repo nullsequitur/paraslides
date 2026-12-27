@@ -193,6 +193,16 @@ describe('Print-to-PDF Adapter (src/adapters/render/print.js)', () => {
       assert.equal(originalDetours[1].parentNode, originalParent);
       assert.equal(originalDetours[0].getAttribute('data-appendix-slide'), null);
 
+      // Verify multi-detour sibling order is preserved even with a trailing sibling node
+      const trailing = createMockElement('div', { className: 'trailing-marker' });
+      originalParent.appendChild(trailing);
+      mockWin.dispatchEvent('beforeprint');
+      mockWin.dispatchEvent('afterprint');
+      const idxD1 = originalParent.children.indexOf(originalDetours[0]);
+      const idxD2 = originalParent.children.indexOf(originalDetours[1]);
+      const idxTrail = originalParent.children.indexOf(trailing);
+      assert.ok(idxD1 < idxD2 && idxD2 < idxTrail, 'Detours must restore in exact original order before trailing sibling');
+
       adapter.destroy();
     });
 

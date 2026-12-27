@@ -310,9 +310,76 @@ describe('Modular Runtime Bootstrap & Full Presentation Integration (src/runtime
     app.destroy();
   });
 
-  it('validates createModuleRegistry contract', () => {
+  it('validates createModuleRegistry contract and rolls back earlier modules on mount failure', () => {
     const reg = createModuleRegistry();
     assert.throws(() => reg.register({}), TypeError);
     assert.throws(() => reg.register({ id: 'x' }), TypeError);
+
+    let firstDestroyed = false;
+    reg.register({
+      id: 'first',
+      mount() {
+        return { destroy() { firstDestroyed = true; } };
+      }
+    });
+    reg.register({
+      id: 'boom',
+      mount() {
+        throw new Error('mount-failed');
+      }
+    });
+    assert.throws(() => reg.mountAll({ config: {} }), /mount-failed/);
+    assert.strictEqual(firstDestroyed, true);
+    assert.deepStrictEqual(reg.listMounted(), []);
+  });
+
+  it('honors print.mode, hud.visible, presenterOrb.visible, and preserves persisted theme during async loadThemeSources', async () => {
+    const env = createRichMockEnvironment({
+      print: { mode: 'appendix' },
+      hud: { visible: false },
+      presenterOrb: { visible: false },
+      theme: {
+        active: 'albedo-umbra',
+        allowRemote: true,
+        sources: ['github:nullsequitur/albedo@v1.0.0']
+      }
+    });
+    // User previously chose albedo-antumbra in localStorage
+    env.storage.setItem('paraslides:theme', 'albedo-antumbra');
+
+    const mockFetch = async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          name: 'remote-albedo',
+          flavors: [{
+            id: 'remote-albedo-umbra',
+            label: 'Remote Umbra',
+            mode: 'dark',
+            neutrals: { bg0: '#0b0b14', bg1: '#11111c', base: '#171723', surface0: '#1e1e2c', surface1: '#272739', surface2: '#33334b', overlay0: '#4c4d6a', overlay1: '#66678a', overlay2: '#8284a6', subtext0: '#9ea0be', subtext1: '#bdbfd7', text: '#ebebf5' },
+            accents: { amethyst: '#a68cd6', violet: '#a3a6f0', indigo: '#88adf0', sapphire: '#68b4eb', sky: '#4cbad4', teal: '#4bbeb0', sage: '#70bd7d', gold: '#c5aa53', amber: '#df9f5b', copper: '#eb9874', coral: '#ee948b', crimson: '#ed92a3', maroon: '#e792be', rose: '#d696dc' }
+          }]
+        };
+      }
+    });
+
+    const app = mountPresentation('#deck', {
+      documentRef: env.doc,
+      windowRef: env.win,
+      storage: env.storage,
+      fetchImpl: mockFetch,
+      injectStyles: false
+    });
+
+    assert.strictEqual(app.getModule('print').getPrintMode(), 'appendix');
+    assert.strictEqual(app.getModule('hud').isVisible(), false);
+    assert.strictEqual(app.getModule('presenterOrb').isVisible(), false);
+
+    await app.sourcesReady;
+    // Persisted user theme must NOT be overwritten back to config.theme.active
+    assert.strictEqual(app.themeManager.getActiveThemeId(), 'albedo-antumbra');
+
+    app.destroy();
   });
 });

@@ -46,13 +46,24 @@ export function createUICoordinator(options = {}) {
     });
   }
 
+  function normalizeId(value) {
+    return typeof value === 'string' ? value.trim() : '';
+  }
+
   function notify(eventType, detail) {
     const snapshot = buildSnapshot(eventType, detail);
     for (const listener of [...subscribers]) {
+      if (!subscribers.has(listener)) continue;
       try {
         listener(snapshot);
       } catch (err) {
-        if (onError) onError(err);
+        if (onError) {
+          try {
+            onError(err);
+          } catch {
+            // Isolate failing error handler
+          }
+        }
       }
     }
     return snapshot;
@@ -91,11 +102,13 @@ export function createUICoordinator(options = {}) {
   }
 
   function closeOverlay(id) {
-    const idx = overlayOrder.indexOf(id);
+    const key = normalizeId(id);
+    if (!key) return false;
+    const idx = overlayOrder.indexOf(key);
     if (idx === -1) return false;
     overlayOrder.splice(idx, 1);
-    overlays.delete(id);
-    notify('overlay:close', { id });
+    overlays.delete(key);
+    notify('overlay:close', { id: key });
     return true;
   }
 
@@ -107,11 +120,15 @@ export function createUICoordinator(options = {}) {
   }
 
   function toggleOverlay(id, opts = {}) {
-    if (overlayOrder.includes(id)) {
-      closeOverlay(id);
+    const key = normalizeId(id);
+    if (!key) {
+      throw new TypeError('Overlay id must be a non-empty string.');
+    }
+    if (overlayOrder.includes(key)) {
+      closeOverlay(key);
       return false;
     }
-    openOverlay(id, opts);
+    openOverlay(key, opts);
     return true;
   }
 
@@ -119,7 +136,8 @@ export function createUICoordinator(options = {}) {
     if (id === undefined) {
       return overlayOrder.length > 0;
     }
-    return overlayOrder.includes(id);
+    const key = normalizeId(id);
+    return key ? overlayOrder.includes(key) : false;
   }
 
   function getActiveOverlay() {
@@ -158,25 +176,32 @@ export function createUICoordinator(options = {}) {
   }
 
   function isToolActive(toolId) {
-    return Boolean(tools.get(toolId)?.active);
+    const key = normalizeId(toolId);
+    return key ? Boolean(tools.get(key)?.active) : false;
   }
 
   function toggleTool(toolId, opts = {}) {
-    const next = !isToolActive(toolId);
-    setToolActive(toolId, next, opts);
+    const key = normalizeId(toolId);
+    if (!key) {
+      throw new TypeError('Tool id must be a non-empty string.');
+    }
+    const next = !isToolActive(key);
+    setToolActive(key, next, opts);
     return next;
   }
 
   function setFlag(key, value) {
-    if (typeof key !== 'string' || !key.trim()) {
+    const cleanKey = normalizeId(key);
+    if (!cleanKey) {
       throw new TypeError('Flag key must be a non-empty string.');
     }
-    flags.set(key, value);
-    return notify('flag:change', { key, value });
+    flags.set(cleanKey, value);
+    return notify('flag:change', { key: cleanKey, value });
   }
 
   function getFlag(key, fallback = undefined) {
-    return flags.has(key) ? flags.get(key) : fallback;
+    const cleanKey = normalizeId(key);
+    return cleanKey && flags.has(cleanKey) ? flags.get(cleanKey) : fallback;
   }
 
   function subscribe(listener) {

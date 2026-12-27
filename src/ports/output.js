@@ -166,11 +166,16 @@ export function createSubscriberRegistry(options = {}) {
   function notify(event) {
     const currentListeners = [...subscribers];
     for (const listener of currentListeners) {
+      if (!subscribers.has(listener)) continue;
       try {
         listener(event);
       } catch (err) {
         if (onError) {
-          onError(err, listener, event);
+          try {
+            onError(err, listener, event);
+          } catch {
+            // Prevent failing error handler from aborting remaining subscribers
+          }
         }
       }
     }

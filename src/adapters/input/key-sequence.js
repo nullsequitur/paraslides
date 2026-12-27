@@ -81,6 +81,9 @@ export function createKeySequenceBuffer(options = {}) {
         onTimeout();
       }
     }, timeoutMs);
+    if (timerId && typeof timerId.unref === 'function') {
+      timerId.unref();
+    }
   }
 
   /**

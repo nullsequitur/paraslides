@@ -88,10 +88,17 @@ export function createThemeManager(options = {}) {
   function notify(reason) {
     const snapshot = buildSnapshot(reason);
     for (const listener of [...subscribers]) {
+      if (!subscribers.has(listener)) continue;
       try {
         listener(snapshot);
       } catch (err) {
-        if (onError) onError(err, listener, snapshot);
+        if (onError) {
+          try {
+            onError(err, listener, snapshot);
+          } catch {
+            // Isolate failing error handler
+          }
+        }
       }
     }
     return snapshot;
@@ -160,9 +167,11 @@ export function createThemeManager(options = {}) {
   function cycleTheme(step = 1) {
     const list = listThemes();
     if (list.length === 0) return buildSnapshot('cycle');
+    const safeStep = Number.isInteger(step) ? step : 1;
     const resolved = getResolvedTheme();
     const currentIdx = resolved ? list.findIndex((t) => t.id === resolved.id) : -1;
-    const nextIdx = (currentIdx + step + list.length) % list.length;
+    const baseIdx = currentIdx >= 0 ? currentIdx : 0;
+    const nextIdx = (((baseIdx + safeStep) % list.length) + list.length) % list.length;
     requestedId = list[nextIdx].id;
     return notify('cycle');
   }

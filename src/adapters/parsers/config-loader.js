@@ -16,8 +16,18 @@ import { createDefaultConfig, mergeConfig, validateConfig } from '../../core/con
  * @param {*} value
  * @returns {boolean}
  */
+const DANGEROUS_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function safeJsonParse(rawText) {
+  return JSON.parse(rawText, (key, value) => (
+    DANGEROUS_JSON_KEYS.has(key) ? undefined : value
+  ));
+}
+
 function isPlainObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }
 
 /**
@@ -128,9 +138,10 @@ export function loadConfigFromDOM(targetElement = null, options = {}) {
       ? (targetElement.getAttribute('data-paraslides-config') || targetElement.getAttribute('data-config'))
       : (targetElement.dataset?.paraslidesConfig || targetElement.dataset?.config);
 
-    if (rawAttr && typeof rawAttr === 'string') {
+    const trimmedAttr = typeof rawAttr === 'string' ? rawAttr.trim() : '';
+    if (trimmedAttr) {
       try {
-        const parsedAttr = JSON.parse(rawAttr);
+        const parsedAttr = safeJsonParse(trimmedAttr);
         if (!isPlainObject(parsedAttr)) {
           warn('[paraslides] Ignoring declarative config from data attribute: expected a JSON object.');
         } else {
@@ -145,9 +156,12 @@ export function loadConfigFromDOM(targetElement = null, options = {}) {
 
   // 2. Check <script type="application/json" id="paraslides-config"> (targetElement scope first)
   const scriptEl = findConfigScriptElement(targetElement, doc);
-  if (scriptEl && scriptEl.textContent) {
+  const trimmedScript = scriptEl && typeof scriptEl.textContent === 'string'
+    ? scriptEl.textContent.trim()
+    : '';
+  if (trimmedScript) {
     try {
-      const parsedScript = JSON.parse(scriptEl.textContent.trim());
+      const parsedScript = safeJsonParse(trimmedScript);
       if (!isPlainObject(parsedScript)) {
         warn('[paraslides] Ignoring declarative config from <script> element: expected a JSON object.');
       } else {

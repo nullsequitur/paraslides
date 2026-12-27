@@ -24,7 +24,21 @@ const SAFE_PATH_RE = /^[A-Za-z0-9._/-]{1,256}$/;
 const SAFE_CSS_VAR_RE = /^--[a-z0-9][a-z0-9-]{0,63}$/i;
 
 function isPlainObject(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v);
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+}
+
+function hasBalancedParens(str) {
+  let depth = 0;
+  for (let i = 0; i < str.length; i++) {
+    if (str[i] === '(') depth++;
+    else if (str[i] === ')') {
+      depth--;
+      if (depth < 0) return false;
+    }
+  }
+  return depth === 0;
 }
 
 function deepFreeze(obj) {
@@ -67,18 +81,18 @@ export const BUILTIN_ALBEDO_FLAVORS = deepFreeze([
     accents: {
       amethyst: '#A68CD6',
       violet: '#A3A6F0',
-      indigo: '#88ACEF',
-      sapphire: '#67B3EB',
-      sky: '#4BB9D3',
-      teal: '#4BBDAF',
+      indigo: '#88ADF0',
+      sapphire: '#68B4EB',
+      sky: '#4CBAD4',
+      teal: '#4BBEB0',
       sage: '#70BD7D',
       gold: '#C5AA53',
-      amber: '#DF9E5A',
-      copper: '#EB9772',
-      coral: '#EE938A',
-      crimson: '#ED91A2',
-      maroon: '#E791BD',
-      rose: '#D695DC'
+      amber: '#DF9F5B',
+      copper: '#EB9874',
+      coral: '#EE948B',
+      crimson: '#ED92A3',
+      maroon: '#E792BE',
+      rose: '#D696DC'
     }
   },
   {
@@ -106,19 +120,19 @@ export const BUILTIN_ALBEDO_FLAVORS = deepFreeze([
     },
     accents: {
       amethyst: '#B196E2',
-      violet: '#A6A9F1',
-      indigo: '#8BAFF1',
-      sapphire: '#6AB6ED',
-      sky: '#4DBCD6',
-      teal: '#4DC0B2',
-      sage: '#73BF7E',
-      gold: '#C9AD55',
-      amber: '#E2A15C',
-      copper: '#ED9A76',
-      coral: '#F0978E',
-      crimson: '#EF95A6',
-      maroon: '#EA94C0',
-      rose: '#D998DE'
+      violet: '#AFB2F8',
+      indigo: '#94B8F8',
+      sapphire: '#75BFF6',
+      sky: '#4BC6E2',
+      teal: '#4BCABB',
+      sage: '#73CA82',
+      gold: '#D3B553',
+      amber: '#EFA95E',
+      copper: '#F6A37F',
+      coral: '#F7A198',
+      crimson: '#F79FAF',
+      maroon: '#F39DC9',
+      rose: '#E59FEB'
     }
   },
   {
@@ -283,7 +297,7 @@ export function mapAlbedoFlavorToTokens(flavor) {
     '--syntax-math': a.maroon,
     '--code-bg': isLight ? n.surface0 : n.bg0,
 
-    '--hud-bg': n.surface0,
+    '--hud-bg': n.surface0 ? `color-mix(in srgb, ${n.surface0} 86%, transparent)` : undefined,
     '--hud-fg': n.text,
     '--hud-fg-dim': n.overlay2,
     '--hud-border': n.surface2,
@@ -300,10 +314,13 @@ export function mapAlbedoFlavorToTokens(flavor) {
     '--telestrator-core': n.text
   };
 
-  // Strip undefined entries for sparse flavors
+  // Sanitize all mapped values and strip undefined/unsafe entries
   for (const key of Object.keys(tokens)) {
-    if (tokens[key] === undefined) {
+    const clean = sanitizeTokenValue(tokens[key]);
+    if (clean === null) {
       delete tokens[key];
+    } else {
+      tokens[key] = clean;
     }
   }
 
@@ -311,7 +328,9 @@ export function mapAlbedoFlavorToTokens(flavor) {
 }
 
 /**
- * Sanitizes a CSS custom property value to prevent style injection (rejects `;`, `{`, `}`, `</style`).
+ * Sanitizes a CSS custom property value to prevent style injection (rejects `;`, `{`, `}`,
+ * backslashes, quotes, control chars/newlines, CSS comments, `@import`, `url()`, `expression()`,
+ * `image-set()`, and unbalanced parentheses).
  *
  * @param {*} value
  * @returns {string|null}
@@ -320,7 +339,13 @@ export function sanitizeTokenValue(value) {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > 256) return null;
-  if (/[;{}<>]/.test(trimmed) || /url\s*\(/i.test(trimmed) || /expression\s*\(/i.test(trimmed)) {
+  if (
+    /[\x00-\x1f\x7f;{}<>\\"'`]/.test(trimmed) ||
+    /\/\*|\*\//.test(trimmed) ||
+    /@import\b/i.test(trimmed) ||
+    /(?:url|expression|image-set)\s*\(/i.test(trimmed) ||
+    !hasBalancedParens(trimmed)
+  ) {
     return null;
   }
   return trimmed;
@@ -385,6 +410,10 @@ export function normalizeThemeDescriptor(raw) {
         detour: mappedTokens['--accent-detour'] || '#EB9772'
       };
 
+  const safeCssUrl = typeof raw.cssUrl === 'string' && isSafeThemeUrl(raw.cssUrl)
+    ? raw.cssUrl.trim()
+    : null;
+
   return deepFreeze({
     id: rawId,
     label,
@@ -395,7 +424,7 @@ export function normalizeThemeDescriptor(raw) {
     source,
     swatch,
     tokens: mappedTokens,
-    cssUrl: typeof raw.cssUrl === 'string' ? raw.cssUrl : null
+    cssUrl: safeCssUrl
   });
 }
 
@@ -488,6 +517,9 @@ export function resolveGitHubThemeSpec(spec) {
     } else {
       repo = body.trim();
     }
+    if (ref !== 'latest' && !/^v?\d+\.\d+/.test(ref)) {
+      strategy = 'raw';
+    }
   } else if (isPlainObject(spec)) {
     repo = typeof spec.repo === 'string' ? spec.repo.trim() : '';
     if (typeof spec.ref === 'string' && spec.ref.trim()) {
@@ -495,7 +527,7 @@ export function resolveGitHubThemeSpec(spec) {
     }
     if (spec.strategy === 'raw' || spec.strategy === 'release') {
       strategy = spec.strategy;
-    } else if (ref !== 'latest' && !ref.startsWith('v')) {
+    } else if (ref !== 'latest' && !/^v?\d+\.\d+/.test(ref)) {
       strategy = 'raw';
     }
     if (spec.css === null) {
@@ -554,8 +586,18 @@ export function resolveGitHubThemeSpec(spec) {
 }
 
 /**
+ * Checks whether a theme URL points to a remote HTTP(S) origin.
+ *
+ * @param {string} url
+ * @returns {boolean}
+ */
+export function isRemoteThemeUrl(url) {
+  return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+}
+
+/**
  * Validates that an external URL is a safe relative path or HTTPS URL.
- * Rejects `javascript:`, `data:`, `http:` (unless localhost), and protocol-relative URLs.
+ * Rejects `javascript:`, `data:`, `http:` (unless localhost), backslashes, and protocol-relative URLs.
  *
  * @param {string} url
  * @returns {boolean}
@@ -563,7 +605,7 @@ export function resolveGitHubThemeSpec(spec) {
 export function isSafeThemeUrl(url) {
   if (typeof url !== 'string') return false;
   const trimmed = url.trim();
-  if (!trimmed || /[\s<>"]/.test(trimmed)) return false;
+  if (!trimmed || /[\s<>"'\\\x00-\x1f\x7f]/.test(trimmed)) return false;
   if (trimmed.startsWith('./') || trimmed.startsWith('../') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
     return !trimmed.includes('..//');
   }

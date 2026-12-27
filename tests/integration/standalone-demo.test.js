@@ -247,10 +247,11 @@ describe('Standalone index.html Presentation & Interactive Tutorial', () => {
     pressKey(mockWin, 'l');
     assert.strictEqual(coordEl.textContent, 'Col 2/4 · Dep 2/3');
 
-    // Vertical navigation in detour mode is locked
+    // Vertical navigation in detour mode is locked quietly (dimmed vertical radar arrows)
     pressKey(mockWin, 'j');
     assert.strictEqual(coordEl.textContent, 'Col 2/4 · Dep 2/3');
-    assert.ok(hudEl.classList.contains('is-locked-pulse'));
+    assert.strictEqual(hudEl.classList.contains('is-locked-pulse'), false);
+    assert.strictEqual(hudEl.querySelector('.hud-hint-down').classList.contains('is-disabled'), true);
 
     // Scrub to end of detour -> Dep 3/3
     pressKey(mockWin, 'l');

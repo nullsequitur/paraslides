@@ -1039,5 +1039,44 @@ describe('Keyboard Input Adapter (src/adapters/input/vim-keys.js)', () => {
       assert.strictEqual(dispatched.length, 0);
       handle2.detach();
     });
+
+    it('does not hijack Enter/Space on focused interactive controls, supports shifted digits, and ignores repeated g', () => {
+      const mockTarget = createMockEventTarget();
+      const dispatched = [];
+      const mockDispatcher = { dispatch: (cmd) => dispatched.push(cmd) };
+      const handle = attachKeyboardAdapter(mockDispatcher, mockTarget);
+
+      // Focused <button> pressing Enter or Space must NOT dispatch NEXT_SLIDE
+      const btn = createMockElement('button');
+      const enterOnBtn = createKeyEvent('Enter', { target: btn });
+      const spaceOnBtn = createKeyEvent(' ', { target: btn });
+      mockTarget.dispatchEvent(enterOnBtn);
+      mockTarget.dispatchEvent(spaceOnBtn);
+      assert.strictEqual(dispatched.length, 0);
+      assert.strictEqual(enterOnBtn.defaultPrevented, false);
+      assert.strictEqual(spaceOnBtn.defaultPrevented, false);
+
+      // Shifted digits (AZERTY keyboards) work as counts
+      mockTarget.dispatchEvent(createKeyEvent('2', { shiftKey: true }));
+      mockTarget.dispatchEvent(createKeyEvent('l'));
+      assert.deepStrictEqual(dispatched, [COMMAND_MOVE_RIGHT, COMMAND_MOVE_RIGHT]);
+      dispatched.length = 0;
+
+      // Escape clearing active count buffer calls stopPropagation
+      mockTarget.dispatchEvent(createKeyEvent('3'));
+      let stopped = false;
+      const escEv = createKeyEvent('Escape', { stopPropagation: () => { stopped = true; } });
+      mockTarget.dispatchEvent(escEv);
+      assert.strictEqual(escEv.defaultPrevented, true);
+      assert.strictEqual(stopped, true);
+      assert.strictEqual(dispatched.length, 0);
+
+      // Held 'g' (repeat: true) must NOT trigger gg
+      mockTarget.dispatchEvent(createKeyEvent('g', { repeat: false }));
+      mockTarget.dispatchEvent(createKeyEvent('g', { repeat: true }));
+      assert.strictEqual(dispatched.length, 0);
+
+      handle.detach();
+    });
   });
 });

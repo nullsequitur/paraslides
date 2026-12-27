@@ -547,7 +547,7 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
     throw new TypeError('A valid root DOM element or target is required.');
   }
 
-  const doc = options.document || root.ownerDocument || (typeof document !== 'undefined' ? document : null);
+  const doc = options.document || options.documentRef || root.ownerDocument || (typeof document !== 'undefined' ? document : null);
   const uiCoordinator = options.uiCoordinator || null;
 
   if (options.injectStyles) {
@@ -845,6 +845,27 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
     isMapOpen = false;
     clearBuffer();
 
+    // Restore or blur focus BEFORE hiding the dialog with aria-hidden="true"
+    const activeEl = doc && doc.activeElement;
+    if (
+      previousFocusedElement &&
+      previousFocusedElement !== doc?.body &&
+      typeof previousFocusedElement.focus === 'function'
+    ) {
+      try {
+        previousFocusedElement.focus();
+      } catch {
+        // Ignore detached focus target
+      }
+    } else if (activeEl && typeof activeEl.blur === 'function') {
+      try {
+        activeEl.blur();
+      } catch {
+        // Ignore blur failure
+      }
+    }
+    previousFocusedElement = null;
+
     mapContainer.classList?.remove('is-open');
     mapContainer.setAttribute?.('data-open', 'false');
     mapContainer.setAttribute?.('aria-hidden', 'true');
@@ -852,15 +873,6 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
     if (!fromCoordinator && uiCoordinator && typeof uiCoordinator.closeOverlay === 'function') {
       uiCoordinator.closeOverlay('map');
     }
-
-    if (previousFocusedElement && typeof previousFocusedElement.focus === 'function') {
-      try {
-        previousFocusedElement.focus();
-      } catch {
-        // Ignore detached focus target
-      }
-    }
-    previousFocusedElement = null;
 
     if (typeof options.onToggle === 'function') {
       options.onToggle(false);
@@ -912,14 +924,34 @@ export function attachMapMode(dispatcher, rootTarget = (typeof document !== 'und
       return;
     }
 
+    // Focus trap for Tab / Shift+Tab inside the modal overview map
+    if (event.key === 'Tab') {
+      const focusables = typeof mapContainer.querySelectorAll === 'function'
+        ? Array.from(mapContainer.querySelectorAll('button, [tabindex="0"]')).filter((el) => !el.disabled)
+        : [];
+      if (focusables.length > 0) {
+        const currentEl = doc && doc.activeElement;
+        const idx = focusables.indexOf(currentEl);
+        event.preventDefault?.();
+        const nextIdx = event.shiftKey
+          ? (idx <= 0 ? focusables.length - 1 : idx - 1)
+          : (idx === -1 || idx >= focusables.length - 1 ? 0 : idx + 1);
+        focusables[nextIdx]?.focus?.();
+      }
+      return;
+    }
+
     if (event.shiftKey && event.key !== '$' && event.key !== 'G') {
       return;
     }
 
-    // Cancel commands: 'm' or 'Escape'
+    // Cancel commands: 'm' (non-repeat) or 'Escape'
     if (event.key === 'Escape' || event.key === 'm') {
       event.preventDefault?.();
       event.stopImmediatePropagation?.();
+      if (event.key === 'm' && event.repeat) {
+        return;
+      }
       if (countBuffer.length > 0 || pendingG) {
         clearBuffer();
         return;

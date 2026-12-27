@@ -36,7 +36,8 @@ describe('Pure Core Theme Domain (src/core/theme.js)', () => {
     assert.strictEqual(umbra.mode, THEME_MODE_DARK);
     assert.strictEqual(umbra.tokens['--bg-main'], '#171723');
     assert.strictEqual(umbra.tokens['--accent-main'], '#A68CD6');
-    assert.strictEqual(umbra.tokens['--accent-detour'], '#EB9772');
+    assert.strictEqual(umbra.tokens['--accent-detour'], '#EB9874');
+    assert.strictEqual(umbra.tokens['--hud-bg'], 'color-mix(in srgb, #1E1E2C 86%, transparent)');
     assert.strictEqual(umbra.tokens['--telestrator-core'], '#EBEBF5');
     assert.ok(Object.isFrozen(umbra));
     assert.ok(Object.isFrozen(umbra.tokens));
@@ -152,5 +153,37 @@ describe('Pure Core Theme Domain (src/core/theme.js)', () => {
   it('throws on invalid flavor passed to mapAlbedoFlavorToTokens', () => {
     assert.throws(() => mapAlbedoFlavorToTokens(null), TypeError);
     assert.throws(() => mapAlbedoFlavorToTokens({}), TypeError);
+  });
+
+  it('sanitizes Albedo flavor neutrals/accents and blocks CSS escape/comment/quote/backslash URL bypasses', () => {
+    const poisoned = normalizeThemeDescriptor({
+      id: 'evil-albedo',
+      mode: 'dark',
+      cssUrl: 'javascript:alert(1)',
+      neutrals: {
+        base: '#000; } } @import url("https://evil.example/x.css"); .x { --a: 1',
+        text: '#fff'
+      },
+      accents: {
+        amethyst: 'u\\72l(https://evil.example/x)',
+        copper: '#eb9874 /* comment'
+      }
+    });
+
+    assert.strictEqual(poisoned.tokens['--bg-main'], undefined);
+    assert.strictEqual(poisoned.tokens['--accent-main'], undefined);
+    assert.strictEqual(poisoned.tokens['--accent-detour'], undefined);
+    assert.strictEqual(poisoned.tokens['--fg-main'], '#fff');
+    assert.strictEqual(poisoned.cssUrl, null);
+
+    assert.strictEqual(sanitizeTokenValue('u\\72l(https://evil.example)'), null);
+    assert.strictEqual(sanitizeTokenValue('#fff /* unclosed'), null);
+    assert.strictEqual(sanitizeTokenValue('#fff\n} body { display: none'), null);
+    assert.strictEqual(sanitizeTokenValue('rgb(1, 2, 3'), null);
+    assert.strictEqual(sanitizeTokenValue('image-set("x.png" 1x)'), null);
+    assert.strictEqual(sanitizeTokenValue('color-mix(in srgb, #1E1E2C 86%, transparent)'), 'color-mix(in srgb, #1E1E2C 86%, transparent)');
+
+    assert.strictEqual(isSafeThemeUrl('/\\evil.com/theme.css'), false);
+    assert.strictEqual(isSafeThemeUrl('/assets/theme.css?v=2'), true);
   });
 });

@@ -77,19 +77,26 @@ function parseDispatcherArgs(secondArg) {
     throw new TypeError('Second argument to createCommandDispatcher must be a state object or options object.');
   }
 
-  // Distinguish options object vs legacy state object:
-  // A state object has numeric coordinates (y/x/z) or lastX/lastZ, while options has option keys.
-  const hasOptionKeys = (
-    'initialState' in secondArg ||
-    'config' in secondArg ||
-    'navigation' in secondArg ||
-    'continuousWrap' in secondArg ||
-    'verticalMemory' in secondArg ||
-    'customCommands' in secondArg ||
-    'onError' in secondArg
+  // Detect legacy positional initialState positively (has lastX/lastZ or numeric y/x/z without options wrapper),
+  // treating empty objects `{}` and option bags as options objects.
+  const isLegacyState = (
+    !('initialState' in secondArg) &&
+    !('config' in secondArg) &&
+    !('navigation' in secondArg) &&
+    !('continuousWrap' in secondArg) &&
+    !('verticalMemory' in secondArg) &&
+    !('customCommands' in secondArg) &&
+    !('onError' in secondArg) &&
+    (
+      'lastX' in secondArg ||
+      'lastZ' in secondArg ||
+      typeof secondArg.y === 'number' ||
+      typeof secondArg.x === 'number' ||
+      typeof secondArg.z === 'number'
+    )
   );
 
-  if (hasOptionKeys) {
+  if (!isLegacyState) {
     const navOptions = {
       navigation: secondArg.navigation || secondArg.config?.navigation || {
         continuousWrap: secondArg.continuousWrap,
@@ -171,6 +178,7 @@ export function createCommandDispatcher(topologyInput, initialStateOrOptions = n
   const registry = createSubscriberRegistry({ onError });
 
   // FIFO queue for re-entrant dispatches triggered inside subscribers
+  const MAX_REENTRANT_DISPATCHES = 64;
   let isDispatching = false;
   const dispatchQueue = [];
 
@@ -223,7 +231,13 @@ export function createCommandDispatcher(topologyInput, initialStateOrOptions = n
     let primaryResult;
     try {
       primaryResult = executeDispatch(command);
+      let drained = 0;
       while (dispatchQueue.length > 0) {
+        if (++drained > MAX_REENTRANT_DISPATCHES) {
+          throw new RangeError(
+            `Exceeded maximum re-entrant dispatch depth (${MAX_REENTRANT_DISPATCHES}). Check for cyclic subscriber dispatches.`
+          );
+        }
         const queuedCommand = dispatchQueue.shift();
         executeDispatch(queuedCommand);
       }

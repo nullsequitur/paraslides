@@ -182,15 +182,34 @@ export function attachHashRouter(
 
     lastWrittenHash = newHash;
 
+    let usedReplaceState = false;
     if (options.useReplaceState && typeof history.replaceState === 'function') {
       const fullUrl = (location.pathname || '') + (location.search || '') + newHash;
-      history.replaceState(null, '', fullUrl);
+      try {
+        history.replaceState(null, '', fullUrl);
+        usedReplaceState = true;
+      } catch {
+        // Fallback cleanly when replaceState is blocked (sandboxed iframe, srcdoc, rate limits)
+        try {
+          location.hash = newHash;
+        } catch {
+          // Ignore restricted location write
+        }
+      }
       // Only sync property on mock objects where replaceState did not update location.hash
-      if (location.hash !== undefined && getCurrentHash() !== newHash) {
-        location.hash = newHash;
+      if (usedReplaceState && location.hash !== undefined && getCurrentHash() !== newHash) {
+        try {
+          location.hash = newHash;
+        } catch {
+          // Ignore restricted location write
+        }
       }
     } else {
-      location.hash = newHash;
+      try {
+        location.hash = newHash;
+      } catch {
+        // Ignore restricted location write
+      }
     }
 
     clearPendingTimer();
@@ -201,6 +220,17 @@ export function attachHashRouter(
           lastWrittenHash = null;
         }
       }, echoWindowMs);
+      if (clearWriteTimer && typeof clearWriteTimer.unref === 'function') {
+        clearWriteTimer.unref();
+      }
+    } else {
+      // Clear immediately on next tick so lastWrittenHash never suppresses future external navigation
+      clearWriteTimer = setTimeout(() => {
+        clearWriteTimer = null;
+        if (lastWrittenHash === newHash) {
+          lastWrittenHash = null;
+        }
+      }, 0);
       if (clearWriteTimer && typeof clearWriteTimer.unref === 'function') {
         clearWriteTimer.unref();
       }

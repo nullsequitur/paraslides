@@ -24,8 +24,8 @@ describe('Pure Core Presentation Configuration (src/core/config.js)', () => {
       assert.strictEqual(defaults.cursorAutoHide.fullscreenOnly, true);
 
       assert.strictEqual(defaults.laserPointer.enabled, true);
-      assert.strictEqual(defaults.laserPointer.size, 16);
-      assert.strictEqual(defaults.laserPointer.glowSpread, 14);
+      assert.strictEqual(defaults.laserPointer.size, 9);
+      assert.strictEqual(defaults.laserPointer.glowSpread, 5);
       assert.strictEqual(defaults.laserPointer.color, null);
 
       assert.strictEqual(defaults.telestrator.enabled, true);
@@ -78,7 +78,7 @@ describe('Pure Core Presentation Configuration (src/core/config.js)', () => {
     it('returns default config when user overrides are null or undefined', () => {
       const merged = mergeConfig(createDefaultConfig(), null);
       assert.strictEqual(merged.cursorAutoHide.delayMs, 2500);
-      assert.strictEqual(merged.laserPointer.size, 16);
+      assert.strictEqual(merged.laserPointer.size, 9);
     });
 
     it('cleanly overrides specified properties while preserving defaults for omitted ones', () => {
@@ -108,8 +108,8 @@ describe('Pure Core Presentation Configuration (src/core/config.js)', () => {
       // Preserved defaults
       assert.strictEqual(merged.cursorAutoHide.enabled, true);
       assert.strictEqual(merged.laserPointer.enabled, true);
-      assert.strictEqual(merged.laserPointer.size, 16);
-      assert.strictEqual(merged.laserPointer.glowSpread, 14);
+      assert.strictEqual(merged.laserPointer.size, 9);
+      assert.strictEqual(merged.laserPointer.glowSpread, 5);
       assert.strictEqual(merged.telestrator.enabled, true);
       assert.strictEqual(merged.telestrator.color, null);
       assert.strictEqual(merged.navigation.continuousWrap, true);
@@ -129,6 +129,18 @@ describe('Pure Core Presentation Configuration (src/core/config.js)', () => {
       assert.strictEqual(merged.laserPointer.glowSpread, 0);
       assert.strictEqual(merged.telestrator.fadeDurationMs, 0);
       assert.strictEqual(merged.telestrator.strokeWidth, 1);
+    });
+
+    it('blocks __proto__ prototype hijacking and handles malformed base safely', () => {
+      const payload = JSON.parse('{"__proto__":{"polluted":true},"theme":{"__proto__":{"allowRemote":true}}}');
+      const merged = mergeConfig(createDefaultConfig(), payload);
+      assert.strictEqual(merged.polluted, undefined);
+      assert.strictEqual(merged.theme.allowRemote, false);
+      assert.strictEqual(Object.getPrototypeOf(merged), Object.prototype);
+
+      const safeFromMalformedBase = mergeConfig({ cursorAutoHide: 'bad', navigation: { maxCount: NaN } }, { cursorAutoHide: { enabled: false } });
+      assert.strictEqual(safeFromMalformedBase.cursorAutoHide.enabled, false);
+      assert.strictEqual(safeFromMalformedBase.navigation.maxCount, 100);
     });
   });
 });

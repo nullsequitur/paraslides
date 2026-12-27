@@ -86,7 +86,6 @@
         <!-- Detour Slide (z = 1) -->
         <article class="slide slide-detour" data-slide-title="Detour: Non-Linear Philosophy">
           <div class="slide-content">
-            <div class="badge-detour">Detour Depth 1/1 &bull; Design Philosophy</div>
             <h2>Non-Linear Freedom Without Disruption</h2>
             <p class="lead">
               Traditional slide decks force presenters into a rigid linear compromise: either flood main slides with technical appendices or lose audience context.
@@ -159,7 +158,6 @@
         <!-- Detour Slide 1 (z = 1) -->
         <article class="slide slide-detour" data-slide-title="Detour: Hexagonal Architecture">
           <div class="slide-content">
-            <div class="badge-detour">Detour Depth 1/3 &bull; Architecture</div>
             <h2>Hexagonal Design & Zero Dependencies</h2>
             <p class="lead">
               paraslides Core is completely isolated from the browser DOM:
@@ -177,7 +175,6 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
         <!-- Detour Slide 2 (z = 2) -->
         <article class="slide slide-detour" data-slide-title="Detour: Mathematical Formulation">
           <div class="slide-content">
-            <div class="badge-detour">Detour Depth 2/3 &bull; Math & Physics</div>
             <h2>Spatial Mathematical Formulation</h2>
             <p class="lead">
               Slide coordinates in 3D Euclidean space are governed by discrete affine transforms:
@@ -186,7 +183,7 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
               $$\mathbf{P}(y, x, z) = \begin{bmatrix} (x - x_0) \cdot W \\ (y - y_0) \cdot H \\ (z - z_0) \cdot D \end{bmatrix}$$
             </div>
             <p>
-              Vertical navigation (<kbd>j</kbd> / <kbd>k</kbd>) is strictly locked in Detour Mode to prevent disorientation. Try pressing <kbd>j</kbd> to see the warning pulse!
+              Vertical navigation (<kbd>j</kbd> / <kbd>k</kbd>) is strictly locked in Detour Mode to prevent disorientation — the dimmed vertical arrows in the HUD reflect the locked axis cleanly.
             </p>
           </div>
         </article>
@@ -194,7 +191,6 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
         <!-- Detour Slide 3 (z = 3) -->
         <article class="slide slide-detour" data-slide-title="Detour: Mild 3D & Horizontal Scrubbing">
           <div class="slide-content">
-            <div class="badge-detour">Detour Depth 3/3 &bull; Visual Polish</div>
             <h2>Mild 3D Shifts & Horizontal Scrubbing</h2>
             <p class="lead">
               Detour transitions are non-disruptive and ergonomic:
@@ -250,16 +246,16 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
             <span class="tagline">State Integrity</span>
             <h2>Sticky Column & Cursor Memory</h2>
             <p class="lead">
-              Every vertical transition preserves or restores horizontal column context intuitively:
+              Choose between two selectable vertical cursor strategies via <code>navigation.verticalMemory</code>:
             </p>
             <div class="grid-cards">
               <div class="card">
-                <h3>Sticky desiredX</h3>
-                <p>If you navigate to column 5 and move down into a short 2-page section, paraslides clamps to page 2. Moving into a wider section immediately restores column 5!</p>
+                <h3>Sticky Column (Default)</h3>
+                <p><code>"stickyColumn"</code> tracks <code>desiredX</code>: moving from column 4 into a 2-page section clamps to page 2, then restores column 4 on the next wider section.</p>
               </div>
               <div class="card">
-                <h3>lastX[y] Memory</h3>
-                <p>Each row remembers your last visited column. Returning to a previously visited section immediately restores your exact previous location.</p>
+                <h3>Section Memory</h3>
+                <p><code>"sectionMemory"</code> restores each row's last visited column (<code>lastX[y]</code>), returning you to the exact page you left in each section.</p>
               </div>
             </div>
           </div>
@@ -306,7 +302,6 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
         <!-- Detour Slide (z = 1) -->
         <article class="slide slide-detour" data-slide-title="Detour: Spatial Matrix Map">
           <div class="slide-content">
-            <div class="badge-detour">Detour Depth 1/1 &bull; Map Architecture</div>
             <h2>Zero-Clone Matrix Rendering</h2>
             <p class="lead">
               The 2D map overlay constructs an interactive CSS grid directly from the Core Topology:
@@ -383,36 +378,28 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
             <span class="tagline">Ambient Signaling</span>
             <h2>Presenter Status Orb</h2>
             <p class="lead">
-              A subtle, non-intrusive glowing beacon docked at the bottom right corner of the screen:
+              An optional ambient status indicator driven strictly by semantic theme tokens (toggle with <kbd>B</kbd>):
             </p>
             <div class="grid-cards">
               <div class="card">
-                <h3>Four Color States</h3>
+                <h3>Four Semantic States</h3>
                 <p>
-                  <strong>Blue:</strong> Standard slide.<br>
-                  <strong>Orange:</strong> Detour available or inside detour.<br>
-                  <strong>Purple:</strong> End of section (next step wraps row).<br>
-                  <strong>Dual Ring:</strong> Detour on section end (orange center, purple halo).
+                  <strong>Normal:</strong> Primary accent (<code>--orb-color-main</code>).<br>
+                  <strong>Detour:</strong> Detour accent (<code>--orb-color-detour</code>) when a detour is available or active.<br>
+                  <strong>Section End:</strong> Boundary accent (<code>--orb-color-section-end</code>) before row wrap.<br>
+                  <strong>Detour + Section End:</strong> Dual-ring beacon combining detour core and section-end halo.
                 </p>
               </div>
               <div class="card">
-                <h3>Independent Toggles</h3>
+                <h3>Modular Chrome Slots</h3>
                 <p>
-                  Press <kbd>b</kbd> to toggle the HUD navigation bar.<br>
-                  Press <kbd>B</kbd> to toggle the Presenter Orb.<br>
-                  Hide both for zero-distraction presentation mode!
-                </p>
-              </div>
-              <div class="card">
-                <h3>Aligned Docking</h3>
-                <p>
-                  The orb always anchors at the bottom right. When the HUD bar is shown, it sits to the left of the orb on the same horizontal line.
+                  Both the <strong>Navigation Chrome</strong> slot (default: HUD status bar) and the <strong>Ambient Indicator</strong> slot (default: Status Orb) are swappable port subscribers that can be replaced or disabled independently via config.
                 </p>
               </div>
             </div>
             <div class="callout">
               <p>
-                Notice the bottom right corner right now! Because this is the final slide of this section <em>and</em> it has an attached detour, you can see the dual-ring glow: an orange core with a purple halo ring! Press <kbd>i</kbd> to view the attached detour!
+                Notice the ambient beacon right now: because this is the final slide of this section <em>and</em> it has an attached detour, it renders the dual-ring <strong>Detour + Section End</strong> state in your active theme's palette. Press <kbd>i</kbd> to explore the attached detour!
               </p>
             </div>
           </div>
@@ -421,19 +408,18 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
         <!-- Detour Slide (z = 1) -->
         <article class="slide slide-detour" data-slide-title="Detour: Status Orb Priority Architecture">
           <div class="slide-content">
-            <div class="badge-detour">Detour Depth 1/1 &bull; Status Orb Architecture</div>
             <h2>Status Priority & Visual Architecture</h2>
             <p class="lead">
-              How paraslides prioritizes multi-dimensional presentation state:
+              How paraslides prioritizes multi-dimensional presentation state across any color theme:
             </p>
             <div class="grid-cards">
               <div class="card">
                 <h3>Detour Priority</h3>
-                <p>Detours represent content branches that might be missed. When both a detour is available and the slide is at the end of a section, the orb core prioritizes the detour color.</p>
+                <p>Detours represent content branches that might be missed. When both a detour is available and the slide is at the end of a section, the core adopts <code>--orb-color-detour</code>.</p>
               </div>
               <div class="card">
                 <h3>Concentric Halo Ring</h3>
-                <p>To retain spatial wrap awareness, CSS renders a concentric purple outline halo around the orange core, providing both cues simultaneously.</p>
+                <p>To retain spatial wrap awareness, CSS renders a concentric <code>--orb-color-section-end</code> halo ring around the core, communicating both states simultaneously on dark and light themes alike.</p>
               </div>
             </div>
             <div class="callout">
@@ -472,8 +458,8 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
                   <td>Linear forward step. Wraps sections automatically. (In menu: confirms selection).</td>
                 </tr>
                 <tr>
-                  <td><kbd>i</kbd></td>
-                  <td>Enter Detour sequence (active when slide has attached depth slides).</td>
+                  <td><kbd>i</kbd> / <kbd>I</kbd></td>
+                  <td>Enter Detour sequence (<kbd>i</kbd>) or reset detour memory to depth 1 (<kbd>I</kbd>).</td>
                 </tr>
                 <tr>
                   <td><kbd>o</kbd> / <kbd>Esc</kbd></td>
@@ -525,7 +511,7 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
                 </tr>
                 <tr>
                   <td><kbd>Ctrl</kbd> + <kbd>P</kbd></td>
-                  <td>Print presentation to PDF (interleaved or main-only layouts).</td>
+                  <td>Print presentation to PDF (main-only, interleaved, or appendix layouts).</td>
                 </tr>
               </tbody>
             </table>
@@ -538,7 +524,6 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
         <!-- Detour Slide 1 (z = 1) -->
         <article class="slide slide-detour" data-slide-title="Detour: Input Capture Architecture">
           <div class="slide-content">
-            <div class="badge-detour">Detour Depth 1/2 &bull; Input Pipeline</div>
             <h2>Input Adapter & Capture Phase</h2>
             <p class="lead">
               How paraslides ensures keystroke reliability across all operating environments:
@@ -562,7 +547,6 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
         <!-- Detour Slide 2 (z = 2) -->
         <article class="slide slide-detour" data-slide-title="Detour: Extension Conflict Detection">
           <div class="slide-content">
-            <div class="badge-detour">Detour Depth 2/2 &bull; Extension Compatibility</div>
             <h2>Vim Browser Extension Compatibility</h2>
             <p class="lead">
               Extensions like Vimium, Vimium C, and Surfingkeys inject custom content scripts that map keys:
@@ -603,8 +587,8 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
                 <p>Press <kbd>t</kbd> to enter drawing mode. Freehand annotations with quadratic bezier smoothing that automatically fade away, or clear immediately with <kbd>c</kbd>.</p>
               </div>
               <div class="card">
-                <h3>Cursor Auto-Hide</h3>
-                <p>Mouse cursor automatically fades after 2.5s of inactivity to keep slides pristine and distraction-free, reappearing on any movement.</p>
+                <h3>Fullscreen Cursor Auto-Hide</h3>
+                <p>In fullscreen mode (<kbd>f</kbd>), the pointer fades after 2.5s of inactivity and restores instantly on movement (configurable via <code>cursorAutoHide.fullscreenOnly</code>).</p>
               </div>
               <div class="card">
                 <h3>Declarative Configuration</h3>
@@ -679,13 +663,13 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
       },
       "laserPointer": {
         "enabled": true,
-        "size": 18,
-        "glowSpread": 14
+        "size": 9,
+        "glowSpread": 5
       },
       "telestrator": {
         "enabled": true,
         "fadeDurationMs": 3000,
-        "strokeWidth": 3.5
+        "strokeWidth": 3
       }
     }
   </script>
