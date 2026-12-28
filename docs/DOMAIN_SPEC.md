@@ -81,7 +81,7 @@ State {
 | **`JUMP_END`** | `$` | Set `x = X_max(y)`, `desiredX = X_max(y)`, `isStickyEol = true`. | Set `z = Z_max(y, x)`, `lastZ[y][x] = z`. |
 | **`JUMP_TOP_ROW`** / **`JUMP_BOTTOM_ROW`** / **`JUMP_ROW`** | `gg`, `G`, `[N]gg` | Jump to `y = 0`, `y = Y_max`, or clamped `targetY` preserving `verticalMemory`. | **LOCKED** (`verticalLockedAttempt: true`). |
 | **`NAVIGATE_TO`** | Hash / Map | Direct jump to valid `(y, x, z)` (no-op if invalid or omitted). | Direct jump to valid `(y, x, z)`. |
-| **UI & Presenter Commands** | `m`, `M`/`:`, `f`, `b`, `B`, `p`, `t`, `c` | Emit transient feedback flags (`toggleMap`, `toggleMenu`, `toggleFullscreen`, `toggleHud`, `toggleOrb`, `toggleLaser`, `toggleTelestrator`, `clearTelestrator`) without mutating coordinates. | Same as `MAIN_MODE`. |
+| **UI & Presenter Commands** | `m`, `M`/`:`, `?`, `f`, `b`, `B`, `p`, `t`, `c` | Emit transient feedback flags (`toggleMap`, `toggleMenu`, `toggleHelp`, `toggleFullscreen`, `toggleHud`, `toggleOrb`, `toggleLaser`, `toggleTelestrator`, `clearTelestrator`) without mutating coordinates. | Same as `MAIN_MODE`. |
 
 Custom plugin commands can also be registered dynamically via
 `dispatcher.registerCommand(name, handler)` without modifying `src/core/navigator.js`.

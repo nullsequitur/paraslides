@@ -33,6 +33,7 @@ export const COMMAND_JUMP_END = 'JUMP_END';
 export const COMMAND_NAVIGATE_TO = 'NAVIGATE_TO';
 export const COMMAND_TOGGLE_MAP = 'TOGGLE_MAP';
 export const COMMAND_TOGGLE_MENU = 'TOGGLE_MENU';
+export const COMMAND_TOGGLE_HELP = 'TOGGLE_HELP';
 export const COMMAND_NEXT_SLIDE = 'NEXT_SLIDE';
 export const COMMAND_JUMP_TOP_ROW = 'JUMP_TOP_ROW';
 export const COMMAND_JUMP_BOTTOM_ROW = 'JUMP_BOTTOM_ROW';
@@ -60,6 +61,7 @@ export const COMMANDS = Object.freeze({
   NAVIGATE_TO: COMMAND_NAVIGATE_TO,
   TOGGLE_MAP: COMMAND_TOGGLE_MAP,
   TOGGLE_MENU: COMMAND_TOGGLE_MENU,
+  TOGGLE_HELP: COMMAND_TOGGLE_HELP,
   NEXT_SLIDE: COMMAND_NEXT_SLIDE,
   JUMP_TOP_ROW: COMMAND_JUMP_TOP_ROW,
   JUMP_BOTTOM_ROW: COMMAND_JUMP_BOTTOM_ROW,
@@ -611,6 +613,11 @@ export function processCommand(topology, currentState, command, options = {}) {
 
     case COMMAND_TOGGLE_MENU: {
       feedback = { toggleMenu: true };
+      break;
+    }
+
+    case COMMAND_TOGGLE_HELP: {
+      feedback = { toggleHelp: true };
       break;
     }
 

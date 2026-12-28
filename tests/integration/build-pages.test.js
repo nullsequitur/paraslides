@@ -41,12 +41,16 @@ describe('GitHub Pages Site Assembler (scripts/build-pages.mjs)', () => {
     }
   });
 
-  it('rejects root-absolute /src/ links and missing assets in verifyPagesBundle', async () => {
+  it('rejects root-absolute /src/, parent-relative ../src/, and missing assets in verifyPagesBundle', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'paraslides-pages-bad-'));
     try {
       await assert.rejects(
         () => verifyPagesBundle('<link href="/src/styles/paraslides.css">', tmpDir),
         /root-absolute/
+      );
+      await assert.rejects(
+        () => verifyPagesBundle('<link href="../src/styles/paraslides.css">', tmpDir),
+        /parent-relative/
       );
       await assert.rejects(
         () => verifyPagesBundle('<script src="./src/does-not-exist.js"></script>', tmpDir),

@@ -104,11 +104,12 @@ Presentation chrome is organized into independent, swappable slots wired strictl
 5. **Presenter Status Orb (`#presenter-orb`, <kbd>B</kbd>):** Keyboard-accessible
    ambient beacon reflecting semantic theme states (`normal`, `detour-available`,
    `in-detour`, `section-end`, `detour-and-section-end`).
-6. **Unified Modular Menu (`#paraslides-menu`, <kbd>M</kbd> / <kbd>:</kbd>):**
+6. **Unified Modular Menu (`#paraslides-menu`, <kbd>M</kbd> / <kbd>:</kbd> / <kbd>?</kbd>):**
    - `role="dialog" aria-modal="true"` with focus restoration before `aria-hidden` toggling, DOM-order focus trap, roving panel keyboard navigation (`Arrow` keys + Vim `h`/`j`/`k`/`l`), and exclusive overlay coordination via `src/ports/ui.js`.
    - Pluggable panel registry (`menu.registerPanel(...)`) shipping with built-in
-     **Themes** (Albedo flavors, Auto, custom/opt-in GitHub themes) and
-     **Actions** (presenter tools & segmented print mode selector) panels.
+     **Themes** (Albedo flavors, Auto, custom/opt-in GitHub themes),
+     **Actions** (presenter tools & segmented print mode selector), and
+     **Help** (<kbd>?</kbd> keyboard cheat sheet & active deck options) panels.
 
 ---
 

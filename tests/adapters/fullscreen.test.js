@@ -132,7 +132,7 @@ describe('Fullscreen Adapter (src/adapters/render/fullscreen.js)', () => {
     assert.throws(() => attachFullscreenAdapter({}), TypeError);
   });
 
-  it('locks Escape on entering fullscreen and enforces layered Escape precedence (overlay -> detour -> fullscreen)', () => {
+  it('locks Escape synchronously on entering fullscreen and enforces layered Escape precedence (overlay -> tool -> detour -> fullscreen)', async () => {
     const { mockDoc, mockElement } = createMockFullscreenEnvironment();
     const dispatcher = createCommandDispatcher(topology);
     const winListeners = new Map();
@@ -164,7 +164,11 @@ describe('Fullscreen Adapter (src/adapters/render/fullscreen.js)', () => {
     };
 
     let overlayOpen = true;
-    const mockUI = { isOverlayOpen: () => overlayOpen };
+    let toolActive = true;
+    const mockUI = {
+      isOverlayOpen: () => overlayOpen,
+      hasActiveTool: () => toolActive
+    };
 
     const adapter = attachFullscreenAdapter(dispatcher, mockElement, {
       document: mockDoc,
@@ -172,8 +176,8 @@ describe('Fullscreen Adapter (src/adapters/render/fullscreen.js)', () => {
       uiCoordinator: mockUI
     });
 
-    // Enter fullscreen -> requests Keyboard Lock for Escape
-    adapter.request();
+    // Enter fullscreen -> requests Keyboard Lock for Escape once (deduplicated across request + fullscreenchange)
+    await adapter.request();
     assert.equal(adapter.isFullscreen(), true);
     assert.deepEqual(lockedCalls, [['Escape']]);
 
@@ -181,17 +185,57 @@ describe('Fullscreen Adapter (src/adapters/render/fullscreen.js)', () => {
     mockWin.dispatchKey({ key: 'Escape', defaultPrevented: false, preventDefault() {} });
     assert.equal(adapter.isFullscreen(), true);
 
-    // 2. Detour mode (z > 0) -> Escape does NOT exit fullscreen
+    // 2. Active presenter tool (Laser / Telestrator) -> Escape does NOT exit fullscreen
     overlayOpen = false;
+    mockWin.dispatchKey({ key: 'Escape', defaultPrevented: false, preventDefault() {} });
+    assert.equal(adapter.isFullscreen(), true);
+
+    // 3. Detour mode (z > 0) -> Escape does NOT exit fullscreen
+    toolActive = false;
     dispatcher.dispatch({ type: 'NAVIGATE_TO', y: 1, x: 1, z: 1 });
     mockWin.dispatchKey({ key: 'Escape', defaultPrevented: false, preventDefault() {} });
     assert.equal(adapter.isFullscreen(), true);
 
-    // 3. Main mode + no overlays -> Escape exits fullscreen and unlocks keyboard
+    // 4. Main mode + no overlays + no active tools -> Escape exits fullscreen and unlocks keyboard
     dispatcher.dispatch({ type: 'EXIT_DETOUR' });
     mockWin.dispatchKey({ key: 'Escape', defaultPrevented: false, preventDefault() {} });
     assert.equal(adapter.isFullscreen(), false);
     assert.ok(unlockedCount >= 1);
+
+    adapter.destroy();
+  });
+
+  it('retries Keyboard Lock after requestFullscreen resolves if initial synchronous lock rejects', async () => {
+    const { mockDoc, mockElement } = createMockFullscreenEnvironment();
+    const dispatcher = createCommandDispatcher(topology);
+    let attempts = 0;
+
+    const mockWin = {
+      navigator: {
+        keyboard: {
+          lock() {
+            attempts += 1;
+            if (attempts === 1) {
+              return Promise.reject(new Error('Not in fullscreen yet'));
+            }
+            return Promise.resolve();
+          },
+          unlock() {}
+        }
+      },
+      addEventListener() {},
+      removeEventListener() {}
+    };
+
+    const adapter = attachFullscreenAdapter(dispatcher, mockElement, {
+      document: mockDoc,
+      window: mockWin
+    });
+
+    await adapter.request();
+    await Promise.resolve();
+    assert.equal(adapter.isFullscreen(), true);
+    assert.equal(attempts, 2);
 
     adapter.destroy();
   });

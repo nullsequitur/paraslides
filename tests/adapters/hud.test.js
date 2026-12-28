@@ -57,7 +57,12 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       assert.strictEqual(cueEl.getAttribute('aria-disabled'), 'true');
       assert.strictEqual(cueEl.getAttribute('tabindex'), '-1');
 
-      // Radar hints are non-widget spans: visual classes + data-enabled, NO aria-disabled
+      // Radar container & hints are decorative: aria-hidden="true", visual classes + data-enabled, NO aria-disabled
+      const radarEl = hudContainer.querySelector('.hud-radar');
+      assert.ok(radarEl);
+      assert.strictEqual(radarEl.getAttribute('aria-hidden'), 'true');
+      assert.strictEqual(radarEl.getAttribute('role'), null);
+
       const hintUp = hudContainer.querySelector('.hud-hint-up');
       const hintDown = hudContainer.querySelector('.hud-hint-down');
       const hintLeft = hudContainer.querySelector('.hud-hint-left');

@@ -11,12 +11,14 @@ import {
   injectMenuStyles,
   MENU_BASE_STYLES,
   createThemesPanel,
-  createActionsPanel
+  createActionsPanel,
+  createHelpPanel
 } from '../../src/adapters/render/menu.js';
 import { createDeckTopology } from '../../src/core/model.js';
 import {
   createCommandDispatcher,
   COMMAND_TOGGLE_MENU,
+  COMMAND_TOGGLE_HELP,
   COMMAND_TOGGLE_MAP,
   COMMAND_TOGGLE_HUD,
   COMMAND_TOGGLE_LASER,
@@ -436,8 +438,8 @@ describe('Unified Modular Command/Settings Menu Adapter (src/adapters/render/men
       onClose: () => { closeCount++; }
     });
 
-    // Sorted by order: themes (10), shortcuts (15), actions (20)
-    assert.deepStrictEqual(menu.getPanels().map((p) => p.id), ['themes', 'shortcuts', 'actions']);
+    // Sorted by order: themes (10), shortcuts (15), actions (20), help (30)
+    assert.deepStrictEqual(menu.getPanels().map((p) => p.id), ['themes', 'shortcuts', 'actions', 'help']);
 
     menu.open('themes');
     // ArrowRight moves from themes -> shortcuts
@@ -471,19 +473,58 @@ describe('Unified Modular Command/Settings Menu Adapter (src/adapters/render/men
 
     // Unregister removes custom panel and falls back cleanly
     assert.strictEqual(unregister(), true);
-    assert.deepStrictEqual(menu.getPanels().map((p) => p.id), ['themes', 'actions']);
+    assert.deepStrictEqual(menu.getPanels().map((p) => p.id), ['themes', 'actions', 'help']);
     assert.strictEqual(menu.unregisterPanel('nonexistent'), false);
 
     menu.destroy();
     assert.strictEqual(bodyEl.querySelector('#paraslides-menu'), null);
   });
 
-  it('exports createThemesPanel and createActionsPanel factories directly', () => {
+  it('opens Help cheat sheet panel on COMMAND_TOGGLE_HELP and toggles cleanly with ?', () => {
+    const { mockDoc, mockWindow, bodyEl } = createMockEnv();
+    const dispatcher = createCommandDispatcher(topology);
+    const themeManager = createThemeManager({ active: 'albedo-umbra' });
+
+    const menu = attachMenu(dispatcher, {
+      container: bodyEl,
+      documentRef: mockDoc,
+      windowRef: mockWindow,
+      themeManager,
+      config: { navigation: { continuousWrap: false, verticalMemory: 'sectionMemory' }, print: { mode: 'appendix' } }
+    });
+
+    dispatcher.dispatch(COMMAND_TOGGLE_HELP);
+    assert.strictEqual(menu.isOpen(), true);
+    assert.strictEqual(menu.getElement().querySelector('.paraslides-menu-body').getAttribute('data-active-panel'), 'help');
+    assert.ok(menu.getElement().querySelectorAll('.paraslides-help-group').length >= 4);
+    assert.ok(menu.getElement().querySelectorAll('.paraslides-help-option-pill').some((p) => p.textContent.includes('Wrap: off')));
+
+    // Jump button switches to Themes tab
+    const themesJump = menu.getElement().querySelector('[data-jump-panel="themes"]');
+    assert.ok(themesJump);
+    themesJump.click();
+    assert.strictEqual(menu.getElement().querySelector('.paraslides-menu-body').getAttribute('data-active-panel'), 'themes');
+
+    // Pressing '?' while on Themes jumps back to Help; pressing '?' on Help closes Menu
+    mockWindow.dispatchEvent({ type: 'keydown', key: '?', preventDefault() {}, stopImmediatePropagation() {} });
+    assert.strictEqual(menu.isOpen(), true);
+    assert.strictEqual(menu.getElement().querySelector('.paraslides-menu-body').getAttribute('data-active-panel'), 'help');
+
+    mockWindow.dispatchEvent({ type: 'keydown', key: '?', preventDefault() {}, stopImmediatePropagation() {} });
+    assert.strictEqual(menu.isOpen(), false);
+
+    menu.destroy();
+  });
+
+  it('exports createThemesPanel, createActionsPanel, and createHelpPanel factories directly', () => {
     const tPanel = createThemesPanel();
     const aPanel = createActionsPanel();
+    const hPanel = createHelpPanel();
     assert.strictEqual(tPanel.id, 'themes');
     assert.strictEqual(typeof tPanel.render, 'function');
     assert.strictEqual(aPanel.id, 'actions');
     assert.strictEqual(typeof aPanel.render, 'function');
+    assert.strictEqual(hPanel.id, 'help');
+    assert.strictEqual(typeof hPanel.render, 'function');
   });
 });

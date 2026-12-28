@@ -91,7 +91,7 @@
     gap: 0.4rem;
     padding: 0.4rem 0.85rem;
     border-radius: var(--radius-md);
-    border: 1px solid transparent;
+    border: none;
     background-color: transparent;
     color: var(--fg-muted);
     font-family: inherit;
@@ -100,25 +100,23 @@
     cursor: pointer;
     white-space: nowrap;
     transition: background-color var(--transition-fast) ease,
-                color var(--transition-fast) ease,
-                border-color var(--transition-fast) ease;
+                color var(--transition-fast) ease;
   }
 
-  .paraslides-menu-tab:hover {
+  .paraslides-menu-tab:hover,
+  .paraslides-menu-tab:focus-visible {
     color: var(--fg-main);
     background-color: var(--surface-card);
+    outline: none;
   }
 
   .paraslides-menu-tab.is-active,
-  .paraslides-menu-tab[aria-selected="true"] {
+  .paraslides-menu-tab[aria-selected="true"],
+  .paraslides-menu-tab.is-active:hover,
+  .paraslides-menu-tab.is-active:focus-visible {
     color: var(--accent-fg);
     background-color: var(--accent-main);
-    border-color: var(--accent-main);
-  }
-
-  .paraslides-menu-tab:focus-visible {
-    outline: 2px solid var(--accent-main);
-    outline-offset: 2px;
+    outline: none;
   }
 
   .paraslides-menu-close-btn {
@@ -551,6 +549,124 @@
     outline-offset: 2px;
   }
 
+  /* Help / Cheat Sheet Panel */
+  .paraslides-help-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+  }
+
+  .paraslides-help-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 0.85rem 1rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+  }
+
+  .paraslides-help-group-title {
+    margin: 0;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-main);
+  }
+
+  .paraslides-help-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.42rem;
+  }
+
+  .paraslides-help-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.83rem;
+  }
+
+  .paraslides-help-key {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.42rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--surface-panel);
+    border: 1px solid var(--border-muted);
+    color: var(--fg-main);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .paraslides-help-desc {
+    color: var(--fg-secondary);
+    text-align: right;
+  }
+
+  .paraslides-help-options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .paraslides-help-status-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .paraslides-help-option-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+    color: var(--fg-muted);
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+  }
+
+  .paraslides-help-quick-links {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .paraslides-help-jump-btn {
+    padding: 0.38rem 0.75rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+    color: var(--fg-main);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--transition-fast) ease, border-color var(--transition-fast) ease;
+  }
+
+  .paraslides-help-jump-btn:hover,
+  .paraslides-help-jump-btn:focus-visible {
+    background-color: var(--surface-hover);
+    border-color: var(--accent-main);
+    outline: none;
+  }
+
   /* Footer */
   .paraslides-menu-footer {
     display: flex;
@@ -562,7 +678,7 @@
     border-top: 1px solid var(--border-subtle);
     font-family: var(--font-mono);
     font-size: 0.76rem;
-    color: var(--fg-dim);
+    color: var(--fg-muted);
   }
 
   @media (prefers-reduced-motion: reduce) {

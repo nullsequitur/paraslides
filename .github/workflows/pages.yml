@@ -40,14 +40,14 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Run test suite
+        run: npm test
+
       - name: Sync Albedo themes (with vendored fallback)
         env:
           ALBEDO_REPO: ${{ inputs.albedo_repo || 'nullsequitur/albedo' }}
           ALBEDO_REF: ${{ inputs.albedo_ref || 'latest' }}
         run: node scripts/sync-themes.mjs --repo "$ALBEDO_REPO" --ref "$ALBEDO_REF" --allow-fallback
-
-      - name: Run test suite
-        run: npm test
 
       - name: Assemble and verify static site artifact
         env:

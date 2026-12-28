@@ -152,7 +152,7 @@ export function createThemeManager(options = {}) {
     return Array.from(themes.values());
   }
 
-  function setTheme(id) {
+  function setTheme(id, opts = {}) {
     if (typeof id !== 'string' || id.trim().length === 0) {
       throw new TypeError('Theme id must be a non-empty string.');
     }
@@ -160,8 +160,11 @@ export function createThemeManager(options = {}) {
     if (cleanId !== THEME_AUTO && !themes.has(cleanId)) {
       throw new RangeError(`Theme "${cleanId}" is not registered.`);
     }
+    const reason = (opts && typeof opts.reason === 'string' && opts.reason.trim())
+      ? opts.reason.trim()
+      : 'select';
     requestedId = cleanId;
-    return notify('select');
+    return notify(reason);
   }
 
   function cycleTheme(step = 1) {

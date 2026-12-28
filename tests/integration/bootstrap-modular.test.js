@@ -199,7 +199,17 @@ describe('Modular Runtime Bootstrap & Full Presentation Integration (src/runtime
     assert.strictEqual(menu.isOpen(), true);
     assert.strictEqual(app.uiCoordinator.isInputSuspended(), true);
 
-    // Switch to custom theme via themeManager
+    // '?' switches to Help cheat sheet panel and toggles cleanly
+    pressKey(env.win, '?', { shiftKey: true });
+    assert.strictEqual(menu.isOpen(), true);
+    assert.strictEqual(menu.getElement().querySelector('.paraslides-menu-body').getAttribute('data-active-panel'), 'help');
+    pressKey(env.win, '?', { shiftKey: true });
+    assert.strictEqual(menu.isOpen(), false);
+    assert.strictEqual(app.uiCoordinator.isInputSuspended(), false);
+
+    // Reopen Menu with ':' and switch to custom theme via themeManager
+    pressKey(env.win, ':');
+    assert.strictEqual(menu.isOpen(), true);
     app.themeManager.setTheme('my-deck-theme');
     assert.strictEqual(env.html.getAttribute('data-theme'), 'my-deck-theme');
     assert.strictEqual(env.html.getAttribute('data-theme-mode'), 'light');
@@ -222,6 +232,63 @@ describe('Modular Runtime Bootstrap & Full Presentation Integration (src/runtime
     assert.strictEqual(laser.isEnabled(), false);
     assert.strictEqual(app.uiCoordinator.isToolActive('telestrator'), true);
     assert.strictEqual(app.uiCoordinator.isToolActive('laser'), false);
+
+    // Escape deactivates active presenter tool (Telestrator -> off) without touching slide state
+    pressKey(env.win, 'Escape');
+    assert.strictEqual(telestrator.isActive(), false);
+    assert.strictEqual(app.uiCoordinator.isToolActive('telestrator'), false);
+
+    // Full layered Escape sequence in fullscreen: Menu -> Laser -> Detour -> Fullscreen exit
+    let fsEl = null;
+    env.doc.fullscreenElement = null;
+    Object.defineProperty(env.doc, 'fullscreenElement', {
+      get: () => fsEl,
+      set: (v) => { fsEl = v; },
+      configurable: true
+    });
+    env.doc.exitFullscreen = () => {
+      fsEl = null;
+      env.doc.dispatchEvent({ type: 'fullscreenchange' });
+      return Promise.resolve();
+    };
+    env.html.requestFullscreen = () => {
+      fsEl = env.html;
+      env.doc.dispatchEvent({ type: 'fullscreenchange' });
+      return Promise.resolve();
+    };
+
+    // Navigate to a slide with detours: (1, 1) in standard mock deck
+    app.dispatcher.dispatch({ type: 'NAVIGATE_TO', y: 1, x: 1, z: 0 });
+    pressKey(env.win, 'f');
+    assert.strictEqual(app.getModule('fullscreen').isFullscreen(), true);
+    pressKey(env.win, 'i');
+    assert.strictEqual(app.dispatcher.getState().z, 1);
+    pressKey(env.win, 'p');
+    assert.strictEqual(laser.isEnabled(), true);
+    pressKey(env.win, 'M');
+    assert.strictEqual(menu.isOpen(), true);
+
+    // 1st Esc: closes Menu only
+    pressKey(env.win, 'Escape');
+    assert.strictEqual(menu.isOpen(), false);
+    assert.strictEqual(laser.isEnabled(), true);
+    assert.strictEqual(app.dispatcher.getState().z, 1);
+    assert.strictEqual(app.getModule('fullscreen').isFullscreen(), true);
+
+    // 2nd Esc: disables Laser only
+    pressKey(env.win, 'Escape');
+    assert.strictEqual(laser.isEnabled(), false);
+    assert.strictEqual(app.dispatcher.getState().z, 1);
+    assert.strictEqual(app.getModule('fullscreen').isFullscreen(), true);
+
+    // 3rd Esc: exits Detour only
+    pressKey(env.win, 'Escape');
+    assert.strictEqual(app.dispatcher.getState().z, 0);
+    assert.strictEqual(app.getModule('fullscreen').isFullscreen(), true);
+
+    // 4th Esc: exits Fullscreen
+    pressKey(env.win, 'Escape');
+    assert.strictEqual(app.getModule('fullscreen').isFullscreen(), false);
 
     // 6. Clean full teardown
     app.destroy();
@@ -306,6 +373,8 @@ describe('Modular Runtime Bootstrap & Full Presentation Integration (src/runtime
     assert.strictEqual(results[0].ok, true);
     assert.strictEqual(app.themeManager.hasTheme('remote-albedo-umbra'), true);
     assert.strictEqual(app.themeManager.getActiveThemeId(), 'remote-albedo-umbra');
+    // Passive async default theme application must NOT clobber/write user localStorage
+    assert.strictEqual(env.storage.getItem('paraslides:theme'), null);
 
     app.destroy();
   });

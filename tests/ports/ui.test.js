@@ -43,6 +43,23 @@ describe('UI & Overlay Coordination Port (src/ports/ui.js)', () => {
 
     assert.strictEqual(ui.toggleTool('telestrator', { exclusiveGroup: 'pointer' }), false);
     assert.strictEqual(ui.isToolActive('telestrator'), false);
+    assert.strictEqual(ui.hasActiveTool(), false);
+
+    ui.setToolActive('laser', true, { exclusiveGroup: 'pointer' });
+    ui.setToolActive('notes', true, { exclusiveGroup: 'aux' });
+    assert.strictEqual(ui.hasActiveTool(), true);
+    assert.strictEqual(ui.hasActiveTool('pointer'), true);
+    assert.strictEqual(ui.hasActiveTool('aux'), true);
+
+    assert.deepStrictEqual(ui.deactivateAllTools('pointer'), ['laser']);
+    assert.strictEqual(ui.isToolActive('laser'), false);
+    assert.strictEqual(ui.isToolActive('notes'), true);
+    assert.strictEqual(ui.hasActiveTool('pointer'), false);
+    assert.strictEqual(ui.hasActiveTool(), true);
+
+    assert.deepStrictEqual(ui.deactivateAllTools(), ['notes']);
+    assert.strictEqual(ui.hasActiveTool(), false);
+    assert.deepStrictEqual(ui.deactivateAllTools(), []);
   });
 
   it('manages flags and notifies subscribers with error isolation', () => {

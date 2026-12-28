@@ -61,6 +61,16 @@ describe('Stylesheet & Adapter Sync Guard (src/styles/*.css)', () => {
       '.paraslides-print-modes',
       '.paraslides-print-mode-btn',
       '.paraslides-print-trigger-btn',
+      '.paraslides-help-grid',
+      '.paraslides-help-group',
+      '.paraslides-help-group-title',
+      '.paraslides-help-list',
+      '.paraslides-help-row',
+      '.paraslides-help-key',
+      '.paraslides-help-desc',
+      '.paraslides-help-options',
+      '.paraslides-help-option-pill',
+      '.paraslides-help-jump-btn',
       'prefers-reduced-motion: reduce'
     ];
 

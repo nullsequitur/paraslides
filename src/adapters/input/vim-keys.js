@@ -20,6 +20,7 @@ import {
   COMMAND_JUMP_END,
   COMMAND_TOGGLE_MAP,
   COMMAND_TOGGLE_MENU,
+  COMMAND_TOGGLE_HELP,
   COMMAND_NEXT_SLIDE,
   COMMAND_JUMP_TOP_ROW,
   COMMAND_JUMP_BOTTOM_ROW,
@@ -73,6 +74,7 @@ export const CHROME_BINDINGS = Object.freeze({
   m: COMMAND_TOGGLE_MAP,
   M: COMMAND_TOGGLE_MENU,
   ':': COMMAND_TOGGLE_MENU,
+  '?': COMMAND_TOGGLE_HELP,
   f: COMMAND_TOGGLE_FULLSCREEN,
   b: COMMAND_TOGGLE_HUD,
   B: COMMAND_TOGGLE_ORB
@@ -416,7 +418,7 @@ export function attachKeyboardAdapter(
       }
     }
 
-    // Escape clears active count/sequence buffer without triggering EXIT_DETOUR
+    // Escape clears active count/sequence buffer without triggering tool/detour/fullscreen exit
     if (event.key === 'Escape' && seqBuffer.isActive()) {
       if (typeof event.preventDefault === 'function') {
         event.preventDefault();
@@ -424,8 +426,30 @@ export function attachKeyboardAdapter(
       if (typeof event.stopPropagation === 'function') {
         event.stopPropagation();
       }
+      if (typeof event.stopImmediatePropagation === 'function') {
+        event.stopImmediatePropagation();
+      }
       seqBuffer.reset();
       return;
+    }
+
+    // Escape deactivates active presenter tools (Laser Spotlight / Telestrator)
+    // before exiting Detour or Fullscreen.
+    if (event.key === 'Escape' && uiCoordinator && typeof uiCoordinator.deactivateAllTools === 'function') {
+      const deactivated = uiCoordinator.deactivateAllTools();
+      if (Array.isArray(deactivated) && deactivated.length > 0) {
+        if (typeof event.preventDefault === 'function') {
+          event.preventDefault();
+        }
+        if (typeof event.stopPropagation === 'function') {
+          event.stopPropagation();
+        }
+        if (typeof event.stopImmediatePropagation === 'function') {
+          event.stopImmediatePropagation();
+        }
+        seqBuffer.reset();
+        return;
+      }
     }
 
     // Numeric count buffer: digits '1'-'9' start a count; '0' appends if count already active
@@ -547,6 +571,9 @@ export function attachKeyboardAdapter(
     }
     if (typeof event.stopPropagation === 'function') {
       event.stopPropagation();
+    }
+    if (event.key === 'Escape' && typeof event.stopImmediatePropagation === 'function') {
+      event.stopImmediatePropagation();
     }
 
     const count = enableCounts ? (seqBuffer.getCount() || 1) : 1;

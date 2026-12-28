@@ -133,7 +133,7 @@ export const VIEWPORT_BASE_STYLES = `
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: safe center;
     align-items: center;
     overflow-y: auto;
     padding: 4rem 6rem;

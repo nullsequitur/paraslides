@@ -83,6 +83,15 @@
     --albedo-shadow: 0 10px 28px color-mix(in srgb, var(--albedo-bg0) 48%, transparent);
   }
 
+  @media (max-width: 820px) {
+    :root {
+      --slide-padding-x: 2rem;
+      --slide-padding-y: 3rem;
+      --dock-right: 1rem;
+      --dock-bottom: 1rem;
+    }
+  }
+
   /* Semantic Token Mapping — evaluates dynamically against active --albedo-* tokens */
   :root,
   [data-theme] {

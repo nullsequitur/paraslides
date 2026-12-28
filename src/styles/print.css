@@ -67,7 +67,9 @@
     #telestrator-pointer,
     .paraslides-telestrator-pointer,
     .paraslides-extension-advisory,
-    .slide.slide-main.has-detour::after {
+    .slide.slide-main.has-detour::after,
+    .title-start,
+    .slide-hint {
       display: none !important;
       visibility: hidden !important;
     }
@@ -124,9 +126,19 @@
 
     /* Avoid spurious trailing blank page after the final printed slide */
     #deck > .deck-section:last-of-type > .deck-page:last-of-type > .slide:last-of-type,
+    #deck[data-print-mode="main"] > .deck-section:last-of-type > .deck-page:last-of-type > .slide.slide-main,
+    #deck[data-print-mode="main-only"] > .deck-section:last-of-type > .deck-page:last-of-type > .slide.slide-main,
     #deck > .paraslides-print-appendix > .slide:last-of-type {
       page-break-after: auto !important;
       break-after: auto !important;
+    }
+
+    #deck .slide.slide-main {
+      --accent-current: var(--accent-main) !important;
+    }
+
+    #deck .slide.slide-detour {
+      --accent-current: var(--accent-detour) !important;
     }
 
     .slide h1,
@@ -148,10 +160,19 @@
     }
 
     .slide pre,
-    .slide code {
+    .slide pre code,
+    .slide .axis-diagram {
       background: var(--code-bg) !important;
       color: var(--fg-main) !important;
       border-color: var(--border-subtle) !important;
+      white-space: pre-wrap !important;
+      overflow-wrap: anywhere !important;
+      overflow: visible !important;
+    }
+
+    .slide :not(pre) > code {
+      background: transparent !important;
+      color: var(--syntax-type) !important;
     }
 
     .slide .card {

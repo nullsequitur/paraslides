@@ -72,6 +72,11 @@ export async function verifyPagesBundle(htmlText, outDir) {
       'Found root-absolute "/src/" asset reference in HTML. Use relative "./src/" paths for GitHub Pages subpath compatibility.'
     );
   }
+  if (/["']\.\.\/src\//.test(htmlText)) {
+    throw new Error(
+      'Found parent-relative "../src/" asset reference in HTML. Use relative "./src/" paths so decks assemble cleanly at the site root.'
+    );
+  }
 
   const assetRegex = /["'](\.\/src\/[^"'\s?#]+)["']/g;
   const assetPaths = new Set();

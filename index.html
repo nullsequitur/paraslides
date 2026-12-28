@@ -3,111 +3,107 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="paraslides — Zero-dependency, browser-native 3D presentation engine with Vim navigation, attached detour sequences, and Albedo color theming.">
-  <meta property="og:title" content="paraslides — Interactive Manual &amp; 3D Presentation Engine">
-  <meta property="og:description" content="Parallel decks for extra slides, parallax depth, and paragliding through 3D slides all at once.">
+  <meta name="description" content="paraslides — Browser-native HTML slide engine with Vim navigation, attached detour tracks, and Albedo themes.">
+  <meta property="og:title" content="paraslides — Interactive Manual">
+  <meta property="og:description" content="Parallel decks for extra slides, parallax depth, and Vim-style 3-axis navigation in plain HTML, CSS, and ES modules.">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23171723'/%3E%3Crect x='14' y='16' width='26' height='20' rx='4' fill='%23A68CD6'/%3E%3Crect x='24' y='28' width='26' height='20' rx='4' fill='%23EB9874' fill-opacity='0.92'/%3E%3C/svg%3E">
-  <title>paraslides — Browser-Native 3D Presentation Engine &amp; Tutorial</title>
+  <title>paraslides — Interactive Manual</title>
   <link rel="stylesheet" href="./src/styles/paraslides.css">
 </head>
 <body>
 
-  <!-- ========================================================================
-       Root Deck Container (Mirrors DOMAIN_SPEC 3-Axis Geometry)
-       ======================================================================== -->
   <main id="deck">
 
     <!-- ======================================================================
-         Section 0: Introduction & Vim Document Metaphor
+         Section 0: Title & Spatial Model
          ====================================================================== -->
-    <section class="deck-section" data-section-title="Introduction & Metaphor">
+    <section class="deck-section" data-section-title="Introduction">
 
-      <!-- Page 0.0: Welcome -->
-      <div class="deck-page" data-page-title="Welcome">
-        <article class="slide slide-main" data-slide-title="Welcome to paraslides">
+      <!-- Page 0.0: Title Slide -->
+      <div class="deck-page" data-page-title="Title">
+        <article class="slide slide-main slide-title" data-slide-title="paraslides">
           <div class="slide-content">
-            <span class="tagline">Interactive Tutorial & Engine Showcase</span>
+            <div class="title-rule" aria-hidden="true"></div>
             <h1>paraslides</h1>
-            <p class="lead">
-              Parallel decks for extra slides, parallax depth, and paragliding through 3D slides all at once.
+            <p class="title-subtitle">
+              A browser-native slide deck engine with Vim navigation and attached detour tracks.
             </p>
-            <div class="callout">
-              <p>
-                Press <kbd>Space</kbd> or <kbd>Enter</kbd> to step forward linearly, or use standard Vim navigation:
-                <kbd>l</kbd> / <kbd>h</kbd> for columns (pages) and <kbd>j</kbd> / <kbd>k</kbd> for rows (sections).
-              </p>
+            <div class="title-meta">
+              <span>Interactive Manual</span>
+              <span>v0.5</span>
+              <span>HTML &middot; CSS &middot; ES modules</span>
+              <span><a href="https://github.com/nullsequitur/paraslides">github.com/nullsequitur/paraslides</a></span>
+            </div>
+            <p class="title-start">
+              Press <kbd>Space</kbd> or <kbd>l</kbd> to start &middot; <kbd>M</kbd> to switch themes &middot; <kbd>m</kbd> for overview
+            </p>
+          </div>
+        </article>
+      </div>
+
+      <!-- Page 0.1: Vim Document Metaphor + Visual Coordinate Diagram -->
+      <div class="deck-page" data-page-title="Three Axes">
+        <article class="slide slide-main" data-slide-title="Three Axes, One Document">
+          <div class="slide-content">
+            <span class="section-kicker">01 &middot; Spatial Model</span>
+            <h2>Think of your deck like a file in Vim</h2>
+            <div class="split-layout">
+              <div>
+                <p>
+                  Sections are rows (<kbd>j</kbd>/<kbd>k</kbd>). Pages within a section are columns (<kbd>h</kbd>/<kbd>l</kbd>).
+                </p>
+                <p>
+                  Any page can carry a linear stack of backup slides on a third axis (<kbd>i</kbd> to step in, <kbd>o</kbd> to step back out). Empty slots do not exist in the DOM.
+                </p>
+              </div>
+              <div>
+                <div class="axis-diagram" role="img" aria-label="Diagram: sections as rows, pages as columns, detour slides hanging off a page on a third axis"><span class="axis-muted">y=0</span>  <span class="axis-main">[0.0]</span> ── <span class="axis-main">[0.1]</span> ── <span class="axis-main">[0.2]</span>
+                        │
+                        └─ <span class="axis-detour">z=1</span>  <span class="axis-muted">(detour)</span>
+
+<span class="axis-muted">y=1</span>  <span class="axis-main">[1.0]</span> ── <span class="axis-main">[1.1]</span> ── <span class="axis-main">[1.2]</span> ── <span class="axis-main">[1.3]</span>
+               │
+               └─ <span class="axis-detour">z=1</span> ── <span class="axis-detour">z=2</span> ── <span class="axis-detour">z=3</span></div>
+                <p class="axis-caption">URL hashes are 0-indexed (<code>#y/x/z</code>); the HUD displays 1-indexed counts.</p>
+              </div>
             </div>
           </div>
         </article>
       </div>
 
-      <!-- Page 0.1: Vim Document Metaphor (Ordered X, Y, Z) -->
-      <div class="deck-page" data-page-title="Document Metaphor">
-        <article class="slide slide-main" data-slide-title="Vim Document Metaphor">
+      <!-- Page 0.2: Linear Flow with Attached Detour -->
+      <div class="deck-page" data-page-title="Linear Flow">
+        <article class="slide slide-main" data-slide-title="Linear Flow">
           <div class="slide-content">
-            <span class="tagline">Spatial Concept</span>
-            <h2>Slides as a Vim Document</h2>
+            <span class="section-kicker">01 &middot; Spatial Model</span>
+            <h2>You can still present straight through</h2>
             <p class="lead">
-              In paraslides, your deck behaves exactly like a text document in Vim:
+              During a normal talk, you rarely need 2D jumps. <kbd>Space</kbd> and <kbd>Enter</kbd> step forward one page at a time and wrap into the next section at the end of a row.
             </p>
-            <div class="grid-cards">
-              <div class="card">
-                <h3>Pages are Columns (X)</h3>
-                <p>Moving horizontally with <kbd>h</kbd> / <kbd>l</kbd> traverses pages on the line. Moving past the end wraps smoothly into the next row!</p>
-              </div>
-              <div class="card">
-                <h3>Sections are Rows (Y)</h3>
-                <p>Moving vertically with <kbd>j</kbd> / <kbd>k</kbd> changes lines while preserving your horizontal column position (sticky column <code>desiredX</code>).</p>
-              </div>
-              <div class="card">
-                <h3>Detours are Depth (Z)</h3>
-                <p>Supplementary deep-dives live on the Z-axis without cluttering the primary line.</p>
-              </div>
-            </div>
-          </div>
-        </article>
-      </div>
-
-      <!-- Page 0.2: Linear Progression with Attached Philosophy Detour -->
-      <div class="deck-page" data-page-title="Linear Progression">
-        <!-- Main Slide (z = 0) -->
-        <article class="slide slide-main" data-slide-title="Linear Flow & Wrapping">
-          <div class="slide-content">
-            <span class="tagline">Presentation Flow</span>
-            <h2>Linear Progression with Space & Enter</h2>
-            <p class="lead">
-              Presenters don't always want 2D branching during a talk. <kbd>Space</kbd> and <kbd>Enter</kbd> provide seamless linear progression:
+            <p>
+              Detours stay out of the way unless you ask for them. Look at the HUD in the bottom right: the <kbd>i</kbd> button lights up on slides that have backup material attached.
             </p>
-            <div class="callout">
-              <p>
-                Within a row, pressing <kbd>Space</kbd> advances to the next column. At the end of a section, it automatically wraps to column 1 of the next row.
-                Notice the HUD illuminated <kbd>i</kbd> cue below: press <kbd>i</kbd> to explore the design philosophy detour!
-              </p>
-            </div>
+            <p class="slide-hint">
+              This slide has one detour attached. Press <kbd>i</kbd> to open it, or <kbd>Space</kbd> to skip past it.
+            </p>
           </div>
         </article>
 
         <!-- Detour Slide (z = 1) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Non-Linear Philosophy">
+        <article class="slide slide-detour" data-slide-title="Detour: Why Detours Exist">
           <div class="slide-content">
-            <h2>Non-Linear Freedom Without Disruption</h2>
+            <span class="section-kicker">Detour</span>
+            <h2>Why keep backups off the main track</h2>
             <p class="lead">
-              Traditional slide decks force presenters into a rigid linear compromise: either flood main slides with technical appendices or lose audience context.
+              Most slide decks end up with twenty appendix slides crammed after the conclusion, forcing you to flip wildly past your own talk when someone asks a technical question.
             </p>
-            <div class="grid-cards">
-              <div class="card">
-                <h3>Zero Presentation Risk</h3>
-                <p>If time runs short or questions don't arise, the presenter continues linearly with <kbd>Space</kbd> without detours ever being exposed.</p>
-              </div>
-              <div class="card">
-                <h3>Instant Deep Dive</h3>
-                <p>When an audience member asks for technical proof, pressing <kbd>i</kbd> dives instantly into supporting material.</p>
-              </div>
-            </div>
-            <div class="callout">
-              <p>Press <kbd>o</kbd> or <kbd>Esc</kbd> (or click <kbd>o</kbd> in the HUD) to return to the Main Track.</p>
-            </div>
+            <p>
+              Attaching a detour directly to its parent slide keeps proofs, benchmarks, and architecture diagrams right where the question happens. If nobody asks, you move straight on and the audience never sees them.
+            </p>
+            <p class="slide-hint">
+              Press <kbd>o</kbd> or <kbd>Esc</kbd> to return to the parent slide.
+            </p>
           </div>
         </article>
       </div>
@@ -115,152 +111,184 @@
     </section>
 
     <!-- ======================================================================
-         Section 1: 3-Axis Geometry & Detours
+         Section 1: Navigation & Detour Stacks
          ====================================================================== -->
-    <section class="deck-section" data-section-title="Geometry & Detours">
+    <section class="deck-section" data-section-title="Navigation & Detours">
 
       <!-- Page 1.0: Continuous Wrapping -->
-      <div class="deck-page" data-page-title="Continuous Wrapping">
-        <article class="slide slide-main" data-slide-title="Continuous Section Wrapping">
+      <div class="deck-page" data-page-title="Row Wrapping">
+        <article class="slide slide-main" data-slide-title="Continuous Row Wrapping">
           <div class="slide-content">
-            <span class="tagline">Seamless Traversal</span>
-            <h2>Radar Wrapping Cues</h2>
+            <span class="section-kicker">02 &middot; Navigation</span>
+            <h2>Row edges wrap by default</h2>
             <p class="lead">
-              Notice the directional radar in the HUD pill below:
+              Moving past the start or end of a section carries you into the neighboring row instead of hitting a wall. The radar arrows in the HUD change shape before a wrap happens.
             </p>
-            <div class="grid-cards">
-              <div class="card">
-                <h3>Left Edge Wrap (↰)</h3>
-                <p>At the start of any section (Col 1), the left arrow displays <kbd>↰</kbd> indicating pressing <kbd>h</kbd> wraps to the end of the previous row.</p>
+            <div class="spec-list">
+              <div class="spec-row">
+                <span class="spec-term">↰ &nbsp;Left edge</span>
+                <p class="spec-desc">At column 1, pressing <kbd>h</kbd> steps back to the final page of the previous section.</p>
               </div>
-              <div class="card">
-                <h3>Right Edge Wrap (↳)</h3>
-                <p>At the final page of a section, the right arrow displays <kbd>↳</kbd> indicating pressing <kbd>l</kbd> wraps to the start of the next row.</p>
+              <div class="spec-row">
+                <span class="spec-term">↳ &nbsp;Right edge</span>
+                <p class="spec-desc">At the last page of a row, pressing <kbd>l</kbd> moves to column 1 of the next section.</p>
+              </div>
+              <div class="spec-row">
+                <span class="spec-term">continuousWrap</span>
+                <p class="spec-desc">Set <code>navigation.continuousWrap</code> to <code>false</code> in config if you prefer hard stops at row boundaries.</p>
               </div>
             </div>
           </div>
         </article>
       </div>
 
-      <!-- Page 1.1: Attached Detour Sequence (Multi-Slide Detour: 3 Slides) -->
-      <div class="deck-page" data-page-title="Detour Deep Dive">
-        <!-- Main Slide (z = 0) -->
-        <article class="slide slide-main" data-slide-title="Attached Detour Stacks">
+      <!-- Page 1.1: Multi-Slide Detour Stack (3 Detours) -->
+      <div class="deck-page" data-page-title="Detour Stacks">
+        <article class="slide slide-main" data-slide-title="Multi-Slide Detours">
           <div class="slide-content">
-            <span class="tagline">Supplementary Depth</span>
-            <h2>Attached Detour Sequence</h2>
+            <span class="section-kicker">02 &middot; Navigation</span>
+            <h2>Detours can be full sequences</h2>
             <p class="lead">
-              This page has an attached 3-slide technical deep dive. Look at the HUD pill below: the <kbd>i</kbd> button slot is now illuminated and clickable!
+              A single parent slide can hold as many detour slides as you need. Once you step in with <kbd>i</kbd>, <kbd>h</kbd> and <kbd>l</kbd> scrub across the detour stack.
             </p>
-            <div class="callout">
-              <p>
-                Press <kbd>i</kbd> (or click <kbd>i</kbd> on the HUD) to enter Detour Mode!
-              </p>
-            </div>
+            <p>
+              paraslides remembers which detour slide you last visited on each page. Leaving with <kbd>o</kbd> and re-entering with <kbd>i</kbd> picks up where you left off; <kbd>I</kbd> resets the memory back to depth 1.
+            </p>
+            <p class="slide-hint">
+              Press <kbd>i</kbd> here to walk through a 3-slide technical detour.
+            </p>
           </div>
         </article>
 
         <!-- Detour Slide 1 (z = 1) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Hexagonal Architecture">
+        <article class="slide slide-detour" data-slide-title="Detour: Pure Core">
           <div class="slide-content">
-            <h2>Hexagonal Design & Zero Dependencies</h2>
-            <p class="lead">
-              paraslides Core is completely isolated from the browser DOM:
+            <span class="section-kicker">Detour 1 / 3</span>
+            <h2>Pure state machine, zero DOM in core</h2>
+            <p>
+              All coordinate math, mode transitions, and cursor memory live in pure JavaScript under <code>src/core/</code>. Keyboard listeners, renderers, and parsers sit outside the hexagon behind explicit ports.
             </p>
-            <pre><code>// Pure Core Domain Model
-const state = createInitialState(topology);
-const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
-// Ports mediate DOM rendering and keyboard adapters independently</code></pre>
-            <div class="callout">
-              <p>Press <kbd>l</kbd> to scrub forward to Detour slide 2, or press <kbd>o</kbd> / <kbd>Esc</kbd> to return.</p>
-            </div>
+            <pre><code>import { createInitialState } from './src/core/state.js';
+import { processCommand, COMMAND_MOVE_RIGHT } from './src/core/navigator.js';
+
+const s0 = createInitialState(topology);
+const { state, payload } = processCommand(topology, s0, COMMAND_MOVE_RIGHT);</code></pre>
           </div>
         </article>
 
         <!-- Detour Slide 2 (z = 2) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Mathematical Formulation">
+        <article class="slide slide-detour" data-slide-title="Detour: Coordinate Transform">
           <div class="slide-content">
-            <h2>Spatial Mathematical Formulation</h2>
-            <p class="lead">
-              Slide coordinates in 3D Euclidean space are governed by discrete affine transforms:
+            <span class="section-kicker">Detour 2 / 3</span>
+            <h2>Grid-aligned transforms &amp; locked vertical axis</h2>
+            <p>
+              Every slide sits at discrete viewport offsets along X, Y, and Z:
             </p>
             <div class="math-formula">
-              $$\mathbf{P}(y, x, z) = \begin{bmatrix} (x - x_0) \cdot W \\ (y - y_0) \cdot H \\ (z - z_0) \cdot D \end{bmatrix}$$
+              <math display="block" aria-label="P of y, x, z equals the column vector (x minus x_0) times W, (y minus y_0) times H, (z minus z_0) times D">
+                <mi mathvariant="bold">P</mi>
+                <mo>(</mo><mi>y</mi><mo>,</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo>
+                <mo>=</mo>
+                <mrow>
+                  <mo>[</mo>
+                  <mtable>
+                    <mtr>
+                      <mtd>
+                        <mo>(</mo><mi>x</mi><mo>−</mo><msub><mi>x</mi><mn>0</mn></msub><mo>)</mo>
+                        <mo>⋅</mo><mi>W</mi>
+                      </mtd>
+                    </mtr>
+                    <mtr>
+                      <mtd>
+                        <mo>(</mo><mi>y</mi><mo>−</mo><msub><mi>y</mi><mn>0</mn></msub><mo>)</mo>
+                        <mo>⋅</mo><mi>H</mi>
+                      </mtd>
+                    </mtr>
+                    <mtr>
+                      <mtd>
+                        <mo>(</mo><mi>z</mi><mo>−</mo><msub><mi>z</mi><mn>0</mn></msub><mo>)</mo>
+                        <mo>⋅</mo><mi>D</mi>
+                      </mtd>
+                    </mtr>
+                  </mtable>
+                  <mo>]</mo>
+                </mrow>
+              </math>
             </div>
             <p>
-              Vertical navigation (<kbd>j</kbd> / <kbd>k</kbd>) is strictly locked in Detour Mode to prevent disorientation — the dimmed vertical arrows in the HUD reflect the locked axis cleanly.
+              While inside a detour, <kbd>j</kbd> and <kbd>k</kbd> are intentionally locked so you cannot drift into another section by mistake. The vertical arrows in the HUD dim to show the lock.
             </p>
           </div>
         </article>
 
         <!-- Detour Slide 3 (z = 3) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Mild 3D & Horizontal Scrubbing">
+        <article class="slide slide-detour" data-slide-title="Detour: Subtle Motion">
           <div class="slide-content">
-            <h2>Mild 3D Shifts & Horizontal Scrubbing</h2>
-            <p class="lead">
-              Detour transitions are non-disruptive and ergonomic:
-            </p>
-            <div class="grid-cards">
-              <div class="card">
-                <h3>Mild Depth Shift</h3>
-                <p>Entering detours applies a subtle retreat (<code>translateZ(-150px)</code>) rather than extreme jarring 3D rotations.</p>
+            <span class="section-kicker">Detour 3 / 3</span>
+            <h2>Transitions</h2>
+            <div class="split-layout">
+              <div>
+                <h3>Parent slide retreat</h3>
+                <p>
+                  Stepping into a detour fades the parent slide out and nudges it back (<code>translateZ(-150px)</code>), so nothing shows through behind the detour.
+                </p>
               </div>
-              <div class="card">
-                <h3>Horizontal Scrubbing</h3>
-                <p>Moving within detours (<kbd>h</kbd> / <kbd>l</kbd>) slides horizontally just like main pages.</p>
-              </div>
-            </div>
-            <div class="callout">
-              <p>Press <kbd>o</kbd> or <kbd>Esc</kbd> (or click <kbd>o</kbd>) to return to the Main Track.</p>
-            </div>
-          </div>
-        </article>
-      </div>
-
-      <!-- Page 1.2: Boundary Jumps & Count Multipliers -->
-      <div class="deck-page" data-page-title="Vim Jumps & Counts">
-        <article class="slide slide-main" data-slide-title="Boundary Jumps & Numeric Multipliers">
-          <div class="slide-content">
-            <span class="tagline">Power Navigation</span>
-            <h2>Vim Jumps & Numeric Counts</h2>
-            <p class="lead">
-              Navigate instantly across your presentation using standard Vim keystrokes:
-            </p>
-            <div class="grid-cards">
-              <div class="card">
-                <h3>Row Boundaries</h3>
-                <p><kbd>0</kbd> jumps directly to column 1.<br><kbd>$</kbd> jumps to the last column and enables sticky end-of-row cursor tracking.</p>
-              </div>
-              <div class="card">
-                <h3>Section Jumps</h3>
-                <p><kbd>gg</kbd> jumps to row 1.<br><kbd>G</kbd> jumps to the final row.<br><kbd>3gg</kbd> jumps to row 3.</p>
-              </div>
-              <div class="card">
-                <h3>Count Multipliers</h3>
-                <p>Type a number before a command:<br><kbd>3l</kbd> moves 3 slides right.<br><kbd>2j</kbd> moves 2 sections down.</p>
+              <div>
+                <h3>Horizontal scrubbing</h3>
+                <p>
+                  Moving through detour slides with <kbd>h</kbd> and <kbd>l</kbd> slides left and right just like the main track. All transitions disable automatically under <code>prefers-reduced-motion</code>.
+                </p>
               </div>
             </div>
           </div>
         </article>
       </div>
 
-      <!-- Page 1.3: Coordinate Topology & State Purity -->
-      <div class="deck-page" data-page-title="Topology & Cursor Memory">
-        <article class="slide slide-main" data-slide-title="State Purity & Cursor Memory">
+      <!-- Page 1.2: Vim Jumps & Counts -->
+      <div class="deck-page" data-page-title="Jumps & Counts">
+        <article class="slide slide-main" data-slide-title="Jumps & Numeric Counts">
           <div class="slide-content">
-            <span class="tagline">State Integrity</span>
-            <h2>Sticky Column & Cursor Memory</h2>
+            <span class="section-kicker">02 &middot; Navigation</span>
+            <h2>Jumps and count prefixes</h2>
+            <div class="spec-list">
+              <div class="spec-row">
+                <span class="spec-term"><kbd>0</kbd> / <kbd>$</kbd></span>
+                <p class="spec-desc">Jump to the first or last column in the current row (or first/last detour slide when inside a detour).</p>
+              </div>
+              <div class="spec-row">
+                <span class="spec-term"><kbd>gg</kbd> / <kbd>G</kbd></span>
+                <p class="spec-desc">Jump to the first or last section in the deck. Prefix with a row number like <kbd>3gg</kbd> to jump straight to row 3.</p>
+              </div>
+              <div class="spec-row">
+                <span class="spec-term"><kbd>[count]key</kbd></span>
+                <p class="spec-desc">Type digits before any movement key: <kbd>3l</kbd> steps three slides right, <kbd>2j</kbd> moves two sections down. Press <kbd>Esc</kbd> to cancel a pending count.</p>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Page 1.3: Vertical Cursor Memory -->
+      <div class="deck-page" data-page-title="Cursor Memory">
+        <article class="slide slide-main" data-slide-title="Vertical Cursor Memory">
+          <div class="slide-content">
+            <span class="section-kicker">02 &middot; Navigation</span>
+            <h2>Two ways to remember your column</h2>
             <p class="lead">
-              Choose between two selectable vertical cursor strategies via <code>navigation.verticalMemory</code>:
+              When you move vertically across rows of different lengths, <code>navigation.verticalMemory</code> picks how the target column is chosen.
             </p>
             <div class="grid-cards">
               <div class="card">
-                <h3>Sticky Column (Default)</h3>
-                <p><code>"stickyColumn"</code> tracks <code>desiredX</code>: moving from column 4 into a 2-page section clamps to page 2, then restores column 4 on the next wider section.</p>
+                <h3>stickyColumn (default)</h3>
+                <p>
+                  Works like Vim's cursor. Moving down from column 4 into a 2-page row clamps to column 2, then restores column 4 on the next wider row. Pressing <kbd>$</kbd> sticks to the end of each row until you move horizontally.
+                </p>
               </div>
               <div class="card">
-                <h3>Section Memory</h3>
-                <p><code>"sectionMemory"</code> restores each row's last visited column (<code>lastX[y]</code>), returning you to the exact page you left in each section.</p>
+                <h3>sectionMemory</h3>
+                <p>
+                  Stores <code>lastX[y]</code> per section. Switching back to a section you visited earlier returns you to whichever page you last read there.
+                </p>
               </div>
             </div>
           </div>
@@ -270,166 +298,153 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
     </section>
 
     <!-- ======================================================================
-         Section 2: Overview Menu, HUD & Presenter Orb
+         Section 2: Overlays, Chrome & Fullscreen
          ====================================================================== -->
-    <section class="deck-section" data-section-title="Overview Menu, HUD & Presenter Orb">
+    <section class="deck-section" data-section-title="Overlays & Chrome">
 
-      <!-- Page 2.0: Dedicated Overview Menu (No (m) in title) -->
-      <div class="deck-page" data-page-title="Overview Menu">
-        <!-- Main Slide (z = 0) -->
-        <article class="slide slide-main" data-slide-title="2D Overview Matrix">
+      <!-- Page 2.0: 2D Overview Map + Detour -->
+      <div class="deck-page" data-page-title="Overview Map">
+        <article class="slide slide-main" data-slide-title="2D Overview Map">
           <div class="slide-content">
-            <span class="tagline">Bird's-Eye View</span>
-            <h2>Dedicated Overview Menu</h2>
+            <span class="section-kicker">03 &middot; Overlays &amp; Chrome</span>
+            <h2>Bird's-eye overview with <kbd>m</kbd></h2>
             <p class="lead">
-              Press <kbd>m</kbd> at any time to open the full 2D presentation map overlay.
+              Press <kbd>m</kbd> to view every section and page as a 2D grid. Pages with attached detours carry a depth count badge.
             </p>
-            <div class="grid-cards">
-              <div class="card">
-                <h3>Strict Grid Navigation</h3>
-                <p>Use <kbd>h</kbd>, <kbd>j</kbd>, <kbd>k</kbd>, <kbd>l</kbd> to move your selection cursor without jumping across lines.</p>
+            <div class="spec-list">
+              <div class="spec-row">
+                <span class="spec-term"><kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd></span>
+                <p class="spec-desc">Move the selection highlight strictly within the grid without wrapping rows.</p>
               </div>
-              <div class="card">
-                <h3>Confirm Selection</h3>
-                <p>Press <kbd>Enter</kbd> or <kbd>Space</kbd> to jump directly to the highlighted slide and close the menu.</p>
+              <div class="spec-row">
+                <span class="spec-term"><kbd>Enter</kbd> / <kbd>Space</kbd></span>
+                <p class="spec-desc">Jump to the highlighted slide and close the overlay (clicking any card works too).</p>
               </div>
-              <div class="card">
-                <h3>Abort & Restore</h3>
-                <p>Press <kbd>m</kbd> or <kbd>Esc</kbd> to close without altering your current slide position.</p>
+              <div class="spec-row">
+                <span class="spec-term"><kbd>m</kbd> / <kbd>Esc</kbd></span>
+                <p class="spec-desc">Close the map and stay on your current slide.</p>
               </div>
             </div>
-            <div class="callout">
-              <p>Press <kbd>i</kbd> to view the attached technical detour on how the 2D matrix map operates without DOM cloning.</p>
-            </div>
+            <p class="slide-hint">
+              Press <kbd>i</kbd> for a brief note on how the overview renders without cloning slides.
+            </p>
           </div>
         </article>
 
         <!-- Detour Slide (z = 1) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Spatial Matrix Map">
+        <article class="slide slide-detour" data-slide-title="Detour: Sparse Map Rendering">
           <div class="slide-content">
-            <h2>Zero-Clone Matrix Rendering</h2>
+            <span class="section-kicker">Detour</span>
+            <h2>Rendered straight from the deck topology</h2>
             <p class="lead">
-              The 2D map overlay constructs an interactive CSS grid directly from the Core Topology:
+              The overview reads section titles, page titles, and detour counts directly from the immutable topology object. No slide DOM nodes are duplicated or scaled down.
             </p>
-            <div class="grid-cards">
-              <div class="card">
-                <h3>Lightweight DOM</h3>
-                <p>Only actual slides are rendered in the matrix. No ghost elements or memory leaks.</p>
+            <p>
+              While the map is open, the UI coordinator suspends deck keyboard listeners and tracks a local selection cursor until you confirm a jump.
+            </p>
+          </div>
+        </article>
+      </div>
+
+      <!-- Page 2.1: HUD Status Bar -->
+      <div class="deck-page" data-page-title="HUD Status Bar">
+        <article class="slide slide-main" data-slide-title="Minimal HUD">
+          <div class="slide-content">
+            <span class="section-kicker">03 &middot; Overlays &amp; Chrome</span>
+            <h2>Fixed-width status bar</h2>
+            <p class="lead">
+              The bottom-right pill stays a steady width across slides so numbers and controls never jump around. Toggle it off at any time with <kbd>b</kbd>.
+            </p>
+            <div class="spec-list">
+              <div class="spec-row">
+                <span class="spec-term">Coordinates</span>
+                <p class="spec-desc"><code>Col x/X &middot; Row y/Y</code> on the main track, switching to <code>Col x/X &middot; Dep z/Z</code> inside detours.</p>
               </div>
-              <div class="card">
-                <h3>Isolated Cursor</h3>
-                <p>Selection in map mode updates a local transient pointer <code>(selY, selX)</code> until confirmed with <kbd>Enter</kbd>.</p>
+              <div class="spec-row">
+                <span class="spec-term">Detour slot</span>
+                <p class="spec-desc">Dimmed <kbd>i</kbd> when no detours exist, active <kbd>i</kbd> when available, and <kbd>o</kbd> while inside a detour.</p>
               </div>
-            </div>
-            <div class="callout">
-              <p>Press <kbd>o</kbd> or <kbd>Esc</kbd> to return to the overview page.</p>
+              <div class="spec-row">
+                <span class="spec-term">Radar &amp; Menu</span>
+                <p class="spec-desc">Four-way direction arrows (with <kbd>↰</kbd>/<kbd>↳</kbd> wrap cues) plus a clickable <kbd>M</kbd> button for the menu.</p>
+              </div>
             </div>
           </div>
         </article>
       </div>
 
-      <!-- Page 2.1: HUD Readout -->
-      <div class="deck-page" data-page-title="Fixed HUD System">
-        <article class="slide slide-main" data-slide-title="Statusline HUD & Fixed Dimensions">
+      <!-- Page 2.2: Fullscreen Mode -->
+      <div class="deck-page" data-page-title="Fullscreen">
+        <article class="slide slide-main" data-slide-title="Fullscreen & Layered Escape">
           <div class="slide-content">
-            <span class="tagline">Status Indicators</span>
-            <h2>Vim Statusline & Fixed HUD Pill</h2>
-            <p class="lead">
-              The bottom-right status bar maintains constant dimensions to eliminate visual jitter:
-            </p>
-            <div class="callout">
-              <p>
-                - <strong>Coordinates:</strong> <code>Col x/X &bull; Row y/Y</code> in Main track, and <code>Col x/X &bull; Dep z/Z</code> in Detour track.<br>
-                - <strong>Morphing Key:</strong> Displays grayed-out <kbd>i</kbd> when no detour is available, active <kbd>i</kbd> when detours exist, and active <kbd>o</kbd> inside detours.<br>
-                - <strong>Directional Radar:</strong> 4-way arrow compass with wrap indicators (<kbd>↳</kbd> and <kbd>↰</kbd>).<br>
-                - <strong>Toggle Bar:</strong> Press <kbd>b</kbd> at any time (including Fullscreen) to toggle the HUD navigation bar on or off.
-              </p>
-            </div>
-          </div>
-        </article>
-      </div>
-
-      <!-- Page 2.2: Fullscreen Presentation Mode -->
-      <div class="deck-page" data-page-title="Fullscreen Mode">
-        <article class="slide slide-main" data-slide-title="Native Fullscreen Display">
-          <div class="slide-content">
-            <span class="tagline">Immersion</span>
-            <h2>Fullscreen Presentation Mode</h2>
-            <p class="lead">
-              Deliver presentations without browser chrome, bookmarks, or tabs:
-            </p>
-            <div class="grid-cards">
-              <div class="card">
-                <h3>One-Key Toggle</h3>
-                <p>Press <kbd>f</kbd> at any time to toggle native fullscreen mode via the HTML5 Fullscreen API.</p>
-              </div>
-              <div class="card">
-                <h3>Cross-Platform Support</h3>
-                <p>Works smoothly across modern desktop browsers and Android/iPad tablets with safe rejection handling.</p>
-              </div>
-            </div>
-            <div class="callout">
-              <p>Try pressing <kbd>f</kbd> right now to enter fullscreen presentation mode!</p>
-            </div>
-          </div>
-        </article>
-      </div>
-
-      <!-- Page 2.3: Presenter Status Orb & Ambient Beacon -->
-      <div class="deck-page" data-page-title="Presenter Status Orb">
-        <!-- Main Slide (z = 0) -->
-        <article class="slide slide-main" data-slide-title="Ambient Presenter Beacon">
-          <div class="slide-content">
-            <span class="tagline">Ambient Signaling</span>
-            <h2>Presenter Status Orb</h2>
-            <p class="lead">
-              An optional ambient status indicator driven strictly by semantic theme tokens (toggle with <kbd>B</kbd>):
-            </p>
-            <div class="grid-cards">
-              <div class="card">
-                <h3>Four Semantic States</h3>
+            <span class="section-kicker">03 &middot; Overlays &amp; Chrome</span>
+            <h2>Fullscreen &amp; layered <kbd>Esc</kbd></h2>
+            <div class="split-layout">
+              <div>
                 <p>
-                  <strong>Normal:</strong> Primary accent (<code>--orb-color-main</code>).<br>
-                  <strong>Detour:</strong> Detour accent (<code>--orb-color-detour</code>) when a detour is available or active.<br>
-                  <strong>Section End:</strong> Boundary accent (<code>--orb-color-section-end</code>) before row wrap.<br>
-                  <strong>Detour + Section End:</strong> Dual-ring beacon combining detour core and section-end halo.
+                  Press <kbd>f</kbd> to toggle the browser Fullscreen API. Pressing <kbd>Esc</kbd> peels back one layer at a time:
                 </p>
+                <ol>
+                  <li>Close an open menu or overview map.</li>
+                  <li>Turn off an active laser pointer or telestrator.</li>
+                  <li>Return from a detour to the parent slide.</li>
+                  <li>Exit fullscreen from a main-track slide.</li>
+                </ol>
               </div>
-              <div class="card">
-                <h3>Modular Chrome Slots</h3>
+              <div class="callout">
                 <p>
-                  Both the <strong>Navigation Chrome</strong> slot (default: HUD status bar) and the <strong>Ambient Indicator</strong> slot (default: Status Orb) are swappable port subscribers that can be replaced or disabled independently via config.
+                  <strong>Browser note:</strong> Chromium, Edge, and Brave (when Shields allow Keyboard Lock) keep short-press <kbd>Esc</kbd> layered; hold <kbd>Esc</kbd> to force-exit. Firefox and Safari always exit fullscreen on short-press <kbd>Esc</kbd> by design — <kbd>o</kbd>, <kbd>m</kbd>, <kbd>M</kbd>, <kbd>p</kbd>, and <kbd>t</kbd> keep fullscreen active in every browser.
                 </p>
               </div>
             </div>
-            <div class="callout">
-              <p>
-                Notice the ambient beacon right now: because this is the final slide of this section <em>and</em> it has an attached detour, it renders the dual-ring <strong>Detour + Section End</strong> state in your active theme's palette. Press <kbd>i</kbd> to explore the attached detour!
-              </p>
+          </div>
+        </article>
+      </div>
+
+      <!-- Page 2.3: Ambient Status Orb & Chrome Slots -->
+      <div class="deck-page" data-page-title="Status Orb">
+        <article class="slide slide-main" data-slide-title="Status Orb & Modular Chrome">
+          <div class="slide-content">
+            <span class="section-kicker">03 &middot; Overlays &amp; Chrome</span>
+            <h2>Ambient status orb &amp; swappable chrome</h2>
+            <p class="lead">
+              If you hide the HUD with <kbd>b</kbd>, the corner dot (<kbd>B</kbd> to toggle) still shows where you are, using the active theme's accent colors.
+            </p>
+            <div class="spec-list">
+              <div class="spec-row">
+                <span class="spec-term"><span class="orb-swatch orb-swatch--main" aria-hidden="true"></span>Normal</span>
+                <p class="spec-desc">Primary accent (<code>--orb-color-main</code>) on a regular slide.</p>
+              </div>
+              <div class="spec-row">
+                <span class="spec-term"><span class="orb-swatch orb-swatch--detour" aria-hidden="true"></span>Detour</span>
+                <p class="spec-desc">Detour accent (<code>--orb-color-detour</code>) when a detour is available or active.</p>
+              </div>
+              <div class="spec-row">
+                <span class="spec-term"><span class="orb-swatch orb-swatch--end" aria-hidden="true"></span>Section End</span>
+                <p class="spec-desc">Boundary accent (<code>--orb-color-section-end</code>) on the last slide of a row.</p>
+              </div>
+              <div class="spec-row">
+                <span class="spec-term"><span class="orb-swatch orb-swatch--dual" aria-hidden="true"></span>Detour + End</span>
+                <p class="spec-desc">Detour fill inside a section-end ring. You are looking at it on this slide.</p>
+              </div>
             </div>
+            <p class="slide-hint">
+              Both the navigation bar (<code>hud</code>) and ambient indicator (<code>presenterOrb</code>) are independent module slots. Press <kbd>i</kbd> for state-priority details.
+            </p>
           </div>
         </article>
 
         <!-- Detour Slide (z = 1) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Status Orb Priority Architecture">
+        <article class="slide slide-detour" data-slide-title="Detour: Orb Priority">
           <div class="slide-content">
-            <h2>Status Priority & Visual Architecture</h2>
+            <span class="section-kicker">Detour</span>
+            <h2>How overlapping states combine</h2>
             <p class="lead">
-              How paraslides prioritizes multi-dimensional presentation state across any color theme:
+              A slide can sit at the end of a section and still carry an attached detour. When both apply, the orb shows both by splitting them between fill and ring.
             </p>
-            <div class="grid-cards">
-              <div class="card">
-                <h3>Detour Priority</h3>
-                <p>Detours represent content branches that might be missed. When both a detour is available and the slide is at the end of a section, the core adopts <code>--orb-color-detour</code>.</p>
-              </div>
-              <div class="card">
-                <h3>Concentric Halo Ring</h3>
-                <p>To retain spatial wrap awareness, CSS renders a concentric <code>--orb-color-section-end</code> halo ring around the core, communicating both states simultaneously on dark and light themes alike.</p>
-              </div>
-            </div>
-            <div class="callout">
-              <p>Press <kbd>o</kbd> or <kbd>Esc</kbd> (or click the orb) to return to the parent slide.</p>
-            </div>
+            <p>
+              The inner fill always takes <code>--orb-color-detour</code> so you do not miss backup material, while the outer outline adopts <code>--orb-color-section-end</code> to signal the upcoming row wrap.
+            </p>
           </div>
         </article>
       </div>
@@ -437,195 +452,142 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
     </section>
 
     <!-- ======================================================================
-         Section 3: Keybindings Reference & Formats
+         Section 3: Reference, Presenter Tools & Formats
          ====================================================================== -->
-    <section class="deck-section" data-section-title="Keybindings & Architecture">
+    <section class="deck-section" data-section-title="Reference & Tools">
 
-      <!-- Page 3.0: Keybindings Reference with Attached Extension Detour -->
+      <!-- Page 3.0: Compact Two-Column Keybindings Reference + 2 Detours -->
       <div class="deck-page" data-page-title="Key Reference">
-        <!-- Main Slide (z = 0) -->
-        <article class="slide slide-main" data-slide-title="Complete Navigation Matrix">
+        <article class="slide slide-main" data-slide-title="Keybinding Reference">
           <div class="slide-content">
-            <span class="tagline">Reference Guide</span>
-            <h2>Complete Navigation Matrix</h2>
-            <table class="key-table">
-              <tbody>
-                <tr>
-                  <td><kbd>h</kbd> / <kbd>l</kbd></td>
-                  <td>Move Left / Right across columns (pages). Wraps sections at boundaries.</td>
-                </tr>
-                <tr>
-                  <td><kbd>j</kbd> / <kbd>k</kbd></td>
-                  <td>Move Down / Up across rows (sections). Preserves sticky column position.</td>
-                </tr>
-                <tr>
-                  <td><kbd>Space</kbd> / <kbd>Enter</kbd></td>
-                  <td>Linear forward step. Wraps sections automatically. (In menu: confirms selection).</td>
-                </tr>
-                <tr>
-                  <td><kbd>i</kbd> / <kbd>I</kbd></td>
-                  <td>Enter Detour sequence (<kbd>i</kbd>) or reset detour memory to depth 1 (<kbd>I</kbd>).</td>
-                </tr>
-                <tr>
-                  <td><kbd>o</kbd> / <kbd>Esc</kbd></td>
-                  <td>Exit Detour sequence back to parent slide. (In menu: aborts without moving).</td>
-                </tr>
-                <tr>
-                  <td><kbd>f</kbd></td>
-                  <td>Toggle fullscreen presentation mode.</td>
-                </tr>
-                <tr>
-                  <td><kbd>b</kbd></td>
-                  <td>Toggle visibility of HUD navigation bar in any mode.</td>
-                </tr>
-                <tr>
-                  <td><kbd>B</kbd></td>
-                  <td>Toggle visibility of Presenter Status Orb in any mode.</td>
-                </tr>
-                <tr>
-                  <td><kbd>p</kbd></td>
-                  <td>Toggle glowing laser spotlight presenter tool.</td>
-                </tr>
-                <tr>
-                  <td><kbd>t</kbd></td>
-                  <td>Toggle ephemeral fading telestrator drawing tool.</td>
-                </tr>
-                <tr>
-                  <td><kbd>c</kbd></td>
-                  <td>Clear all telestrator drawings immediately.</td>
-                </tr>
-                <tr>
-                  <td><kbd>m</kbd></td>
-                  <td>Toggle 2D Overview Map overlay.</td>
-                </tr>
-                <tr>
-                  <td><kbd>M</kbd> / <kbd>:</kbd></td>
-                  <td>Open Modular Command &amp; Theme Menu (Albedo flavors, custom &amp; GitHub themes, actions).</td>
-                </tr>
-                <tr>
-                  <td><kbd>0</kbd> / <kbd>$</kbd></td>
-                  <td>Jump to start / end of current row.</td>
-                </tr>
-                <tr>
-                  <td><kbd>gg</kbd> / <kbd>G</kbd></td>
-                  <td>Jump to top row / bottom row of presentation.</td>
-                </tr>
-                <tr>
-                  <td><kbd>[count]key</kbd></td>
-                  <td>Multiplier prefix (e.g. <kbd>3l</kbd>, <kbd>2j</kbd>, <kbd>5gg</kbd>).</td>
-                </tr>
-                <tr>
-                  <td><kbd>Ctrl</kbd> + <kbd>P</kbd></td>
-                  <td>Print presentation to PDF (main-only, interleaved, or appendix layouts).</td>
-                </tr>
-              </tbody>
-            </table>
-            <div class="callout">
-              <p>Press <kbd>i</kbd> to see how paraslides shields against Vim browser extension collisions!</p>
+            <span class="section-kicker">04 &middot; Reference</span>
+            <h2>Keyboard shortcuts</h2>
+            <div class="key-grid">
+              <table class="key-table" aria-label="Navigation shortcuts">
+                <tbody>
+                  <tr><td><kbd>h</kbd> / <kbd>l</kbd></td><td>Previous / next column (wraps rows)</td></tr>
+                  <tr><td><kbd>j</kbd> / <kbd>k</kbd></td><td>Next / previous row (preserves column)</td></tr>
+                  <tr><td><kbd>Space</kbd> / <kbd>Enter</kbd></td><td>Step forward linearly</td></tr>
+                  <tr><td><kbd>i</kbd> / <kbd>I</kbd></td><td>Enter detour / reset detour to depth 1</td></tr>
+                  <tr><td><kbd>o</kbd> / <kbd>Esc</kbd></td><td>Exit detour (<kbd>Esc</kbd> also dismisses overlays &amp; tools)</td></tr>
+                  <tr><td><kbd>0</kbd> / <kbd>$</kbd></td><td>Jump to start / end of row or detour</td></tr>
+                  <tr><td><kbd>gg</kbd> / <kbd>G</kbd></td><td>Jump to first / last section</td></tr>
+                  <tr><td><kbd>[N]key</kbd></td><td>Count prefix (<code>3l</code>, <code>2j</code>, <code>3gg</code>)</td></tr>
+                </tbody>
+              </table>
+              <table class="key-table" aria-label="Overlays, chrome, and presenter tool shortcuts">
+                <tbody>
+                  <tr><td><kbd>M</kbd> / <kbd>:</kbd></td><td>Toggle command &amp; theme menu</td></tr>
+                  <tr><td><kbd>m</kbd></td><td>Toggle 2D overview map</td></tr>
+                  <tr><td><kbd>f</kbd></td><td>Toggle fullscreen</td></tr>
+                  <tr><td><kbd>b</kbd> / <kbd>B</kbd></td><td>Toggle HUD bar / status orb</td></tr>
+                  <tr><td><kbd>p</kbd></td><td>Toggle laser pointer</td></tr>
+                  <tr><td><kbd>t</kbd> / <kbd>c</kbd></td><td>Toggle telestrator / clear strokes</td></tr>
+                  <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>Print / PDF (main, interleaved, appendix)</td></tr>
+                </tbody>
+              </table>
             </div>
+            <p class="slide-hint">
+              Press <kbd>i</kbd> for input capture and Vim browser extension notes.
+            </p>
           </div>
         </article>
 
         <!-- Detour Slide 1 (z = 1) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Input Capture Architecture">
+        <article class="slide slide-detour" data-slide-title="Detour: Input Pipeline">
           <div class="slide-content">
-            <h2>Input Adapter & Capture Phase</h2>
+            <span class="section-kicker">Detour 1 / 2</span>
+            <h2>Capture-phase input without hijacking forms</h2>
             <p class="lead">
-              How paraslides ensures keystroke reliability across all operating environments:
+              The keyboard adapter listens in the capture phase so slide keys are not swallowed by nested content, while stepping aside automatically when focus is on an input, link, or button.
             </p>
-            <div class="grid-cards">
-              <div class="card">
-                <h3>Capture Phase Priority</h3>
-                <p>Event listeners attach in the DOM capture phase, evaluating keystrokes before bubbling handlers or child elements can swallow them.</p>
-              </div>
-              <div class="card">
-                <h3>Propagation Shields</h3>
-                <p>Recognized commands invoke <code>stopPropagation()</code> to prevent browser window scrolling or secondary actions.</p>
-              </div>
-            </div>
-            <div class="callout">
-              <p>Press <kbd>l</kbd> to scrub forward to extension collision detection.</p>
-            </div>
+            <p>
+              Keybindings are split into four presets (<code>vim</code>, <code>arrows</code>, <code>chrome</code>, <code>presenter</code>) that you can disable or remap in config.
+            </p>
           </div>
         </article>
 
         <!-- Detour Slide 2 (z = 2) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Extension Conflict Detection">
+        <article class="slide slide-detour" data-slide-title="Detour: Browser Extensions">
           <div class="slide-content">
-            <h2>Vim Browser Extension Compatibility</h2>
+            <span class="section-kicker">Detour 2 / 2</span>
+            <h2>Handling Vim browser extensions</h2>
             <p class="lead">
-              Extensions like Vimium, Vimium C, and Surfingkeys inject custom content scripts that map keys:
+              Extensions like Vimium, Vimium C, Surfingkeys, cVim, and Tridactyl bind the same single-letter keys at the browser level.
             </p>
-            <div class="grid-cards">
-              <div class="card">
-                <h3>Automatic Detection</h3>
-                <p>paraslides probes for known extension signatures (DOM markers, global objects) upon initialization.</p>
-              </div>
-              <div class="card">
-                <h3>User Advisory</h3>
-                <p>If an extension is detected, a subtle toast advises users to enter insert mode (<kbd>i</kbd>) or add a site exclusion rule for conflict-free navigation.</p>
-              </div>
-            </div>
-            <div class="callout">
-              <p>Press <kbd>o</kbd> or <kbd>Esc</kbd> to return to the key reference table.</p>
-            </div>
+            <p>
+              On load, paraslides checks for common extension DOM markers and displays a dismissible banner reminding you to switch the extension into insert mode (<kbd>i</kbd>) or add a site exclusion rule.
+            </p>
           </div>
         </article>
       </div>
 
-      <!-- Page 3.1: Live Presenter Tools -->
+      <!-- Page 3.1: Presenter Tools & Declarative Config -->
       <div class="deck-page" data-page-title="Presenter Tools">
-        <article class="slide slide-main" data-slide-title="Live Presentation Tools">
+        <article class="slide slide-main" data-slide-title="Presenter Tools & Config">
           <div class="slide-content">
-            <span class="tagline">Live Delivery</span>
-            <h2>Presenter Tools & Stage Mastery</h2>
-            <p class="lead">
-              Take complete command of the live presentation stage with integrated zero-dependency tools:
+            <span class="section-kicker">04 &middot; Reference</span>
+            <h2>Live presenter tools &amp; JSON config</h2>
+            <div class="split-layout">
+              <div class="spec-list spec-compact">
+                <div class="spec-row">
+                  <span class="spec-term">Laser (<kbd>p</kbd>)</span>
+                  <p class="spec-desc">Crisp pointer dot colored to the active track. Suspends automatically when a menu opens.</p>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-term">Draw (<kbd>t</kbd>)</span>
+                  <p class="spec-desc">Freehand canvas strokes that fade out over time. Clear immediately with <kbd>c</kbd>.</p>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-term">Auto-hide</span>
+                  <p class="spec-desc">Hides an idle pointer after 2.5s in fullscreen by default (<code>cursorAutoHide.fullscreenOnly</code>).</p>
+                </div>
+              </div>
+              <div>
+                <p class="code-caption">Configure modules inline with JSON:</p>
+                <pre><code>&lt;script type="application/json" id="paraslides-config"&gt;
+{
+  "theme": { "active": "albedo-umbra" },
+  "print": { "mode": "main" },
+  "laserPointer": { "size": 9, "glowSpread": 5 },
+  "telestrator": { "fadeDurationMs": 3000 }
+}
+&lt;/script&gt;</code></pre>
+              </div>
+            </div>
+            <p class="slide-hint">
+              Try <kbd>p</kbd> for the laser dot or <kbd>t</kbd> to sketch directly on this slide.
             </p>
-            <div class="grid-cards">
-              <div class="card">
-                <h3>Glowing Laser Spotlight</h3>
-                <p>Press <kbd>p</kbd> to activate the glowing laser spotlight. Smooth 60fps tracking following your pointer with presentation hue synchronization.</p>
-              </div>
-              <div class="card">
-                <h3>Ephemeral Fading Telestrator</h3>
-                <p>Press <kbd>t</kbd> to enter drawing mode. Freehand annotations with quadratic bezier smoothing that automatically fade away, or clear immediately with <kbd>c</kbd>.</p>
-              </div>
-              <div class="card">
-                <h3>Fullscreen Cursor Auto-Hide</h3>
-                <p>In fullscreen mode (<kbd>f</kbd>), the pointer fades after 2.5s of inactivity and restores instantly on movement (configurable via <code>cursorAutoHide.fullscreenOnly</code>).</p>
-              </div>
-              <div class="card">
-                <h3>Declarative Configuration</h3>
-                <p>Customize timeouts, colors, and features directly via <code>&lt;script type="application/json" id="paraslides-config"&gt;</code> without editing JavaScript.</p>
-              </div>
-            </div>
-            <div class="callout">
-              <p>Try pressing <kbd>p</kbd> right now for the laser pointer, or press <kbd>t</kbd> to draw on this slide!</p>
-            </div>
           </div>
         </article>
       </div>
 
-      <!-- Page 3.2: Extensibility & Conclusion -->
-      <div class="deck-page" data-page-title="Conclusion">
-        <article class="slide slide-main" data-slide-title="Ready to Present">
+      <!-- Page 3.2: Authoring Formats & Themes -->
+      <div class="deck-page" data-page-title="Authoring & Themes">
+        <article class="slide slide-main" data-slide-title="Authoring & Themes">
           <div class="slide-content">
-            <span class="tagline">Zero Lock-In</span>
-            <h2>Ready to Present Anywhere</h2>
+            <span class="section-kicker">04 &middot; Reference</span>
+            <h2>Write in HTML, Markdown, or Beamer</h2>
             <p class="lead">
-              paraslides runs natively in any browser with zero runtime dependencies.
+              A deck is just a static HTML file served over HTTP. Format adapters also translate Markdown (<code>#</code>, <code>---</code>, <code>+++</code>) and LaTeX Beamer (<code>frame</code>, <code>depthframe</code>) in both directions.
             </p>
             <div class="grid-cards">
               <div class="card">
-                <h3>HTML, Markdown & Beamer</h3>
-                <p>Author slides directly in semantic HTML, concise Markdown with <code>---</code> and <code>+++</code> delimiters, or compile from LaTeX Beamer.</p>
+                <h3>Albedo color system</h3>
+                <p>
+                  Includes four Albedo palettes (Umbra, Penumbra, Antumbra, Corona), a system <code>auto</code> mode, inline token overrides, and opt-in GitHub themes.
+                </p>
               </div>
               <div class="card">
-                <h3>Albedo Themes &amp; Modularity</h3>
-                <p>Powered by <strong>Albedo</strong> (Umbra, Penumbra, Antumbra, Corona) with custom &amp; GitHub theme support. Press <kbd>M</kbd> or <kbd>:</kbd> to switch themes live.</p>
+                <h3>Print &amp; static hosting</h3>
+                <p>
+                  Export straight to PDF via <kbd>Ctrl</kbd>+<kbd>P</kbd> in main-only, interleaved, or appendix layout, or publish any deck to GitHub Pages with <code>npm run build:pages</code>.
+                </p>
               </div>
             </div>
+            <p class="slide-hint">
+              Try <kbd>M</kbd> to preview themes, or <kbd>m</kbd> to jump around the deck.
+            </p>
           </div>
         </article>
       </div>
@@ -634,14 +596,8 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
 
   </main>
 
-  <!-- ========================================================================
-       HUD Container (Status & Radar Display)
-       ======================================================================== -->
   <aside id="hud"></aside>
 
-  <!-- ========================================================================
-       Declarative Presentation Configuration (Conforming to docs/HTML_SCHEMA.md)
-       ======================================================================== -->
   <script type="application/json" id="paraslides-config">
     {
       "theme": {
@@ -664,6 +620,10 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
         "enabled": true,
         "defaultPanel": "themes"
       },
+      "print": {
+        "enabled": true,
+        "mode": "main"
+      },
       "cursorAutoHide": {
         "enabled": true,
         "delayMs": 2500,
@@ -682,9 +642,6 @@ const nextState = dispatch(state, { type: 'MOVE_RIGHT' });
     }
   </script>
 
-  <!-- ========================================================================
-       Modular ES Module Presentation Bootstrap
-       ======================================================================== -->
   <script type="module">
     import { mountPresentation } from './src/runtime/bootstrap.js';
 

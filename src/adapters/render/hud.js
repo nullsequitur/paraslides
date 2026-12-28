@@ -570,7 +570,7 @@ export function attachHudRenderer(dispatcher, hudElement, options = {}) {
 
   const radarEl = getOrCreateChild(container, 'hud-radar', 'div', options);
   if (radarEl && typeof radarEl.setAttribute === 'function') {
-    radarEl.setAttribute('aria-label', 'Directional Radar');
+    radarEl.setAttribute('aria-hidden', 'true');
   }
 
   // Create directional radar hints inside .hud-radar (decorative visual indicators)

@@ -1,33 +1,33 @@
 # paraslides
 
-> **paraslides** (*parallel* decks for extra slides, *parallax* depth, and *paragliding* through 3D slides all at once) is a zero-dependency, browser-native, fully modular 3D presentation engine with Vim navigation, attached detour sequences, and Albedo color theming.
+> **paraslides** (*parallel* decks for extra slides, *parallax* depth, and *paragliding* through 3D slides all at once) is a browser-native HTML presentation engine with Vim navigation, attached detour tracks, and Albedo themes. No runtime dependencies, no required build step.
 
-**[Live Interactive Manual & Browser Preview &rarr;](https://nullsequitur.github.io/paraslides/)**
+**[Live Interactive Manual &rarr;](https://paraslides.nullsequitur.com)**
 
 ---
 
-## Key Features
+## Features
 
-- **3-Axis Presentation Topology:**
-  - **Y-Axis (`y` — Sections):** Vertical sequence of primary presentation themes.
-  - **X-Axis (`x` — Pages):** Horizontal sequence of primary slides within section `y`.
-  - **Z-Axis (`z` — Detour Track):** Linear sequence of supplementary, appendix, or backup slides attached directly to a parent slide `(y, x)` without cluttering the main flow.
-- **Modular Everything (`mountPresentation`):** Every subsystem — navigation/input presets, unified command & theme menu, color themes, HUD, presenter orb, overview map, fullscreen, hash router, print layouts, math rendering, and presenter tools — is an independent, opt-in/out, swappable module coordinated strictly through hexagonal ports.
-- **Albedo Color System + Custom & GitHub Themes:**
-  - Ships with all 4 OKLCH-calibrated **Albedo** flavors from [`nullsequitur/albedo`](https://github.com/nullsequitur/albedo): **Umbra** (default deep dark), **Penumbra** (soft dark), **Antumbra** (warm archival light), and **Corona** (crisp alabaster light), plus **Auto** (`prefers-color-scheme`).
-  - **Build-Time GitHub Sync:** On GitHub Pages deployment (`.github/workflows/pages.yml`), `scripts/sync-themes.mjs` automatically pulls the latest release of `nullsequitur/albedo` (gracefully falling back to the vendored snapshot if upstream hasn't published a release yet).
-  - **Custom & GitHub Themes:** Define custom inline themes in `#paraslides-config`, load local CSS/JSON themes, or opt into runtime GitHub/HTTPS themes (`"allowRemote": true` + `github:owner/repo`).
-- **Unified Modular Command & Theme Menu (<kbd>M</kbd> / <kbd>:</kbd>):** Pluggable modal palette hosting the interactive **Themes** panel (live swatches, light/dark badges, instant switching, persistence) and **Actions** panel (presenter tools, print modes), extensible via `menu.registerPanel(...)`.
-- **Vim & Arrow Key Navigation:** Composable keybinding presets (`vim`, `arrows`, `chrome`, `presenter`) with numeric counts (`[count]key`), `gg`/`G`, `0`/`$`, configurable `continuousWrap`, and selectable vertical cursor memory (`stickyColumn` or `sectionMemory`).
-- **Decoupled Dock, Minimal HUD (<kbd>b</kbd>) & Presenter Status Orb (<kbd>B</kbd>):** Shared `.paraslides-dock` flex container hosting the statusline HUD and pulsating ambient corner orb without overlap.
-- **Live Presenter Tools:**
-  - **Glowing Laser Spotlight (<kbd>p</kbd>):** 60fps GPU-accelerated spotlight synchronized with active theme & track hue.
-  - **Ephemeral Fading Telestrator (<kbd>t</kbd> / <kbd>c</kbd>):** Smooth quadratic bezier canvas annotations that dissolve over time, mutually exclusive with the laser spotlight.
-  - **Fullscreen Cursor Auto-Hide:** Fades the cursor after inactivity in fullscreen mode (<kbd>f</kbd>).
-- **2D Overview Map Mode (<kbd>m</kbd>):** Bird's-eye matrix view with strict Vim navigation and click-to-jump.
-- **Bidirectional URL Hash Routing (`#y/x/z`) & Print-to-PDF (`main`, `interleaved`, `appendix`):** Clean bookmarking and light-paper print flattening that suppresses all presenter chrome automatically.
-- **Modular Format Translators:** Author presentations in semantic HTML, Markdown (`#`, `---`, `+++`), or LaTeX Beamer (`\section`, `frame`, `depthframe`) with XSS-safe parsing and native LaTeX math rendering (`$` and `$$`).
-- **Zero External Runtime Dependencies & Strict Hexagonal Architecture:** Pure ES modules isolated across `src/core/`, `src/ports/`, `src/adapters/`, `src/runtime/`, and layered CSS (`src/styles/`).
+- **3-Axis Deck Topology:**
+  - **Y-Axis (`y` — Sections):** Vertical sequence of sections.
+  - **X-Axis (`x` — Pages):** Horizontal sequence of slides inside section `y`.
+  - **Z-Axis (`z` — Detour Track):** Linear sequence of backup or appendix slides attached directly to a parent slide `(y, x)`, kept off the main track until opened.
+- **Modular Subsystems (`mountPresentation`):** Navigation presets, command/theme menu, themes, HUD, status orb, overview map, fullscreen, hash routing, print layouts, math hooks, and presenter tools are independent modules wired through ports. Any module can be disabled or replaced.
+- **Albedo Themes & Custom Palettes:**
+  - Ships with all four **Albedo** palettes from [`nullsequitur/albedo`](https://github.com/nullsequitur/albedo): **Umbra** (default dark), **Penumbra** (lifted dark), **Antumbra** (warm paper light), and **Corona** (crisp light), plus **Auto** (`prefers-color-scheme`).
+  - **Build-Time Theme Sync:** [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) runs `scripts/sync-themes.mjs` on deploy to fetch the latest `nullsequitur/albedo` release, falling back to the vendored snapshot in `src/themes/albedo/` if no release is reachable.
+  - **Custom & Remote Themes:** Declare inline token themes in `#paraslides-config`, load local CSS/JSON files, or opt into runtime `github:owner/repo` / HTTPS themes (`"allowRemote": true`).
+- **Command & Theme Menu (<kbd>M</kbd> / <kbd>:</kbd>):** Modal palette with built-in **Themes** and **Actions** panels (live swatches, persistence, presenter controls, print mode selector), extensible via `menu.registerPanel(...)`.
+- **Vim & Arrow Navigation:** Composable keybinding presets (`vim`, `arrows`, `chrome`, `presenter`) with numeric counts (`[count]key`), `gg`/`G`, `0`/`$`, configurable `continuousWrap`, and selectable `verticalMemory` (`stickyColumn` or `sectionMemory`).
+- **Decoupled Dock, HUD (<kbd>b</kbd>) & Status Orb (<kbd>B</kbd>):** Shared `.paraslides-dock` container holding the fixed-width statusline HUD and ambient corner orb side-by-side.
+- **Presenter Tools:**
+  - **Laser Spotlight (<kbd>p</kbd>):** Pointer dot colored to the active track and theme.
+  - **Fading Telestrator (<kbd>t</kbd> / <kbd>c</kbd>):** Freehand HTML5 canvas annotations that dissolve over time (mutually exclusive with the laser spotlight).
+  - **Cursor Auto-Hide:** Hides an idle cursor in fullscreen mode (<kbd>f</kbd>) after a configurable delay.
+- **2D Overview Map (<kbd>m</kbd>):** Grid view of all sections and pages with Vim navigation and click-to-jump.
+- **Hash Routing (`#y/x/z`) & Print-to-PDF (`main`, `interleaved`, `appendix`):** Direct slide URLs and light-paper print flattening that suppresses presenter chrome.
+- **Format Translators:** Parse and serialize Markdown (`#`, `---`, `+++`) and LaTeX Beamer (`\section`, `frame`, `depthframe`), plus a safe TextNode-splitting math adapter (`$` and `$$`) that delegates to KaTeX or MathJax when present and renders styled fallback markup otherwise (native browser MathML also works directly in HTML).
+- **Hexagonal Architecture:** Pure JS core (`src/core/`) and ports (`src/ports/`) with zero DOM or network dependencies, paired with browser adapters (`src/adapters/`), `src/runtime/`, and `@layer`-scoped CSS (`src/styles/`).
 
 ---
 
@@ -60,10 +60,10 @@ paraslides treats your slide deck like an open document in Vim: **Sections are R
 | **`Space`** / **`Enter`** | — | **Linear next slide** (advances forward across pages & rows) | Next detour slide / exit to next main slide |
 | **`i`** | — | **Enter Detour** (resumes `lastZ[y][x]`) | No-op (already in Detour) |
 | **`I`** | `Shift + i` | **Reset Detour Memory** for current page | Reset detour to `z = 1` |
-| **`o`** | `Escape` | No-op | **Exit Detour** (returns to parent slide) |
+| **`o`** | `Escape` | No-op (`Escape` still dismisses overlays & tools) | **Exit Detour** (returns to parent slide) |
 | **`M`** / **`:`** | — | **Toggle Modular Menu & Theme Picker** | **Toggle Modular Menu & Theme Picker** |
 | **`m`** | — | **Toggle 2D Overview Map Mode** | **Toggle 2D Overview Map Mode** |
-| **`f`** | — | **Toggle Fullscreen** (layered `Escape`: Overlay &rarr; Detour &rarr; Fullscreen*) | **Toggle Fullscreen** |
+| **`f`** | — | **Toggle Fullscreen** (layered `Escape`: Overlay &rarr; Tool &rarr; Detour &rarr; Fullscreen*) | **Toggle Fullscreen** |
 | **`b`** | — | **Toggle HUD Navigation Bar** | **Toggle HUD Navigation Bar** |
 | **`B`** | `Shift + b` | **Toggle Presenter Status Orb** | **Toggle Presenter Status Orb** |
 | **`p`** | — | **Toggle Laser Spotlight** (exclusive with Telestrator) | **Toggle Laser Spotlight** |
@@ -74,7 +74,7 @@ paraslides treats your slide deck like an open document in Vim: **Sections are R
 | **`[count]key`** | — | Count multiplier (e.g. `3l`, `2j`, `4gg`, clamped to `maxCount`) | Count multiplier on `h`/`l` |
 | **`Ctrl + P`** | — | Print / Save to PDF (`main`, `interleaved`, or `appendix`) | Print / Save to PDF |
 
-> \* **Fullscreen `Escape` Precedence:** On Chromium/Edge, paraslides uses the Keyboard Lock API (`navigator.keyboard.lock(['Escape'])`) so pressing `Escape` closes open overlays (Menu / Map) first, exits Detour second, and exits Fullscreen only from Main mode with no overlays open. Firefox and Safari reserve short-press `Escape` for exiting fullscreen at the browser level by design — <kbd>o</kbd>, <kbd>M</kbd>/<kbd>:</kbd>, and <kbd>m</kbd> always work without exiting fullscreen in every browser.
+> \* **Layered `Escape` Precedence:** Outside fullscreen, `Escape` cancels a pending count/key sequence, closes an open Menu/Map overlay, turns off an active Laser/Telestrator tool, or exits Detour mode one layer at a time. Inside fullscreen on Chromium, Edge, and Brave (with Shields allowing Keyboard Lock), paraslides requests `navigator.keyboard.lock(['Escape'])` so short-press `Escape` follows the same stack and only exits fullscreen from Main mode once overlays and tools are closed (holding `Escape` force-exits per Chromium's safety hatch). Firefox and Safari reserve short-press `Escape` for exiting fullscreen at the browser level — <kbd>o</kbd>, <kbd>M</kbd>/<kbd>:</kbd>, <kbd>m</kbd>, <kbd>p</kbd>, and <kbd>t</kbd> keep fullscreen active in every browser.
 
 ---
 
@@ -83,17 +83,17 @@ paraslides treats your slide deck like an open document in Vim: **Sections are R
 ### Built-in Albedo Flavors
 | Theme ID | Mode | Character |
 | :--- | :--- | :--- |
-| `albedo-umbra` *(default)* | Dark | Deep twilight indigo canvas (`#171723`), amethyst primary, copper detour |
-| `albedo-penumbra` | Dark | Lifted twilight dark (`#222231`) for brighter environments |
-| `albedo-antumbra` | Light | Warm archival paper (`#F6F3EA`) with indigo-graphite ink |
-| `albedo-corona` | Light | Crisp warm alabaster (`#FBFAF7`) for bright rooms & print |
+| `albedo-umbra` *(default)* | Dark | Twilight indigo background (`#171723`), amethyst primary, copper detour |
+| `albedo-penumbra` | Dark | Lifted dark background (`#222231`) for brighter rooms |
+| `albedo-antumbra` | Light | Warm paper (`#F6F3EA`) with indigo-graphite ink |
+| `albedo-corona` | Light | Bright alabaster (`#FBFAF7`) for daylight and print |
 | `auto` | System | Follows `prefers-color-scheme` (`darkFallback` / `lightFallback`) |
 
-Press <kbd>M</kbd> or <kbd>:</kbd> (or click the HUD menu button) to switch flavors live with color swatch previews.
+Press <kbd>M</kbd> or <kbd>:</kbd> (or click the HUD menu button) to switch flavors live.
 
-### Declarative Configuration (Custom & GitHub Themes + Modular Toggles)
+### Declarative Configuration
 
-Configure themes, navigation policies, keybinding presets, and every module declaratively in `<script type="application/json" id="paraslides-config">`:
+Configure themes, navigation policies, keybinding presets, and module toggles in `<script type="application/json" id="paraslides-config">`:
 
 ```html
 <script type="application/json" id="paraslides-config">
@@ -116,7 +116,7 @@ Configure themes, navigation policies, keybinding presets, and every module decl
       }
     },
     "sources": [
-      "github:nullsequitur/albedo@latest"
+      { "type": "albedo", "url": "./src/themes/albedo/manifest.json" }
     ]
   },
   "navigation": {
@@ -142,11 +142,11 @@ Configure themes, navigation policies, keybinding presets, and every module decl
 </script>
 ```
 
-> **Note on Remote GitHub Themes:** Runtime fetching from `github:owner/repo` or `https://...` URLs is **opt-in** (`"allowRemote": true`). Local relative CSS/JSON URLs (`./my-theme.css`) and inline `"custom"` token themes always work offline with zero network calls.
+> **Remote Theme Gate:** Runtime fetching from `github:owner/repo` (e.g. `"github:nullsequitur/albedo@latest"`) or `https://...` URLs is blocked unless `"allowRemote": true` is explicitly set. Local relative manifests/CSS (`./src/themes/albedo/manifest.json`) and inline `"custom"` themes work offline with zero network calls.
 
 ### GitHub Pages Deployment & Build-Time Theme Sync
 
-The interactive manual presentation ([`index.html`](./index.html)) deploys automatically as a live static web page via [`.github/workflows/pages.yml`](./.github/workflows/pages.yml).
+The interactive manual ([`index.html`](./index.html)) deploys as a static site via [`.github/workflows/pages.yml`](./.github/workflows/pages.yml).
 
 ```bash
 # Assemble and verify the static GitHub Pages bundle locally into _site/
@@ -165,9 +165,9 @@ node scripts/sync-themes.mjs --allow-fallback
 npm run check:themes
 ```
 
-On push to `main` (or manual `workflow_dispatch`, where you can also override `deck_file`, `albedo_repo`, or `albedo_ref`), [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) syncs the latest `nullsequitur/albedo` release (falling back cleanly to the vendored snapshot if unavailable), runs `npm test`, assembles and verifies `_site/` via `scripts/build-pages.mjs`, and deploys to GitHub Pages.
+On push to `main` (or manual `workflow_dispatch`, where `deck_file`, `albedo_repo`, and `albedo_ref` can be overridden), [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) runs `npm test`, syncs the latest `nullsequitur/albedo` release (falling back to the vendored snapshot if unavailable), assembles and verifies `_site/` via `scripts/build-pages.mjs`, and deploys to GitHub Pages.
 
-> **Enabling on GitHub (or a fork):** Go to **Settings &rarr; Pages &rarr; Build and deployment &rarr; Source** and select **GitHub Actions**. Every push to `main` will publish the live interactive manual at `https://<owner>.github.io/<repo>/`.
+> **Enabling on GitHub (or a fork):** Go to **Settings &rarr; Pages &rarr; Build and deployment &rarr; Source** and select **GitHub Actions**. Assets use relative `./src/` paths, so the bundle works both on a custom subdomain (such as `https://paraslides.nullsequitur.com`) and on a project subpath (`https://<owner>.github.io/<repo>/`).
 
 ---
 
@@ -252,20 +252,20 @@ const jsonCode = serializeDeck(topology, 'json');
 
 ## Testing
 
-Run the test suite using Node's native test runner (zero external test dependencies):
+Run the test suite using Node's built-in test runner (`node:test`, zero external test dependencies):
 
 ```bash
 npm test
 ```
 
-Includes **501 unit and integration tests** (100% pass rate) across 132 test suites covering:
-- Pure topology bounds, state machine invariants, extensible config schema, and theme domain math
-- Inbound/Outbound Navigation, Theme, UI Coordinator, DeckLoader, and Serialization ports
-- Modular input presets, sequence buffer, hash router, and extension advisory
-- XSS-hardened Markdown, LaTeX Beamer, Math, DOM, and Config parsers
-- Albedo/Custom/GitHub theme loaders, DOM applier, and build-time sync script
-- Viewport, HUD, Presenter Orb, Overview Map, Modular Menu, Fullscreen, Print, Cursor Auto-Hide, Laser Spotlight, and Ephemeral Telestrator renderers
-- Full modular `mountPresentation` runtime & standalone demo integration.
+The unit and integration suite covers:
+- Topology bounds, navigation state machine invariants, config schema validation, and theme domain rules
+- Navigation, Theme, UI Coordinator, DeckLoader, and Serialization ports
+- Keybinding presets, sequence buffer, hash router, and Vim extension advisory
+- Markdown, LaTeX Beamer, Math, DOM, and Config parsers
+- Albedo, custom, and remote theme loaders, DOM applier, and build-time sync/Pages scripts
+- Viewport, HUD, Presenter Orb, Overview Map, Menu, Fullscreen, Print, Cursor Auto-Hide, Laser Spotlight, and Telestrator adapters
+- End-to-end `mountPresentation` bootstrap and standalone `index.html` integration.
 
 ---
 

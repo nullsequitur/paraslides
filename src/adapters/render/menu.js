@@ -107,24 +107,20 @@ export const MENU_BASE_STYLES = `
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.2rem;
-    border-radius: 8px;
-    background-color: var(--surface-panel);
-    border: 1px solid var(--border-subtle);
   }
 
   .paraslides-menu-tab {
     appearance: none;
-    border: 1px solid transparent;
+    border: none;
     background: transparent;
     color: var(--fg-muted);
     font-family: inherit;
     font-size: 0.85rem;
     font-weight: 600;
-    padding: 0.35rem 0.75rem;
+    padding: 0.4rem 0.85rem;
     border-radius: 6px;
     cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease;
   }
 
   .paraslides-menu-tab:hover,
@@ -135,9 +131,12 @@ export const MENU_BASE_STYLES = `
   }
 
   .paraslides-menu-tab.is-active,
-  .paraslides-menu-tab[aria-selected="true"] {
+  .paraslides-menu-tab[aria-selected="true"],
+  .paraslides-menu-tab.is-active:hover,
+  .paraslides-menu-tab.is-active:focus-visible {
     background-color: var(--accent-main);
     color: var(--accent-fg, var(--bg-main));
+    outline: none;
   }
 
   .paraslides-menu-close-btn {
@@ -463,6 +462,120 @@ export const MENU_BASE_STYLES = `
   .paraslides-print-mode-btn[aria-pressed="true"] {
     border-color: var(--accent-main);
     background-color: color-mix(in srgb, var(--accent-main) 18%, var(--surface-card));
+  }
+
+  /* Help / Cheat Sheet Panel */
+  .paraslides-help-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.9rem;
+  }
+
+  .paraslides-help-group {
+    padding: 0.85rem 1rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .paraslides-help-group-title {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-main);
+  }
+
+  .paraslides-help-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .paraslides-help-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.83rem;
+  }
+
+  .paraslides-help-key {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--fg-main);
+    background-color: var(--surface-panel);
+    border: 1px solid var(--border-subtle);
+    border-radius: 4px;
+    padding: 0.08rem 0.4rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .paraslides-help-desc {
+    color: var(--fg-secondary, var(--fg-muted));
+    text-align: right;
+  }
+
+  .paraslides-help-options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .paraslides-help-status-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .paraslides-help-option-pill {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.74rem;
+    padding: 0.22rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+    color: var(--fg-muted);
+  }
+
+  .paraslides-help-quick-links {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .paraslides-help-jump-btn {
+    appearance: none;
+    padding: 0.35rem 0.7rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+    color: var(--fg-main);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .paraslides-help-jump-btn:hover,
+  .paraslides-help-jump-btn:focus-visible {
+    background-color: var(--surface-hover);
+    border-color: var(--accent-main);
+    outline: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1089,6 +1202,38 @@ export function createActionsPanel(options = {}) {
 
         controlsRow.appendChild(modesRow);
 
+        if (typeof printAdapter.setPrintTheme === 'function') {
+          const themeRow = makeElement(doc, 'div', 'paraslides-print-modes');
+          themeRow.setAttribute?.('role', 'group');
+          themeRow.setAttribute?.('aria-label', 'Print color scheme');
+
+          const currentPrintTheme = typeof printAdapter.getPrintTheme === 'function'
+            ? printAdapter.getPrintTheme()
+            : 'theme';
+
+          const PRINT_THEME_OPTIONS = [
+            { id: 'theme', label: 'Match Theme' },
+            { id: 'light', label: 'Light Paper' }
+          ];
+
+          for (const opt of PRINT_THEME_OPTIONS) {
+            const isCurrent = currentPrintTheme === opt.id;
+            const themeBtn = makeElement(doc, 'button', 'paraslides-print-mode-btn');
+            themeBtn.setAttribute?.('type', 'button');
+            themeBtn.setAttribute?.('data-print-theme', opt.id);
+            themeBtn.setAttribute?.('aria-pressed', String(isCurrent));
+            if (isCurrent) themeBtn.classList?.add('is-active');
+            themeBtn.textContent = opt.label;
+            themeBtn.addEventListener?.('click', () => {
+              printAdapter.setPrintTheme(opt.id);
+              ctx.rerender?.();
+            });
+            themeRow.appendChild(themeBtn);
+          }
+
+          controlsRow.appendChild(themeRow);
+        }
+
         if (typeof printAdapter.print === 'function') {
           const printBtn = makeElement(doc, 'button', 'paraslides-print-trigger-btn');
           printBtn.setAttribute?.('type', 'button');
@@ -1103,6 +1248,147 @@ export function createActionsPanel(options = {}) {
         printSection.appendChild(controlsRow);
         panelContainer.appendChild(printSection);
       }
+    }
+  };
+}
+
+/**
+ * Creates the built-in Help / Keyboard Cheat Sheet & Active Options Panel (`?`).
+ *
+ * @param {object} [options={}]
+ * @returns {{ id: string, label: string, order: number, render: (panelContainer: Element, ctx: object) => void }}
+ */
+export function createHelpPanel(options = {}) {
+  const SHORTCUT_GROUPS = [
+    {
+      title: 'Navigation',
+      items: [
+        { key: 'h / l', desc: 'Prev / next column (or ← / →)' },
+        { key: 'j / k', desc: 'Next / prev section (or ↓ / ↑)' },
+        { key: 'Space / Enter', desc: 'Step forward linearly' },
+        { key: '0 / $', desc: 'Start / end of row or detour' },
+        { key: 'gg / G', desc: 'First / last section' },
+        { key: '[N]key', desc: 'Repeat or jump (3l, 2j, 3gg)' }
+      ]
+    },
+    {
+      title: 'Detours',
+      items: [
+        { key: 'i', desc: 'Enter detour (resumes depth)' },
+        { key: 'I', desc: 'Reset detour memory to 1' },
+        { key: 'o', desc: 'Exit detour to parent slide' },
+        { key: 'Esc', desc: 'Peel overlay → tool → detour → FS' }
+      ]
+    },
+    {
+      title: 'Overlays & Chrome',
+      items: [
+        { key: '?', desc: 'Toggle this cheat sheet' },
+        { key: 'M / :', desc: 'Open menu & themes' },
+        { key: 'm', desc: '2D overview map' },
+        { key: 'f', desc: 'Toggle fullscreen' },
+        { key: 'b / B', desc: 'Toggle HUD / status orb' }
+      ]
+    },
+    {
+      title: 'Presenter Tools & Export',
+      items: [
+        { key: 'p', desc: 'Laser spotlight' },
+        { key: 't', desc: 'Fading telestrator pen' },
+        { key: 'c', desc: 'Clear telestrator strokes' },
+        { key: 'Ctrl+P', desc: 'Print / Save PDF' }
+      ]
+    }
+  ];
+
+  return {
+    id: 'help',
+    label: 'Help',
+    order: 30,
+    render(panelContainer, ctx) {
+      const doc = ctx.document;
+      const themeManager = options.themeManager || ctx.themeManager;
+      const printAdapter = options.printAdapter
+        || (typeof options.getPrintAdapter === 'function' ? options.getPrintAdapter() : null)
+        || (typeof ctx.getPrintAdapter === 'function' ? ctx.getPrintAdapter() : null)
+        || ctx.printAdapter;
+
+      clearChildren(panelContainer);
+
+      const grid = makeElement(doc, 'div', 'paraslides-help-grid');
+
+      for (const group of SHORTCUT_GROUPS) {
+        const groupEl = makeElement(doc, 'section', 'paraslides-help-group');
+        const heading = makeElement(doc, 'h3', 'paraslides-help-group-title');
+        heading.textContent = group.title;
+        groupEl.appendChild(heading);
+
+        const list = makeElement(doc, 'ul', 'paraslides-help-list');
+        for (const item of group.items) {
+          const row = makeElement(doc, 'li', 'paraslides-help-row');
+
+          const keyEl = makeElement(doc, 'span', 'paraslides-help-key');
+          keyEl.textContent = item.key;
+          row.appendChild(keyEl);
+
+          const descEl = makeElement(doc, 'span', 'paraslides-help-desc');
+          descEl.textContent = item.desc;
+          row.appendChild(descEl);
+
+          list.appendChild(row);
+        }
+
+        groupEl.appendChild(list);
+        grid.appendChild(groupEl);
+      }
+
+      panelContainer.appendChild(grid);
+
+      // Active deck options summary + quick jumps to Themes / Actions
+      const optionsBar = makeElement(doc, 'div', 'paraslides-help-options');
+      const statusRow = makeElement(doc, 'div', 'paraslides-help-status-row');
+
+      const activeTheme = themeManager?.getActiveThemeId?.() || ctx.config?.theme?.active || 'albedo-umbra';
+      const wrapEnabled = ctx.config?.navigation?.continuousWrap !== false;
+      const vertMemory = ctx.config?.navigation?.verticalMemory || 'stickyColumn';
+      const currentPrintMode = printAdapter?.getPrintMode?.() || ctx.config?.print?.mode || 'main';
+
+      const pills = [
+        `Theme: ${activeTheme}`,
+        `Wrap: ${wrapEnabled ? 'on' : 'off'}`,
+        `Column: ${vertMemory}`,
+        `Print: ${currentPrintMode}`
+      ];
+
+      for (const label of pills) {
+        const pill = makeElement(doc, 'span', 'paraslides-help-option-pill');
+        pill.textContent = label;
+        statusRow.appendChild(pill);
+      }
+
+      optionsBar.appendChild(statusRow);
+
+      if (typeof ctx.setActivePanel === 'function') {
+        const quickLinks = makeElement(doc, 'div', 'paraslides-help-quick-links');
+
+        const themesJump = makeElement(doc, 'button', 'paraslides-help-jump-btn');
+        themesJump.setAttribute?.('type', 'button');
+        themesJump.setAttribute?.('data-jump-panel', 'themes');
+        themesJump.textContent = 'Themes';
+        themesJump.addEventListener?.('click', () => ctx.setActivePanel('themes'));
+        quickLinks.appendChild(themesJump);
+
+        const actionsJump = makeElement(doc, 'button', 'paraslides-help-jump-btn');
+        actionsJump.setAttribute?.('type', 'button');
+        actionsJump.setAttribute?.('data-jump-panel', 'actions');
+        actionsJump.textContent = 'Actions & Print';
+        actionsJump.addEventListener?.('click', () => ctx.setActivePanel('actions'));
+        quickLinks.appendChild(actionsJump);
+
+        optionsBar.appendChild(quickLinks);
+      }
+
+      panelContainer.appendChild(optionsBar);
     }
   };
 }
@@ -1210,7 +1496,7 @@ export function attachMenu(dispatcher, options = {}) {
   bodyEl.setAttribute?.('role', 'tabpanel');
 
   const footerEl = makeElement(doc, 'div', 'paraslides-menu-footer');
-  footerEl.textContent = '[←/→] Tabs & Items · [h/j/k/l] Navigate · [Enter] Select · [M/:/Esc] Close';
+  footerEl.textContent = '[←/→] Tabs & Items · [h/j/k/l] Navigate · [Enter] Select · [M/:/?/Esc] Close';
 
   dialogEl.appendChild(headerEl);
   dialogEl.appendChild(bodyEl);
@@ -1239,6 +1525,9 @@ export function attachMenu(dispatcher, options = {}) {
       config,
       allowRemoteThemes,
       remoteState,
+      setActivePanel: (id) => {
+        if (panels.has(id)) setActivePanel(id);
+      },
       close: () => close(),
       rerender: () => renderActivePanel({ preserveFocus: true })
     };
@@ -1266,6 +1555,8 @@ export function attachMenu(dispatcher, options = {}) {
     if (themeId) return { selector: `[data-theme-id="${themeId}"]` };
     const printMode = active.getAttribute?.('data-print-mode');
     if (printMode) return { selector: `[data-print-mode="${printMode}"]` };
+    const printTheme = active.getAttribute?.('data-print-theme');
+    if (printTheme) return { selector: `[data-print-theme="${printTheme}"]` };
     const cmd = active.getAttribute?.('data-command');
     if (cmd) return { selector: `[data-command="${cmd}"]` };
     if (active.classList?.contains?.('paraslides-theme-reset-btn')) return { selector: '.paraslides-theme-reset-btn' };
@@ -1555,6 +1846,21 @@ export function attachMenu(dispatcher, options = {}) {
       return;
     }
 
+    // '?' toggles Help cheat sheet panel (or closes menu if already viewing Help)
+    if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault?.();
+      event.stopImmediatePropagation?.();
+      if (!event.repeat) {
+        if (activePanelId === 'help' || !panels.has('help')) {
+          close();
+        } else {
+          setActivePanel('help');
+          tabsEl.querySelector?.('.paraslides-menu-tab.is-active')?.focus?.();
+        }
+      }
+      return;
+    }
+
     // '[' and ']' always switch panel tabs from anywhere inside the menu
     if (event.key === '[' || event.key === ']') {
       event.preventDefault?.();
@@ -1634,6 +1940,7 @@ export function attachMenu(dispatcher, options = {}) {
   // Register built-in panels
   registerPanel(createThemesPanel({ themeManager, allowRemoteThemes }));
   registerPanel(createActionsPanel({ printAdapter, getPrintAdapter }));
+  registerPanel(createHelpPanel({ themeManager, printAdapter, getPrintAdapter }));
 
   // Attach DOM listeners
   menuEl.addEventListener?.('click', handleBackdropClick);
@@ -1665,11 +1972,19 @@ export function attachMenu(dispatcher, options = {}) {
     });
   }
 
-  // Subscribe to navigation command dispatcher for COMMAND_TOGGLE_MENU
+  // Subscribe to navigation command dispatcher for COMMAND_TOGGLE_MENU / COMMAND_TOGGLE_HELP
   let unsubscribeDispatcher = dispatcher.subscribe((event) => {
     if (!event || typeof event !== 'object') return;
     if (event.feedback?.toggleMenu || event.toggleMenu) {
       toggle();
+    } else if (event.feedback?.toggleHelp || event.toggleHelp) {
+      if (isMenuOpen && activePanelId === 'help') {
+        close();
+      } else if (panels.has('help')) {
+        open('help');
+      } else {
+        toggle();
+      }
     }
   });
 

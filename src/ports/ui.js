@@ -190,6 +190,35 @@ export function createUICoordinator(options = {}) {
     return next;
   }
 
+  function hasActiveTool(exclusiveGroup) {
+    const groupFilter = typeof exclusiveGroup === 'string' && exclusiveGroup.trim()
+      ? exclusiveGroup.trim()
+      : null;
+    for (const entry of tools.values()) {
+      if (!entry.active) continue;
+      if (groupFilter && entry.exclusiveGroup !== groupFilter) continue;
+      return true;
+    }
+    return false;
+  }
+
+  function deactivateAllTools(exclusiveGroup) {
+    const groupFilter = typeof exclusiveGroup === 'string' && exclusiveGroup.trim()
+      ? exclusiveGroup.trim()
+      : null;
+    const deactivated = [];
+    for (const [id, entry] of tools.entries()) {
+      if (!entry.active) continue;
+      if (groupFilter && entry.exclusiveGroup !== groupFilter) continue;
+      tools.set(id, { ...entry, active: false });
+      deactivated.push(id);
+    }
+    if (deactivated.length > 0) {
+      notify('tool:clear', { deactivated: Object.freeze([...deactivated]), exclusiveGroup: groupFilter });
+    }
+    return deactivated;
+  }
+
   function setFlag(key, value) {
     const cleanKey = normalizeId(key);
     if (!cleanKey) {
@@ -230,6 +259,8 @@ export function createUICoordinator(options = {}) {
     setToolActive,
     isToolActive,
     toggleTool,
+    hasActiveTool,
+    deactivateAllTools,
     setFlag,
     getFlag,
     subscribe,

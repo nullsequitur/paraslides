@@ -1078,5 +1078,53 @@ describe('Keyboard Input Adapter (src/adapters/input/vim-keys.js)', () => {
 
       handle.detach();
     });
+
+    it('deactivates active presenter tools on Escape before exiting detour or letting fullscreen handle Escape', () => {
+      const mockTarget = createMockEventTarget();
+      const uiCoordinator = createUICoordinator();
+      const dispatched = [];
+      let state = { y: 1, x: 1, z: 1 };
+      const mockDispatcher = {
+        getState: () => state,
+        dispatch: (cmd) => {
+          dispatched.push(cmd);
+          if (cmd === COMMAND_EXIT_DETOUR) {
+            state = { ...state, z: 0 };
+          }
+        }
+      };
+
+      const handle = attachKeyboardAdapter(mockDispatcher, mockTarget, { uiCoordinator });
+
+      // Activate laser while inside a detour
+      uiCoordinator.setToolActive('laser', true, { exclusiveGroup: 'pointer' });
+
+      // 1st Escape: turns off laser without exiting detour
+      let immediateStopped = false;
+      const esc1 = createKeyEvent('Escape', {
+        stopImmediatePropagation: () => { immediateStopped = true; }
+      });
+      mockTarget.dispatchEvent(esc1);
+      assert.strictEqual(uiCoordinator.isToolActive('laser'), false);
+      assert.strictEqual(esc1.defaultPrevented, true);
+      assert.strictEqual(immediateStopped, true);
+      assert.strictEqual(dispatched.length, 0);
+      assert.strictEqual(state.z, 1);
+
+      // 2nd Escape: exits detour
+      const esc2 = createKeyEvent('Escape');
+      mockTarget.dispatchEvent(esc2);
+      assert.deepStrictEqual(dispatched, [COMMAND_EXIT_DETOUR]);
+      assert.strictEqual(esc2.defaultPrevented, true);
+      assert.strictEqual(state.z, 0);
+
+      // 3rd Escape in MAIN mode with no tools/buffer: unconsumed for fullscreen adapter
+      const esc3 = createKeyEvent('Escape');
+      mockTarget.dispatchEvent(esc3);
+      assert.strictEqual(esc3.defaultPrevented, false);
+      assert.strictEqual(dispatched.length, 1);
+
+      handle.detach();
+    });
   });
 });

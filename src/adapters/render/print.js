@@ -139,6 +139,13 @@ export const PRINT_BASE_STYLES = `
   }
 
   .slide pre,
+  .slide pre code {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    overflow: visible !important;
+  }
+
+  .slide pre,
   .slide code {
     background: #f6f4f0 !important;
     color: #131420 !important;

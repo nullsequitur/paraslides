@@ -589,14 +589,14 @@ export function mountPresentation(deckTarget, options = {}) {
       const restoredPersisted = Boolean(themeApplier?.hasRestoredPersistedTheme?.());
 
       if (deferredId && themeManager.hasTheme(deferredId)) {
-        themeManager.setTheme(deferredId);
+        themeManager.setTheme(deferredId, { reason: 'restore' });
       } else if (
         !restoredPersisted &&
         config.theme?.active &&
         themeManager.hasTheme(config.theme.active) &&
         themeManager.getActiveThemeId() !== config.theme.active
       ) {
-        themeManager.setTheme(config.theme.active);
+        themeManager.setTheme(config.theme.active, { reason: 'config' });
       }
     }
     return results;
