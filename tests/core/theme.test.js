@@ -35,8 +35,8 @@ describe('Pure Core Theme Domain (src/core/theme.js)', () => {
     const umbra = builtins[0];
     assert.strictEqual(umbra.mode, THEME_MODE_DARK);
     assert.strictEqual(umbra.tokens['--bg-main'], '#171723');
-    assert.strictEqual(umbra.tokens['--accent-main'], '#A68CD6');
-    assert.strictEqual(umbra.tokens['--accent-detour'], '#EB9874');
+    assert.strictEqual(umbra.tokens['--accent-main'], '#A98AE1');
+    assert.strictEqual(umbra.tokens['--accent-detour'], '#DB885A');
     assert.strictEqual(umbra.tokens['--hud-bg'], 'color-mix(in srgb, #1E1E2C 86%, transparent)');
     assert.strictEqual(umbra.tokens['--telestrator-core'], '#EBEBF5');
     assert.ok(Object.isFrozen(umbra));
@@ -44,7 +44,7 @@ describe('Pure Core Theme Domain (src/core/theme.js)', () => {
 
     const antumbra = builtins[2];
     assert.strictEqual(antumbra.mode, THEME_MODE_LIGHT);
-    assert.strictEqual(antumbra.tokens['--bg-main'], '#F6F3EA');
+    assert.strictEqual(antumbra.tokens['--bg-main'], '#FBF8EF');
     assert.strictEqual(antumbra.tokens['--fg-main'], '#1B1C2B');
     assert.strictEqual(antumbra.tokens['--telestrator-core'], '#1B1C2B');
   });

@@ -2,7 +2,8 @@
  * paraslides: Print-to-PDF Layout Flattening
  * Hides interactive UI chrome via [data-paraslides-ui="true"] and legacy selectors,
  * supports `main` / `main-only`, `interleaved`, and `appendix` print modes,
- * and enforces crisp light-paper typography for static PDF export.
+ * and preserves the active color scheme by default (or switches to light paper
+ * when `data-print-theme="light"` is selected).
  * ========================================================================== */
 
 @layer paraslides-components {
@@ -12,27 +13,32 @@
       margin: 0;
     }
 
-    :root,
-    [data-theme] {
+    /* Optional ink-saving light-paper override (Albedo v1.0.0 Corona palette) */
+    html[data-print-theme="light"],
+    html[data-print-theme="light"] [data-theme],
+    #deck[data-print-theme="light"] {
       color-scheme: light;
-      --bg-main: #FBFAF7;
+      --bg-main: #FEFDFA;
       --fg-main: #131420;
-      --bg-detour: #FBFAF7;
+      --bg-detour: #F6F4F1;
       --fg-detour: #131420;
       --fg-secondary: #2C2F45;
-      --fg-muted: #464A65;
-      --fg-dim: #5E6176;
-      --accent-main: #6B499F;
-      --accent-detour: #92431C;
-      --surface-card: #F6F4F0;
-      --surface-panel: #F0EEE9;
-      --surface-hover: #EAE7E0;
-      --border-subtle: #C6C2BA;
-      --border-muted: #A6A49E;
-      --code-bg: #F6F4F0;
-      --code-fg: #145E8C;
-      --syntax-type: #0D655C;
-      --syntax-math: #94386D;
+      --fg-muted: #54576D;
+      --fg-dim: #6C6F84;
+      --accent-main: #562E8B;
+      --accent-detour: #984A16;
+      --orb-color-main: #562E8B;
+      --orb-color-detour: #984A16;
+      --orb-color-section-end: #893B8C;
+      --surface-card: #F6F4F1;
+      --surface-panel: #EDECE7;
+      --surface-hover: #D9D7D0;
+      --border-subtle: #C8C5BD;
+      --border-muted: #A9A7A1;
+      --code-bg: #F6F4F1;
+      --code-fg: #156A98;
+      --syntax-type: #137568;
+      --syntax-math: #802054;
     }
 
     html,
@@ -44,7 +50,7 @@
       overflow: visible !important;
       background: var(--bg-main) !important;
       color: var(--fg-main) !important;
-      font-size: 14pt !important;
+      font-size: 11pt !important;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
     }
@@ -100,12 +106,15 @@
       page-break-inside: auto !important;
     }
 
-    /* Every printed slide occupies one clean landscape sheet without clipping tall content */
+    /* Every printed slide occupies one exact full-bleed landscape sheet with zero overflow/blank pages */
     .slide {
       position: relative !important;
-      width: 100vw !important;
-      min-height: 100vh !important;
-      height: auto !important;
+      inset: auto !important;
+      width: 100% !important;
+      height: 100vh !important;
+      max-height: 100vh !important;
+      overflow: hidden !important;
+      box-sizing: border-box !important;
       opacity: 1 !important;
       visibility: visible !important;
       pointer-events: auto !important;
@@ -115,13 +124,28 @@
       flex-direction: column !important;
       justify-content: center !important;
       align-items: center !important;
-      padding: 2.5rem 4rem !important;
+      padding: 2rem 3.5rem !important;
       background: var(--bg-main) !important;
       color: var(--fg-main) !important;
       page-break-after: always !important;
       page-break-inside: avoid !important;
       break-after: page !important;
       break-inside: avoid !important;
+    }
+
+    /* Keep multi-column layouts side-by-side on landscape print sheets */
+    .slide .split-layout {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) !important;
+      gap: 1.75rem !important;
+    }
+
+    .slide .key-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 0 1.75rem !important;
+    }
+
+    .slide .key-table td {
+      padding: 0.34rem 0.45rem !important;
     }
 
     /* Avoid spurious trailing blank page after the final printed slide */
@@ -135,21 +159,14 @@
 
     #deck .slide.slide-main {
       --accent-current: var(--accent-main) !important;
+      --fg-current: var(--fg-main) !important;
     }
 
     #deck .slide.slide-detour {
+      background: var(--bg-detour, var(--bg-main)) !important;
+      color: var(--fg-detour, var(--fg-main)) !important;
       --accent-current: var(--accent-detour) !important;
-    }
-
-    .slide h1,
-    .slide h2,
-    .slide h3 {
-      color: var(--fg-main) !important;
-    }
-
-    .slide p,
-    .slide li {
-      color: var(--fg-secondary) !important;
+      --fg-current: var(--fg-detour, var(--fg-main)) !important;
     }
 
     .slide kbd {
@@ -163,7 +180,7 @@
     .slide pre code,
     .slide .axis-diagram {
       background: var(--code-bg) !important;
-      color: var(--fg-main) !important;
+      color: var(--code-fg, var(--fg-main)) !important;
       border-color: var(--border-subtle) !important;
       white-space: pre-wrap !important;
       overflow-wrap: anywhere !important;
@@ -213,6 +230,22 @@
       display: flex !important;
       visibility: visible !important;
       border-left: 4px solid var(--accent-detour) !important;
+    }
+
+    /* Appendix print mode: display clean lettered Appendix section header instead of repeating kickers */
+    #deck[data-print-mode="appendix"] .slide.slide-detour[data-appendix-section] .section-kicker {
+      display: none !important;
+    }
+
+    #deck[data-print-mode="appendix"] .slide.slide-detour[data-appendix-section] .slide-content::before {
+      content: attr(data-appendix-section);
+      display: block;
+      font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.65rem;
+      color: var(--accent-detour);
     }
   }
 }

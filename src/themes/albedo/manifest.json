@@ -4,6 +4,39 @@
   "author": "Lampros Trifyllis (nullsequitur)",
   "license": "MIT",
   "repository": "https://github.com/nullsequitur/albedo",
+  "description": "Four eclipse-inspired color schemes built on a shared 26-token palette calibrated in OKLCH.",
+  "roles": {
+    "neutrals": {
+      "bg0": "Window chrome, deepest background layer",
+      "bg1": "Sidebars, secondary panels, activity bars",
+      "base": "Primary canvas and editor background",
+      "surface0": "Code blocks, inputs, cursor line, cards",
+      "surface1": "Hover surfaces, active selections",
+      "surface2": "Hairline borders, structural dividers",
+      "overlay0": "Inactive borders, subtle rules",
+      "overlay1": "Line numbers, gutters, guides",
+      "overlay2": "Comments (at least 4.5:1 on base and surface0)",
+      "subtext0": "Operators, punctuation, muted labels",
+      "subtext1": "Subheadings, secondary copy, metadata",
+      "text": "Primary body ink and foreground"
+    },
+    "accents": {
+      "amethyst": "Keywords, control flow, primary UI accent",
+      "violet": "Decorators, macros, lifetimes, preprocessor",
+      "indigo": "Links, active line numbers, hints",
+      "sapphire": "Properties, fields, attributes, JSON keys",
+      "sky": "Secondary cyan accent",
+      "teal": "Types, classes, interfaces, info diagnostics",
+      "sage": "Strings, success states, git diff additions",
+      "gold": "Functions and methods",
+      "amber": "Numbers, constants, warnings, diff hunks",
+      "copper": "Escapes, regex, markdown quotes, CSS units",
+      "coral": "Urgent tags, search substitution",
+      "crimson": "Errors, exceptions, git diff deletions",
+      "maroon": "Function parameters, markup emphasis",
+      "rose": "self/this receivers, cursor accent"
+    }
+  },
   "flavors": [
     {
       "id": "albedo-umbra",
@@ -12,7 +45,12 @@
       "label": "Umbra",
       "mode": "dark",
       "reflectance": 0.01,
-      "summary": "Total eclipse shadow \u2014 deep twilight dark canvas for low-light focus.",
+      "summary": "Shadow region where direct light is fully blocked. Deep dark slate canvas with light text.",
+      "copy": {
+        "eclipse": "Shadow region where direct light is fully blocked.",
+        "palette": "Deep dark slate canvas with light text.",
+        "lighting": "Dark rooms and night"
+      },
       "accentFg": "#11111A",
       "neutrals": {
         "bg0": "#0B0B14",
@@ -24,42 +62,42 @@
         "overlay0": "#4C4D6A",
         "overlay1": "#66678A",
         "overlay2": "#8284A6",
-        "subtext0": "#9EA0BE",
-        "subtext1": "#BDBFD7",
+        "subtext0": "#9597B6",
+        "subtext1": "#BBBDD5",
         "text": "#EBEBF5"
       },
       "accents": {
-        "amethyst": "#A68CD6",
-        "violet": "#A3A6F0",
-        "indigo": "#88ADF0",
-        "sapphire": "#68B4EB",
-        "sky": "#4CBAD4",
-        "teal": "#4BBEB0",
-        "sage": "#70BD7D",
-        "gold": "#C5AA53",
-        "amber": "#DF9F5B",
-        "copper": "#EB9874",
-        "coral": "#EE948B",
-        "crimson": "#ED92A3",
-        "maroon": "#E792BE",
-        "rose": "#D696DC"
+        "amethyst": "#A98AE1",
+        "violet": "#9CA1F4",
+        "indigo": "#6A98E5",
+        "sapphire": "#61B5EB",
+        "sky": "#65D6EC",
+        "teal": "#5EC9B7",
+        "sage": "#83C385",
+        "gold": "#E5BC6C",
+        "amber": "#E2A25F",
+        "copper": "#DB885A",
+        "coral": "#F49B87",
+        "crimson": "#DE7A81",
+        "maroon": "#EF96BE",
+        "rose": "#C683C7"
       },
       "ansi": [
         "#272739",
-        "#ED92A3",
-        "#70BD7D",
-        "#C5AA53",
-        "#68B4EB",
-        "#A3A6F0",
-        "#4BBEB0",
-        "#BDBFD7",
-        "#66678A",
-        "#FBAAB8",
-        "#7AD38A",
-        "#DCBD58",
-        "#84C7FA",
-        "#B8BBFB",
-        "#50D4C4",
+        "#DE7A81",
+        "#83C385",
+        "#E5BC6C",
+        "#61B5EB",
+        "#A98AE1",
+        "#5EC9B7",
+        "#BBBDD5",
+        "#8284A6",
+        "#DF5C6B",
+        "#61B966",
+        "#E0A92C",
+        "#1DA7EE",
+        "#9F72E5",
+        "#20BDA8",
         "#EBEBF5"
       ],
       "swatch": {
@@ -67,16 +105,26 @@
         "surface": "#1E1E2C",
         "border": "#33334B",
         "text": "#EBEBF5",
-        "accent": "#A68CD6",
-        "violet": "#A3A6F0",
-        "gold": "#C5AA53"
+        "accent": "#A98AE1",
+        "violet": "#9CA1F4",
+        "gold": "#E5BC6C"
       },
       "files": {
         "css": "albedo.css",
         "shiki": "shiki/albedo-umbra.json",
+        "obsidian": "obsidian/albedo.css",
         "ghostty": "ghostty/albedo-umbra",
         "wezterm": "wezterm/albedo-umbra.toml",
-        "alacritty": "alacritty/albedo-umbra.toml"
+        "alacritty": "alacritty/albedo-umbra.toml",
+        "kitty": "kitty/albedo-umbra.conf",
+        "tmux": "tmux/albedo-umbra.conf",
+        "windowsTerminal": "windows-terminal/albedo.json",
+        "nvim": "nvim/colors/albedo-umbra.lua",
+        "vscode": "vscode/themes/albedo-umbra.json",
+        "zed": "zed/albedo.json",
+        "helix": "helix/albedo_umbra.toml",
+        "chrome": "chrome/albedo-umbra/manifest.json",
+        "firefox": "firefox/albedo-umbra/manifest.json"
       },
       "audit": {
         "bg0": {
@@ -170,24 +218,24 @@
           "apca": -36.7
         },
         "subtext0": {
-          "hex": "#9EA0BE",
+          "hex": "#9597B6",
           "oklch": [
-            0.7142,
-            0.0435,
+            0.6854,
+            0.0455,
             282.2
           ],
-          "wcag": 6.95,
-          "apca": -50.8
+          "wcag": 6.24,
+          "apca": -46.1
         },
         "subtext1": {
-          "hex": "#BDBFD7",
+          "hex": "#BBBDD5",
           "oklch": [
-            0.8107,
+            0.8044,
             0.0337,
             281.8
           ],
-          "wcag": 9.8,
-          "apca": -67.8
+          "wcag": 9.59,
+          "apca": -66.6
         },
         "text": {
           "hex": "#EBEBF5",
@@ -200,144 +248,144 @@
           "apca": -94.2
         },
         "amethyst": {
-          "hex": "#A68CD6",
+          "hex": "#A98AE1",
           "oklch": [
-            0.6918,
-            0.1096,
-            299.7
+            0.6961,
+            0.1281,
+            299.5
           ],
-          "wcag": 6.21,
-          "apca": -46.0
+          "wcag": 6.26,
+          "apca": -46.4
         },
         "violet": {
-          "hex": "#A3A6F0",
+          "hex": "#9CA1F4",
           "oklch": [
-            0.7509,
-            0.1061,
-            281.7
+            0.7378,
+            0.1196,
+            280.4
           ],
-          "wcag": 7.83,
-          "apca": -56.4
+          "wcag": 7.45,
+          "apca": -54.0
         },
         "indigo": {
-          "hex": "#88ADF0",
+          "hex": "#6A98E5",
           "oklch": [
-            0.7467,
-            0.1056,
-            261.9
+            0.6798,
+            0.1251,
+            260.3
           ],
-          "wcag": 7.84,
-          "apca": -56.5
+          "wcag": 6.11,
+          "apca": -45.5
         },
         "sapphire": {
-          "hex": "#68B4EB",
+          "hex": "#61B5EB",
           "oklch": [
-            0.7426,
-            0.11,
-            241.7
+            0.7419,
+            0.1132,
+            239.0
           ],
           "wcag": 7.87,
-          "apca": -56.7
+          "apca": -56.8
         },
         "sky": {
-          "hex": "#4CBAD4",
+          "hex": "#65D6EC",
           "oklch": [
-            0.7361,
-            0.1054,
-            216.2
+            0.8186,
+            0.1067,
+            212.2
           ],
-          "wcag": 7.84,
-          "apca": -56.7
+          "wcag": 10.47,
+          "apca": -71.7
         },
         "teal": {
-          "hex": "#4BBEB0",
+          "hex": "#5EC9B7",
           "oklch": [
-            0.7326,
-            0.1053,
-            184.1
+            0.7677,
+            0.1027,
+            180.9
           ],
-          "wcag": 7.85,
-          "apca": -56.7
+          "wcag": 8.89,
+          "apca": -62.8
         },
         "sage": {
-          "hex": "#70BD7D",
+          "hex": "#83C385",
           "oklch": [
-            0.7317,
-            0.1199,
-            148.3
+            0.7578,
+            0.1094,
+            145.1
           ],
-          "wcag": 7.83,
-          "apca": -56.4
+          "wcag": 8.54,
+          "apca": -60.7
         },
         "gold": {
-          "hex": "#C5AA53",
+          "hex": "#E5BC6C",
           "oklch": [
-            0.7442,
-            0.1113,
-            92.3
+            0.8148,
+            0.1094,
+            82.9
           ],
-          "wcag": 7.82,
-          "apca": -56.3
+          "wcag": 9.92,
+          "apca": -68.5
         },
         "amber": {
-          "hex": "#DF9F5B",
+          "hex": "#E2A25F",
           "oklch": [
-            0.7505,
-            0.1141,
-            66.2
+            0.76,
+            0.1132,
+            65.9
           ],
-          "wcag": 7.82,
-          "apca": -56.4
+          "wcag": 8.09,
+          "apca": -58.0
         },
         "copper": {
-          "hex": "#EB9874",
+          "hex": "#DB885A",
           "oklch": [
-            0.7555,
-            0.1118,
-            44.1
+            0.7041,
+            0.1189,
+            49.0
           ],
-          "wcag": 7.84,
-          "apca": -56.6
+          "wcag": 6.49,
+          "apca": -48.1
         },
         "coral": {
-          "hex": "#EE948B",
+          "hex": "#F49B87",
           "oklch": [
-            0.7567,
-            0.1103,
-            26.1
+            0.7748,
+            0.1113,
+            33.4
           ],
-          "wcag": 7.81,
-          "apca": -56.4
+          "wcag": 8.35,
+          "apca": -59.7
         },
         "crimson": {
-          "hex": "#ED92A3",
+          "hex": "#DE7A81",
           "oklch": [
-            0.7582,
-            0.1113,
-            8.0
+            0.6922,
+            0.1241,
+            16.4
           ],
-          "wcag": 7.81,
-          "apca": -56.4
+          "wcag": 6.09,
+          "apca": -45.5
         },
         "maroon": {
-          "hex": "#E792BE",
+          "hex": "#EF96BE",
           "oklch": [
-            0.7594,
-            0.1156,
-            347.9
+            0.7751,
+            0.1169,
+            351.7
           ],
-          "wcag": 7.82,
-          "apca": -56.4
+          "wcag": 8.26,
+          "apca": -59.1
         },
         "rose": {
-          "hex": "#D696DC",
+          "hex": "#C683C7",
           "oklch": [
-            0.7587,
-            0.1199,
-            323.7
+            0.7012,
+            0.1218,
+            326.3
           ],
-          "wcag": 7.82,
-          "apca": -56.4
+          "wcag": 6.32,
+          "apca": -46.8
         }
       }
     },
@@ -348,7 +396,12 @@
       "label": "Penumbra",
       "mode": "dark",
       "reflectance": 0.02,
-      "summary": "Partial eclipse shadow \u2014 lifted twilight dark daily driver.",
+      "summary": "Outer shadow where light is partly blocked. Lifted dark slate canvas with softer contrast.",
+      "copy": {
+        "eclipse": "Outer shadow where light is partly blocked.",
+        "palette": "Lifted dark slate canvas with softer contrast.",
+        "lighting": "Everyday indoor dark"
+      },
       "accentFg": "#151520",
       "neutrals": {
         "bg0": "#151520",
@@ -360,42 +413,42 @@
         "overlay0": "#595A78",
         "overlay1": "#717396",
         "overlay2": "#8E90B0",
-        "subtext0": "#A7A9C6",
-        "subtext1": "#C5C7DE",
+        "subtext0": "#9EA0BE",
+        "subtext1": "#C1C3DB",
         "text": "#EDEDF6"
       },
       "accents": {
-        "amethyst": "#B196E2",
-        "violet": "#AFB2F8",
-        "indigo": "#94B8F8",
-        "sapphire": "#75BFF6",
-        "sky": "#4BC6E2",
-        "teal": "#4BCABB",
-        "sage": "#73CA82",
-        "gold": "#D3B553",
-        "amber": "#EFA95E",
-        "copper": "#F6A37F",
-        "coral": "#F7A198",
-        "crimson": "#F79FAF",
-        "maroon": "#F39DC9",
-        "rose": "#E59FEB"
+        "amethyst": "#AF92E5",
+        "violet": "#A4AAF6",
+        "indigo": "#719DE6",
+        "sapphire": "#6DBBEE",
+        "sky": "#70DBF0",
+        "teal": "#69CEBD",
+        "sage": "#8BC78C",
+        "gold": "#E9C276",
+        "amber": "#E6A96A",
+        "copper": "#DF9065",
+        "coral": "#F7A492",
+        "crimson": "#E08188",
+        "maroon": "#F39FC4",
+        "rose": "#CB8BCC"
       },
       "ansi": [
         "#333348",
-        "#F79FAF",
-        "#73CA82",
-        "#D3B553",
-        "#75BFF6",
-        "#AFB2F8",
-        "#4BCABB",
-        "#C5C7DE",
-        "#717396",
-        "#FBACBA",
-        "#84DE93",
-        "#E3C35D",
-        "#91CDFB",
-        "#BCC0FC",
-        "#59DFCF",
+        "#E08188",
+        "#8BC78C",
+        "#E9C276",
+        "#6DBBEE",
+        "#AF92E5",
+        "#69CEBD",
+        "#C1C3DB",
+        "#8E90B0",
+        "#E06471",
+        "#6ABD6D",
+        "#E4AF3C",
+        "#35ADF1",
+        "#A57BE8",
+        "#21C4AF",
         "#EDEDF6"
       ],
       "swatch": {
@@ -403,16 +456,26 @@
         "surface": "#29293A",
         "border": "#40405B",
         "text": "#EDEDF6",
-        "accent": "#B196E2",
-        "violet": "#AFB2F8",
-        "gold": "#D3B553"
+        "accent": "#AF92E5",
+        "violet": "#A4AAF6",
+        "gold": "#E9C276"
       },
       "files": {
         "css": "albedo.css",
         "shiki": "shiki/albedo-penumbra.json",
+        "obsidian": "obsidian/albedo.css",
         "ghostty": "ghostty/albedo-penumbra",
         "wezterm": "wezterm/albedo-penumbra.toml",
-        "alacritty": "alacritty/albedo-penumbra.toml"
+        "alacritty": "alacritty/albedo-penumbra.toml",
+        "kitty": "kitty/albedo-penumbra.conf",
+        "tmux": "tmux/albedo-penumbra.conf",
+        "windowsTerminal": "windows-terminal/albedo.json",
+        "nvim": "nvim/colors/albedo-penumbra.lua",
+        "vscode": "vscode/themes/albedo-penumbra.json",
+        "zed": "zed/albedo.json",
+        "helix": "helix/albedo_penumbra.toml",
+        "chrome": "chrome/albedo-penumbra/manifest.json",
+        "firefox": "firefox/albedo-penumbra/manifest.json"
       },
       "audit": {
         "bg0": {
@@ -506,24 +569,24 @@
           "apca": -41.1
         },
         "subtext0": {
-          "hex": "#A7A9C6",
+          "hex": "#9EA0BE",
           "oklch": [
-            0.7428,
-            0.0416,
+            0.7142,
+            0.0435,
             282.2
           ],
-          "wcag": 6.81,
-          "apca": -54.1
+          "wcag": 6.13,
+          "apca": -49.3
         },
         "subtext1": {
-          "hex": "#C5C7DE",
+          "hex": "#C1C3DB",
           "oklch": [
-            0.8353,
-            0.032,
-            281.7
+            0.8232,
+            0.0335,
+            281.8
           ],
-          "wcag": 9.39,
-          "apca": -70.9
+          "wcag": 9.02,
+          "apca": -68.6
         },
         "text": {
           "hex": "#EDEDF6",
@@ -536,144 +599,144 @@
           "apca": -93.9
         },
         "amethyst": {
-          "hex": "#B196E2",
+          "hex": "#AF92E5",
           "oklch": [
-            0.7256,
-            0.1114,
-            300.0
+            0.7179,
+            0.1215,
+            299.4
           ],
-          "wcag": 6.21,
-          "apca": -49.9
+          "wcag": 6.01,
+          "apca": -48.5
         },
         "violet": {
-          "hex": "#AFB2F8",
+          "hex": "#A4AAF6",
           "oklch": [
-            0.7869,
-            0.0993,
-            282.0
+            0.7622,
+            0.1089,
+            280.0
           ],
-          "wcag": 7.86,
-          "apca": -61.2
+          "wcag": 7.2,
+          "apca": -56.8
         },
         "indigo": {
-          "hex": "#94B8F8",
+          "hex": "#719DE6",
           "oklch": [
-            0.7804,
-            0.1001,
-            261.6
+            0.6948,
+            0.1183,
+            260.2
           ],
-          "wcag": 7.81,
-          "apca": -60.9
+          "wcag": 5.72,
+          "apca": -46.4
         },
         "sapphire": {
-          "hex": "#75BFF6",
+          "hex": "#6DBBEE",
           "oklch": [
-            0.7776,
-            0.1083,
-            242.1
+            0.7617,
+            0.1066,
+            238.9
           ],
-          "wcag": 7.86,
-          "apca": -61.3
+          "wcag": 7.45,
+          "apca": -58.6
         },
         "sky": {
-          "hex": "#4BC6E2",
+          "hex": "#70DBF0",
           "oklch": [
-            0.7695,
-            0.1138,
-            215.8
+            0.8355,
+            0.1027,
+            212.1
           ],
-          "wcag": 7.81,
-          "apca": -61.2
+          "wcag": 9.75,
+          "apca": -73.3
         },
         "teal": {
-          "hex": "#4BCABB",
+          "hex": "#69CEBD",
           "oklch": [
-            0.7652,
-            0.113,
-            184.2
+            0.7857,
+            0.0984,
+            181.3
           ],
-          "wcag": 7.8,
-          "apca": -61.1
+          "wcag": 8.32,
+          "apca": -64.4
         },
         "sage": {
-          "hex": "#73CA82",
+          "hex": "#8BC78C",
           "oklch": [
-            0.7658,
-            0.1328,
-            148.2
+            0.7733,
+            0.1034,
+            144.9
           ],
-          "wcag": 7.83,
-          "apca": -61.2
+          "wcag": 7.94,
+          "apca": -61.8
         },
         "gold": {
-          "hex": "#D3B553",
+          "hex": "#E9C276",
           "oklch": [
-            0.7802,
-            0.1219,
-            92.3
+            0.8319,
+            0.1046,
+            83.1
           ],
-          "wcag": 7.83,
-          "apca": -61.1
+          "wcag": 9.28,
+          "apca": -70.3
         },
         "amber": {
-          "hex": "#EFA95E",
+          "hex": "#E6A96A",
           "oklch": [
-            0.7872,
-            0.1233,
-            66.2
+            0.779,
+            0.1075,
+            66.0
           ],
-          "wcag": 7.83,
-          "apca": -61.2
+          "wcag": 7.64,
+          "apca": -59.9
         },
         "copper": {
-          "hex": "#F6A37F",
+          "hex": "#DF9065",
           "oklch": [
-            0.7893,
-            0.1106,
-            44.2
+            0.7247,
+            0.1123,
+            48.9
           ],
-          "wcag": 7.8,
-          "apca": -61.0
+          "wcag": 6.2,
+          "apca": -50.0
         },
         "coral": {
-          "hex": "#F7A198",
+          "hex": "#F7A492",
           "oklch": [
-            0.7922,
-            0.104,
-            26.2
+            0.796,
+            0.1026,
+            32.8
           ],
-          "wcag": 7.83,
-          "apca": -61.2
+          "wcag": 7.96,
+          "apca": -62.0
         },
         "crimson": {
-          "hex": "#F79FAF",
+          "hex": "#E08188",
           "oklch": [
-            0.7945,
-            0.1062,
-            7.9
+            0.7076,
+            0.1172,
+            15.8
           ],
-          "wcag": 7.85,
-          "apca": -61.3
+          "wcag": 5.72,
+          "apca": -46.5
         },
         "maroon": {
-          "hex": "#F39DC9",
+          "hex": "#F39FC4",
           "oklch": [
-            0.7945,
-            0.1154,
-            348.0
+            0.7962,
+            0.1093,
+            351.9
           ],
-          "wcag": 7.81,
-          "apca": -61.1
+          "wcag": 7.88,
+          "apca": -61.5
         },
         "rose": {
-          "hex": "#E59FEB",
+          "hex": "#CB8BCC",
           "oklch": [
-            0.7952,
-            0.1288,
-            324.0
+            0.7221,
+            0.1159,
+            326.2
           ],
-          "wcag": 7.82,
-          "apca": -61.1
+          "wcag": 6.04,
+          "apca": -48.8
         }
       }
     },
@@ -683,98 +746,113 @@
       "slug": "antumbra",
       "label": "Antumbra",
       "mode": "light",
-      "reflectance": 0.9,
-      "summary": "Annular eclipse ring \u2014 warm archival paper with cool indigo-graphite ink.",
+      "reflectance": 0.94,
+      "summary": "Shadow region past the umbra where the Sun appears as a bright ring. Warm cream paper canvas with dark slate text.",
+      "copy": {
+        "eclipse": "Shadow region past the umbra where the Sun appears as a bright ring.",
+        "palette": "Warm cream paper canvas with dark slate text.",
+        "lighting": "Warm daytime"
+      },
       "accentFg": "#FAF9F5",
       "neutrals": {
-        "bg0": "#E0DBCF",
-        "bg1": "#EBE7DD",
-        "base": "#F6F3EA",
-        "surface0": "#FCFAF4",
-        "surface1": "#D4CFC2",
-        "surface2": "#C1BBAE",
-        "overlay0": "#A39F96",
-        "overlay1": "#848280",
-        "overlay2": "#64667B",
-        "subtext0": "#4D5067",
+        "bg0": "#E1DDD2",
+        "bg1": "#EAE6DB",
+        "base": "#FBF8EF",
+        "surface0": "#F2EFE6",
+        "surface1": "#D5D1C5",
+        "surface2": "#C5C0B3",
+        "overlay0": "#A7A49B",
+        "overlay1": "#868583",
+        "overlay2": "#696B7E",
+        "subtext0": "#585B71",
         "subtext1": "#32354C",
         "text": "#1B1C2B"
       },
       "accents": {
-        "amethyst": "#69499C",
-        "violet": "#5A55B2",
-        "indigo": "#345EB0",
-        "sapphire": "#1A6595",
-        "sky": "#116A7C",
-        "teal": "#126B62",
-        "sage": "#226E34",
-        "gold": "#735E12",
-        "amber": "#895515",
-        "copper": "#9B4922",
-        "coral": "#A53F3A",
-        "crimson": "#A33D57",
-        "maroon": "#9C3F74",
-        "rose": "#8B4592"
+        "amethyst": "#59318F",
+        "violet": "#4F4DAF",
+        "indigo": "#194897",
+        "sapphire": "#166E9D",
+        "sky": "#0F606D",
+        "teal": "#147669",
+        "sage": "#1C6A24",
+        "gold": "#886513",
+        "amber": "#7B4B0D",
+        "copper": "#9D4D19",
+        "coral": "#8A2917",
+        "crimson": "#A23343",
+        "maroon": "#852357",
+        "rose": "#8D3E90"
       },
       "ansi": [
         "#1B1C2B",
-        "#A33D57",
-        "#226E34",
-        "#735E12",
-        "#1A6595",
-        "#5A55B2",
-        "#126B62",
-        "#C1BBAE",
-        "#848280",
-        "#8C2342",
-        "#0E5723",
-        "#5B4A06",
-        "#094F79",
-        "#473BA1",
-        "#06544D",
-        "#FCFAF4"
+        "#A23343",
+        "#1C6A24",
+        "#886513",
+        "#166E9D",
+        "#59318F",
+        "#147669",
+        "#585B71",
+        "#696B7E",
+        "#8B1C31",
+        "#0E5519",
+        "#705310",
+        "#115A81",
+        "#471A7B",
+        "#116055",
+        "#32354C"
       ],
       "swatch": {
-        "base": "#F6F3EA",
-        "surface": "#FCFAF4",
-        "border": "#C1BBAE",
+        "base": "#FBF8EF",
+        "surface": "#F2EFE6",
+        "border": "#C5C0B3",
         "text": "#1B1C2B",
-        "accent": "#69499C",
-        "violet": "#5A55B2",
-        "gold": "#735E12"
+        "accent": "#59318F",
+        "violet": "#4F4DAF",
+        "gold": "#886513"
       },
       "files": {
         "css": "albedo.css",
         "shiki": "shiki/albedo-antumbra.json",
+        "obsidian": "obsidian/albedo.css",
         "ghostty": "ghostty/albedo-antumbra",
         "wezterm": "wezterm/albedo-antumbra.toml",
-        "alacritty": "alacritty/albedo-antumbra.toml"
+        "alacritty": "alacritty/albedo-antumbra.toml",
+        "kitty": "kitty/albedo-antumbra.conf",
+        "tmux": "tmux/albedo-antumbra.conf",
+        "windowsTerminal": "windows-terminal/albedo.json",
+        "nvim": "nvim/colors/albedo-antumbra.lua",
+        "vscode": "vscode/themes/albedo-antumbra.json",
+        "zed": "zed/albedo.json",
+        "helix": "helix/albedo_antumbra.toml",
+        "chrome": "chrome/albedo-antumbra/manifest.json",
+        "firefox": "firefox/albedo-antumbra/manifest.json"
       },
       "audit": {
         "bg0": {
-          "hex": "#E0DBCF",
+          "hex": "#E1DDD2",
           "oklch": [
-            0.8921,
-            0.0171,
-            88.0
+            0.8977,
+            0.0154,
+            90.2
           ],
-          "wcag": 1.24,
-          "apca": 11.4
+          "wcag": 1.28,
+          "apca": 13.3
         },
         "bg1": {
-          "hex": "#EBE7DD",
+          "hex": "#EAE6DB",
           "oklch": [
-            0.9283,
-            0.014,
-            88.7
+            0.925,
+            0.0153,
+            90.2
           ],
-          "wcag": 1.11,
-          "apca": 0.0
+          "wcag": 1.17,
+          "apca": 8.1
         },
         "base": {
-          "hex": "#F6F3EA",
+          "hex": "#FBF8EF",
           "oklch": [
-            0.964,
+            0.979,
             0.0123,
             91.5
           ],
@@ -782,74 +860,74 @@
           "apca": 0.0
         },
         "surface0": {
-          "hex": "#FCFAF4",
+          "hex": "#F2EFE6",
           "oklch": [
-            0.985,
-            0.0082,
+            0.952,
+            0.0124,
             91.5
           ],
-          "wcag": 1.06,
+          "wcag": 1.08,
           "apca": 0.0
         },
         "surface1": {
-          "hex": "#D4CFC2",
+          "hex": "#D5D1C5",
           "oklch": [
-            0.8549,
-            0.0185,
-            89.4
+            0.8605,
+            0.0169,
+            91.6
           ],
-          "wcag": 1.4,
-          "apca": 18.3
+          "wcag": 1.44,
+          "apca": 20.3
         },
         "surface2": {
-          "hex": "#C1BBAE",
+          "hex": "#C5C0B3",
           "oklch": [
-            0.7933,
-            0.0192,
-            86.2
+            0.8082,
+            0.0188,
+            89.4
           ],
-          "wcag": 1.72,
-          "apca": 29.3
+          "wcag": 1.71,
+          "apca": 29.7
         },
         "overlay0": {
-          "hex": "#A39F96",
+          "hex": "#A7A49B",
           "oklch": [
-            0.7032,
-            0.0137,
-            86.9
+            0.7186,
+            0.0133,
+            91.6
           ],
-          "wcag": 2.38,
-          "apca": 44.3
+          "wcag": 2.35,
+          "apca": 44.8
         },
         "overlay1": {
-          "hex": "#848280",
+          "hex": "#868583",
           "oklch": [
-            0.6077,
-            0.0038,
-            67.8
+            0.6169,
+            0.0032,
+            84.6
           ],
-          "wcag": 3.45,
-          "apca": 58.7
+          "wcag": 3.47,
+          "apca": 60.3
         },
         "overlay2": {
-          "hex": "#64667B",
+          "hex": "#696B7E",
           "oklch": [
-            0.5162,
-            0.0331,
-            280.9
+            0.5329,
+            0.0297,
+            280.6
           ],
-          "wcag": 5.08,
-          "apca": 71.0
+          "wcag": 4.94,
+          "apca": 71.9
         },
         "subtext0": {
-          "hex": "#4D5067",
+          "hex": "#585B71",
           "oklch": [
-            0.4377,
-            0.038,
+            0.4769,
+            0.0356,
             278.9
           ],
-          "wcag": 7.12,
-          "apca": 80.3
+          "wcag": 6.28,
+          "apca": 78.8
         },
         "subtext1": {
           "hex": "#32354C",
@@ -858,8 +936,8 @@
             0.0407,
             278.2
           ],
-          "wcag": 10.82,
-          "apca": 90.3
+          "wcag": 11.31,
+          "apca": 93.3
         },
         "text": {
           "hex": "#1B1C2B",
@@ -868,148 +946,148 @@
             0.0289,
             280.9
           ],
-          "wcag": 15.17,
-          "apca": 96.6
+          "wcag": 15.85,
+          "apca": 99.6
         },
         "amethyst": {
-          "hex": "#69499C",
+          "hex": "#59318F",
           "oklch": [
-            0.48,
-            0.1311,
-            299.2
+            0.4146,
+            0.1487,
+            299.4
           ],
-          "wcag": 6.24,
-          "apca": 76.6
+          "wcag": 8.75,
+          "apca": 86.8
         },
         "violet": {
-          "hex": "#5A55B2",
-          "oklch": [
-            0.5026,
-            0.1432,
-            282.4
-          ],
-          "wcag": 5.6,
-          "apca": 73.6
-        },
-        "indigo": {
-          "hex": "#345EB0",
-          "oklch": [
-            0.4959,
-            0.1389,
-            262.2
-          ],
-          "wcag": 5.61,
-          "apca": 73.6
-        },
-        "sapphire": {
-          "hex": "#1A6595",
-          "oklch": [
-            0.4864,
-            0.1042,
-            242.4
-          ],
-          "wcag": 5.67,
-          "apca": 73.8
-        },
-        "sky": {
-          "hex": "#116A7C",
-          "oklch": [
-            0.4845,
-            0.0813,
-            215.8
-          ],
-          "wcag": 5.61,
-          "apca": 73.5
-        },
-        "teal": {
-          "hex": "#126B62",
+          "hex": "#4F4DAF",
           "oklch": [
             0.4768,
-            0.0793,
-            184.4
+            0.152,
+            279.9
           ],
-          "wcag": 5.73,
-          "apca": 74.1
+          "wcag": 6.56,
+          "apca": 79.6
         },
-        "sage": {
-          "hex": "#226E34",
+        "indigo": {
+          "hex": "#194897",
           "oklch": [
-            0.4773,
-            0.1168,
-            148.0
+            0.4186,
+            0.1395,
+            260.3
           ],
-          "wcag": 5.65,
-          "apca": 73.8
+          "wcag": 8.19,
+          "apca": 85.1
         },
-        "gold": {
-          "hex": "#735E12",
+        "sapphire": {
+          "hex": "#166E9D",
           "oklch": [
-            0.4893,
-            0.093,
-            92.2
+            0.5125,
+            0.1072,
+            238.8
           ],
-          "wcag": 5.67,
-          "apca": 74.0
-        },
-        "amber": {
-          "hex": "#895515",
-          "oklch": [
-            0.4975,
-            0.1015,
-            65.8
-          ],
-          "wcag": 5.61,
-          "apca": 73.6
-        },
-        "copper": {
-          "hex": "#9B4922",
-          "oklch": [
-            0.503,
-            0.1212,
-            43.9
-          ],
-          "wcag": 5.62,
+          "wcag": 5.27,
           "apca": 73.4
         },
-        "coral": {
-          "hex": "#A53F3A",
+        "sky": {
+          "hex": "#0F606D",
           "oklch": [
-            0.5074,
-            0.1361,
-            25.9
+            0.4504,
+            0.0739,
+            211.7
           ],
-          "wcag": 5.61,
-          "apca": 73.2
+          "wcag": 6.79,
+          "apca": 80.5
+        },
+        "teal": {
+          "hex": "#147669",
+          "oklch": [
+            0.51,
+            0.0867,
+            181.2
+          ],
+          "wcag": 5.17,
+          "apca": 72.8
+        },
+        "sage": {
+          "hex": "#1C6A24",
+          "oklch": [
+            0.4616,
+            0.1284,
+            144.6
+          ],
+          "wcag": 6.3,
+          "apca": 78.5
+        },
+        "gold": {
+          "hex": "#886513",
+          "oklch": [
+            0.5288,
+            0.1021,
+            82.9
+          ],
+          "wcag": 5.05,
+          "apca": 72.3
+        },
+        "amber": {
+          "hex": "#7B4B0D",
+          "oklch": [
+            0.4583,
+            0.096,
+            66.1
+          ],
+          "wcag": 6.93,
+          "apca": 81.1
+        },
+        "copper": {
+          "hex": "#9D4D19",
+          "oklch": [
+            0.5118,
+            0.1232,
+            49.0
+          ],
+          "wcag": 5.64,
+          "apca": 75.2
+        },
+        "coral": {
+          "hex": "#8A2917",
+          "oklch": [
+            0.4285,
+            0.1349,
+            32.7
+          ],
+          "wcag": 8.2,
+          "apca": 84.7
         },
         "crimson": {
-          "hex": "#A33D57",
+          "hex": "#A23343",
           "oklch": [
-            0.5081,
-            0.1363,
-            7.7
+            0.4893,
+            0.1457,
+            16.1
           ],
-          "wcag": 5.63,
-          "apca": 73.3
+          "wcag": 6.4,
+          "apca": 78.3
         },
         "maroon": {
-          "hex": "#9C3F74",
+          "hex": "#852357",
           "oklch": [
-            0.5097,
-            0.1379,
-            347.8
+            0.4284,
+            0.1418,
+            352.3
           ],
-          "wcag": 5.61,
-          "apca": 73.3
+          "wcag": 8.33,
+          "apca": 85.0
         },
         "rose": {
-          "hex": "#8B4592",
+          "hex": "#8D3E90",
           "oklch": [
-            0.5081,
-            0.1395,
-            323.9
+            0.4999,
+            0.1503,
+            326.1
           ],
-          "wcag": 5.63,
-          "apca": 73.6
+          "wcag": 6.13,
+          "apca": 77.6
         }
       }
     },
@@ -1019,72 +1097,87 @@
       "slug": "corona",
       "label": "Corona",
       "mode": "light",
-      "reflectance": 0.96,
-      "summary": "Outer solar atmosphere \u2014 crisp warm alabaster for bright rooms and print.",
+      "reflectance": 0.98,
+      "summary": "Outer solar atmosphere visible during totality. Bright warm ivory canvas with near-black text.",
+      "copy": {
+        "eclipse": "Outer solar atmosphere visible during totality.",
+        "palette": "Bright warm ivory canvas with near-black text.",
+        "lighting": "Bright sunlit spaces"
+      },
       "accentFg": "#FFFFFF",
       "neutrals": {
         "bg0": "#E5E3DD",
-        "bg1": "#F0EEE9",
-        "base": "#FBFAF7",
-        "surface0": "#F6F4F0",
-        "surface1": "#D9D6CE",
-        "surface2": "#C6C2BA",
-        "overlay0": "#A6A49E",
-        "overlay1": "#858482",
-        "overlay2": "#5E6176",
-        "subtext0": "#464A65",
+        "bg1": "#EDECE7",
+        "base": "#FEFDFA",
+        "surface0": "#F6F4F1",
+        "surface1": "#D9D7D0",
+        "surface2": "#C8C5BD",
+        "overlay0": "#A9A7A1",
+        "overlay1": "#888785",
+        "overlay2": "#6C6F84",
+        "subtext0": "#54576D",
         "subtext1": "#2C2F45",
         "text": "#131420"
       },
       "accents": {
-        "amethyst": "#6B499F",
-        "violet": "#534EAB",
-        "indigo": "#2D57A9",
-        "sapphire": "#145E8C",
-        "sky": "#0D6273",
-        "teal": "#0D655C",
-        "sage": "#1B672F",
-        "gold": "#6C580E",
-        "amber": "#804F11",
-        "copper": "#92431C",
-        "coral": "#9E3733",
-        "crimson": "#9B3650",
-        "maroon": "#94386D",
-        "rose": "#843E8B"
+        "amethyst": "#562E8B",
+        "violet": "#4C4AAB",
+        "indigo": "#154592",
+        "sapphire": "#156A98",
+        "sky": "#0D5C69",
+        "teal": "#137568",
+        "sage": "#196723",
+        "gold": "#8C6815",
+        "amber": "#77480C",
+        "copper": "#984A16",
+        "coral": "#852614",
+        "crimson": "#9E3040",
+        "maroon": "#802054",
+        "rose": "#893B8C"
       },
       "ansi": [
         "#131420",
-        "#9B3650",
-        "#1B672F",
-        "#6C580E",
-        "#145E8C",
-        "#534EAB",
-        "#0D655C",
-        "#C6C2BA",
-        "#858482",
-        "#831D3C",
-        "#0A5020",
-        "#544405",
-        "#07496F",
-        "#403599",
-        "#054E47",
-        "#F6F4F0"
+        "#9E3040",
+        "#196723",
+        "#8C6815",
+        "#156A98",
+        "#562E8B",
+        "#137568",
+        "#54576D",
+        "#6C6F84",
+        "#87192F",
+        "#0C5218",
+        "#745611",
+        "#0F567C",
+        "#441777",
+        "#115F54",
+        "#2C2F45"
       ],
       "swatch": {
-        "base": "#FBFAF7",
-        "surface": "#F6F4F0",
-        "border": "#C6C2BA",
+        "base": "#FEFDFA",
+        "surface": "#F6F4F1",
+        "border": "#C8C5BD",
         "text": "#131420",
-        "accent": "#6B499F",
-        "violet": "#534EAB",
-        "gold": "#6C580E"
+        "accent": "#562E8B",
+        "violet": "#4C4AAB",
+        "gold": "#8C6815"
       },
       "files": {
         "css": "albedo.css",
         "shiki": "shiki/albedo-corona.json",
+        "obsidian": "obsidian/albedo.css",
         "ghostty": "ghostty/albedo-corona",
         "wezterm": "wezterm/albedo-corona.toml",
-        "alacritty": "alacritty/albedo-corona.toml"
+        "alacritty": "alacritty/albedo-corona.toml",
+        "kitty": "kitty/albedo-corona.conf",
+        "tmux": "tmux/albedo-corona.conf",
+        "windowsTerminal": "windows-terminal/albedo.json",
+        "nvim": "nvim/colors/albedo-corona.lua",
+        "vscode": "vscode/themes/albedo-corona.json",
+        "zed": "zed/albedo.json",
+        "helix": "helix/albedo_corona.toml",
+        "chrome": "chrome/albedo-corona/manifest.json",
+        "firefox": "firefox/albedo-corona/manifest.json"
       },
       "audit": {
         "bg0": {
@@ -1094,23 +1187,23 @@
             0.0083,
             91.5
           ],
-          "wcag": 1.23,
-          "apca": 11.1
+          "wcag": 1.26,
+          "apca": 12.9
         },
         "bg1": {
-          "hex": "#F0EEE9",
+          "hex": "#EDECE7",
           "oklch": [
-            0.9493,
-            0.007,
-            88.6
+            0.9425,
+            0.0068,
+            97.4
           ],
-          "wcag": 1.11,
-          "apca": 0.0
+          "wcag": 1.16,
+          "apca": 7.6
         },
         "base": {
-          "hex": "#FBFAF7",
+          "hex": "#FEFDFA",
           "oklch": [
-            0.985,
+            0.994,
             0.0041,
             91.4
           ],
@@ -1118,74 +1211,74 @@
           "apca": 0.0
         },
         "surface0": {
-          "hex": "#F6F4F0",
+          "hex": "#F6F4F1",
           "oklch": [
-            0.9676,
-            0.0057,
-            84.6
+            0.9679,
+            0.0045,
+            78.3
           ],
-          "wcag": 1.05,
+          "wcag": 1.08,
           "apca": 0.0
         },
         "surface1": {
-          "hex": "#D9D6CE",
+          "hex": "#D9D7D0",
           "oklch": [
-            0.8762,
-            0.0113,
-            89.7
+            0.8788,
+            0.0097,
+            93.6
           ],
-          "wcag": 1.39,
-          "apca": 18.6
+          "wcag": 1.42,
+          "apca": 19.9
         },
         "surface2": {
-          "hex": "#C6C2BA",
+          "hex": "#C8C5BD",
           "oklch": [
-            0.815,
-            0.0119,
-            84.6
+            0.8236,
+            0.0115,
+            89.7
           ],
           "wcag": 1.7,
-          "apca": 29.7
+          "apca": 30.0
         },
         "overlay0": {
-          "hex": "#A6A49E",
+          "hex": "#A9A7A1",
           "oklch": [
-            0.7186,
-            0.0089,
+            0.7283,
+            0.0088,
             91.5
           ],
-          "wcag": 2.39,
-          "apca": 46.0
+          "wcag": 2.37,
+          "apca": 46.2
         },
         "overlay1": {
-          "hex": "#858482",
+          "hex": "#888785",
           "oklch": [
-            0.6136,
+            0.6236,
             0.0032,
             84.6
           ],
-          "wcag": 3.58,
-          "apca": 62.0
+          "wcag": 3.53,
+          "apca": 62.3
         },
         "overlay2": {
-          "hex": "#5E6176",
+          "hex": "#6C6F84",
           "oklch": [
-            0.4978,
-            0.0336,
-            278.7
+            0.5467,
+            0.0328,
+            278.8
           ],
-          "wcag": 5.84,
-          "apca": 77.4
+          "wcag": 4.86,
+          "apca": 73.1
         },
         "subtext0": {
-          "hex": "#464A65",
+          "hex": "#54576D",
           "oklch": [
-            0.4168,
-            0.0453,
-            277.7
+            0.4626,
+            0.0359,
+            278.8
           ],
-          "wcag": 8.29,
-          "apca": 86.7
+          "wcag": 6.97,
+          "apca": 83.4
         },
         "subtext1": {
           "hex": "#2C2F45",
@@ -1194,8 +1287,8 @@
             0.0397,
             277.9
           ],
-          "wcag": 12.58,
-          "apca": 96.4
+          "wcag": 12.91,
+          "apca": 98.2
         },
         "text": {
           "hex": "#131420",
@@ -1204,148 +1297,148 @@
             0.0242,
             280.2
           ],
-          "wcag": 17.52,
-          "apca": 101.9
+          "wcag": 17.97,
+          "apca": 103.7
         },
         "amethyst": {
-          "hex": "#6B499F",
+          "hex": "#562E8B",
           "oklch": [
-            0.4841,
-            0.1354,
-            299.6
+            0.4037,
+            0.1476,
+            299.5
           ],
-          "wcag": 6.53,
-          "apca": 80.3
+          "wcag": 9.56,
+          "apca": 90.8
         },
         "violet": {
-          "hex": "#534EAB",
+          "hex": "#4C4AAB",
           "oklch": [
-            0.4789,
-            0.1443,
-            281.9
+            0.4659,
+            0.151,
+            279.7
           ],
-          "wcag": 6.61,
-          "apca": 80.6
+          "wcag": 7.18,
+          "apca": 83.9
         },
         "indigo": {
-          "hex": "#2D57A9",
+          "hex": "#154592",
           "oklch": [
-            0.4726,
-            0.1401,
-            262.1
+            0.4067,
+            0.1373,
+            259.8
           ],
-          "wcag": 6.6,
-          "apca": 80.5
+          "wcag": 8.98,
+          "apca": 89.3
         },
         "sapphire": {
-          "hex": "#145E8C",
+          "hex": "#156A98",
           "oklch": [
-            0.4623,
-            0.1012,
-            242.3
+            0.4995,
+            0.1049,
+            239.1
           ],
-          "wcag": 6.69,
-          "apca": 80.8
+          "wcag": 5.82,
+          "apca": 78.0
         },
         "sky": {
-          "hex": "#0D6273",
+          "hex": "#0D5C69",
           "oklch": [
-            0.4583,
-            0.0776,
-            215.8
+            0.4373,
+            0.0723,
+            212.2
           ],
-          "wcag": 6.68,
-          "apca": 80.7
+          "wcag": 7.5,
+          "apca": 84.9
         },
         "teal": {
-          "hex": "#0D655C",
+          "hex": "#137568",
           "oklch": [
-            0.4571,
-            0.0774,
-            184.0
+            0.5067,
+            0.0864,
+            181.1
           ],
-          "wcag": 6.63,
-          "apca": 80.5
+          "wcag": 5.47,
+          "apca": 76.2
         },
         "sage": {
-          "hex": "#1B672F",
+          "hex": "#196723",
           "oklch": [
-            0.4541,
-            0.1145,
-            148.2
+            0.4519,
+            0.1263,
+            145.0
           ],
-          "wcag": 6.64,
-          "apca": 80.6
+          "wcag": 6.87,
+          "apca": 82.6
         },
         "gold": {
-          "hex": "#6C580E",
+          "hex": "#8C6815",
           "oklch": [
-            0.4675,
-            0.09,
-            92.3
+            0.54,
+            0.1038,
+            82.7
           ],
-          "wcag": 6.62,
-          "apca": 80.8
+          "wcag": 5.03,
+          "apca": 73.9
         },
         "amber": {
-          "hex": "#804F11",
+          "hex": "#77480C",
           "oklch": [
-            0.4733,
-            0.0974,
-            66.2
+            0.4468,
+            0.0939,
+            65.7
           ],
-          "wcag": 6.61,
-          "apca": 80.6
+          "wcag": 7.6,
+          "apca": 85.4
         },
         "copper": {
-          "hex": "#92431C",
+          "hex": "#984A16",
           "oklch": [
-            0.4789,
-            0.1184,
-            44.2
+            0.4991,
+            0.1211,
+            49.3
           ],
-          "wcag": 6.61,
-          "apca": 80.3
+          "wcag": 6.21,
+          "apca": 79.7
         },
         "coral": {
-          "hex": "#9E3733",
+          "hex": "#852614",
           "oklch": [
-            0.4842,
-            0.138,
-            25.9
+            0.4156,
+            0.1328,
+            32.8
           ],
-          "wcag": 6.6,
-          "apca": 80.0
+          "wcag": 9.04,
+          "apca": 88.9
         },
         "crimson": {
-          "hex": "#9B3650",
+          "hex": "#9E3040",
           "oklch": [
-            0.4844,
-            0.1357,
-            8.0
+            0.4784,
+            0.1448,
+            16.2
           ],
-          "wcag": 6.62,
-          "apca": 80.1
+          "wcag": 7.0,
+          "apca": 82.5
         },
         "maroon": {
-          "hex": "#94386D",
+          "hex": "#802054",
           "oklch": [
-            0.4857,
-            0.1374,
-            347.8
+            0.4156,
+            0.1399,
+            351.8
           ],
-          "wcag": 6.61,
-          "apca": 80.2
+          "wcag": 9.17,
+          "apca": 89.3
         },
         "rose": {
-          "hex": "#843E8B",
+          "hex": "#893B8C",
           "oklch": [
-            0.485,
-            0.1401,
-            323.9
+            0.4883,
+            0.1489,
+            326.1
           ],
-          "wcag": 6.61,
-          "apca": 80.4
+          "wcag": 6.73,
+          "apca": 81.9
         }
       }
     }

@@ -173,12 +173,12 @@ export function attachCursorAutoHide(targetElement, options = {}) {
     }
   }
 
-  // Bind single pointer movement event (prefer pointermove, fallback to mousemove) + pointerdown + keydown
+  // Bind pointer activity only (keyboard slide navigation should not wake a hidden cursor)
   const preferPointerMove = !win
     || 'PointerEvent' in win
     || 'onpointermove' in win
     || !('onmousemove' in win);
-  const eventTypes = [preferPointerMove ? 'pointermove' : 'mousemove', 'pointerdown', 'keydown'];
+  const eventTypes = [preferPointerMove ? 'pointermove' : 'mousemove', 'pointerdown'];
   const listenerTarget = (doc && typeof doc.addEventListener === 'function') ? doc : element;
 
   if (listenerTarget && typeof listenerTarget.addEventListener === 'function') {

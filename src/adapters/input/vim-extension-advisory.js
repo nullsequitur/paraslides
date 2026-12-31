@@ -251,7 +251,7 @@ export function attachVimExtensionAdvisory(container, options = {}) {
     if (advisoryEl.classList && typeof advisoryEl.classList.add === 'function') {
       advisoryEl.classList.add('paraslides-extension-advisory');
     }
-    advisoryEl.setAttribute?.('role', 'alert');
+    advisoryEl.setAttribute?.('role', 'status');
     advisoryEl.setAttribute?.('aria-live', 'polite');
     advisoryEl.setAttribute?.('data-paraslides-ui', 'true');
 

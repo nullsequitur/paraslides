@@ -41,6 +41,10 @@ export const PRINT_MODES = Object.freeze([
   PRINT_MODE_APPENDIX
 ]);
 
+export const PRINT_THEME_MATCH = 'theme';
+export const PRINT_THEME_LIGHT = 'light';
+export const PRINT_THEMES = Object.freeze([PRINT_THEME_MATCH, PRINT_THEME_LIGHT]);
+
 /**
  * Base print stylesheet conforming to HTML_SCHEMA.md.
  * Flattens absolute 3D viewport coordinates into sequential print pages,
@@ -50,186 +54,237 @@ export const PRINT_MODES = Object.freeze([
  * @constant {string}
  */
 export const PRINT_BASE_STYLES = `
-@media print {
-  @page {
-    size: landscape;
-    margin: 0;
-  }
+@layer paraslides-base {
+  @media print {
+    @page {
+      size: landscape;
+      margin: 0;
+    }
 
-  html, body {
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #ffffff !important;
-    color: #131420 !important;
-    font-size: 14pt !important;
-    width: 100% !important;
-    height: auto !important;
-    overflow: visible !important;
-  }
+    html[data-print-theme="light"],
+    html[data-print-theme="light"] [data-theme],
+    #deck[data-print-theme="light"] {
+      color-scheme: light;
+      --bg-main: #FEFDFA;
+      --fg-main: #131420;
+      --bg-detour: #F6F4F1;
+      --fg-detour: #131420;
+      --fg-secondary: #2C2F45;
+      --fg-muted: #54576D;
+      --fg-dim: #6C6F84;
+      --accent-main: #562E8B;
+      --accent-detour: #984A16;
+      --orb-color-main: #562E8B;
+      --orb-color-detour: #984A16;
+      --orb-color-section-end: #893B8C;
+      --surface-card: #F6F4F1;
+      --surface-panel: #EDECE7;
+      --surface-hover: #D9D7D0;
+      --border-subtle: #C8C5BD;
+      --border-muted: #A9A7A1;
+      --code-bg: #F6F4F1;
+      --code-fg: #156A98;
+      --syntax-type: #137568;
+      --syntax-math: #802054;
+    }
 
-  /* Flatten presentation viewport */
-  #deck {
-    position: static !important;
-    width: 100% !important;
-    height: auto !important;
-    overflow: visible !important;
-    perspective: none !important;
-    transform: none !important;
-    background: #ffffff !important;
-    color: #131420 !important;
-  }
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      background: var(--bg-main, #FEFDFA) !important;
+      color: var(--fg-main, #131420) !important;
+      font-size: 11pt !important;
+      width: 100% !important;
+      height: auto !important;
+      overflow: visible !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
 
-  /* Flatten sections and pages into regular block flow */
-  .deck-section,
-  .deck-page {
-    position: static !important;
-    width: 100% !important;
-    height: auto !important;
-    transform: none !important;
-    visibility: visible !important;
-    overflow: visible !important;
-    display: block !important;
-    page-break-inside: auto !important;
-  }
+    /* Flatten presentation viewport */
+    #deck {
+      position: static !important;
+      width: 100% !important;
+      height: auto !important;
+      overflow: visible !important;
+      perspective: none !important;
+      transform: none !important;
+      background: var(--bg-main, #FEFDFA) !important;
+      color: var(--fg-main, #131420) !important;
+    }
 
-  /* Every slide occupies one full printed page without clipping tall content */
-  .slide {
-    position: relative !important;
-    width: 100vw !important;
-    min-height: 100vh !important;
-    height: auto !important;
-    box-sizing: border-box !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-    pointer-events: auto !important;
-    transform: none !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: center !important;
-    align-items: center !important;
-    padding: 2.5rem 4rem !important;
-    background: #ffffff !important;
-    color: #131420 !important;
-    page-break-after: always !important;
-    page-break-inside: avoid !important;
-    break-after: page !important;
-    break-inside: avoid !important;
-  }
+    /* Flatten sections and pages into regular block flow */
+    .deck-section,
+    .deck-page {
+      position: static !important;
+      width: 100% !important;
+      height: auto !important;
+      transform: none !important;
+      visibility: visible !important;
+      overflow: visible !important;
+      display: block !important;
+      page-break-inside: auto !important;
+    }
 
-  #deck > .deck-section:last-of-type > .deck-page:last-of-type > .slide:last-of-type,
-  #deck > .paraslides-print-appendix > .slide:last-of-type {
-    page-break-after: auto !important;
-    break-after: auto !important;
-  }
+    /* Every slide occupies one exact full-bleed landscape sheet with zero overflow/blank pages */
+    .slide {
+      position: relative !important;
+      inset: auto !important;
+      width: 100% !important;
+      height: 100vh !important;
+      max-height: 100vh !important;
+      overflow: hidden !important;
+      box-sizing: border-box !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      transform: none !important;
+      filter: none !important;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: center !important;
+      align-items: center !important;
+      padding: 2rem 3.5rem !important;
+      background: var(--bg-main, #FEFDFA) !important;
+      color: var(--fg-main, #131420) !important;
+      page-break-after: always !important;
+      page-break-inside: avoid !important;
+      break-after: page !important;
+      break-inside: avoid !important;
+    }
 
-  /* Light-paper contrast overrides for typography, code, math, cards, and keys */
-  .slide h1, .slide h2, .slide h3, .slide h4 {
-    color: #131420 !important;
-  }
+    .slide .split-layout {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) !important;
+      gap: 1.75rem !important;
+    }
 
-  .slide p, .slide li {
-    color: #2c2f45 !important;
-  }
+    .slide .key-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 0 1.75rem !important;
+    }
 
-  .slide kbd {
-    background: #f0eee9 !important;
-    color: #131420 !important;
-    border: 1px solid #858482 !important;
-    box-shadow: none !important;
-  }
+    #deck > .deck-section:last-of-type > .deck-page:last-of-type > .slide:last-of-type,
+    #deck[data-print-mode="main"] > .deck-section:last-of-type > .deck-page:last-of-type > .slide.slide-main,
+    #deck[data-print-mode="main-only"] > .deck-section:last-of-type > .deck-page:last-of-type > .slide.slide-main,
+    #deck > .paraslides-print-appendix > .slide:last-of-type {
+      page-break-after: auto !important;
+      break-after: auto !important;
+    }
 
-  .slide pre,
-  .slide pre code {
-    white-space: pre-wrap !important;
-    overflow-wrap: anywhere !important;
-    overflow: visible !important;
-  }
+    #deck .slide.slide-main {
+      --accent-current: var(--accent-main) !important;
+      --fg-current: var(--fg-main) !important;
+    }
 
-  .slide pre,
-  .slide code {
-    background: #f6f4f0 !important;
-    color: #131420 !important;
-    border-color: #c6c2ba !important;
-  }
+    #deck .slide.slide-detour {
+      background: var(--bg-detour, var(--bg-main)) !important;
+      color: var(--fg-detour, var(--fg-main)) !important;
+      --accent-current: var(--accent-detour) !important;
+      --fg-current: var(--fg-detour, var(--fg-main)) !important;
+    }
 
-  .slide .math-formula {
-    color: #131420 !important;
-    background: transparent !important;
-  }
+    .slide kbd {
+      background: var(--surface-hover, #D9D7D0) !important;
+      color: var(--fg-main, #131420) !important;
+      border: 1px solid var(--border-muted, #A9A7A1) !important;
+      box-shadow: none !important;
+    }
 
-  .slide .card {
-    background: #faf9f5 !important;
-    color: #131420 !important;
-    border: 1px solid #c6c2ba !important;
-    box-shadow: none !important;
-  }
+    .slide pre,
+    .slide pre code,
+    .slide .axis-diagram {
+      background: var(--code-bg, #F6F4F1) !important;
+      color: var(--code-fg, var(--fg-main, #131420)) !important;
+      border-color: var(--border-subtle, #C8C5BD) !important;
+      white-space: pre-wrap !important;
+      overflow-wrap: anywhere !important;
+      overflow: visible !important;
+    }
 
-  /* Mode: main-only hides all detour slides */
-  #deck[data-print-mode="main-only"] .slide.slide-detour,
-  #deck[data-print-mode="main-only"] [data-z]:not([data-z="0"]) {
-    display: none !important;
-    visibility: hidden !important;
-    page-break-after: avoid !important;
-    break-after: avoid !important;
-  }
+    .slide .math-formula {
+      color: var(--fg-main, #131420) !important;
+      background: var(--surface-card, transparent) !important;
+    }
 
-  /* Mode: interleaved shows both main and detour slides in DOM order */
-  #deck[data-print-mode="interleaved"] .slide.slide-detour {
-    display: flex !important;
-    visibility: visible !important;
-    border-left: 4px solid var(--accent-detour, #9B4922) !important;
-  }
+    .slide .card {
+      background: var(--surface-card, #F6F4F1) !important;
+      color: var(--fg-main, #131420) !important;
+      border: 1px solid var(--border-subtle, #C8C5BD) !important;
+      box-shadow: none !important;
+    }
 
-  /* Mode: appendix keeps normal block flow and relies on beforeprint/afterprint DOM grouping */
-  #deck[data-print-mode="appendix"],
-  #deck[data-print-mode="appendix"] .deck-section,
-  #deck[data-print-mode="appendix"] .deck-page,
-  #deck[data-print-mode="appendix"] .paraslides-print-appendix {
-    display: block !important;
-    visibility: visible !important;
-  }
+    /* Mode: main / main-only hides all detour slides */
+    #deck[data-print-mode="main"] .slide.slide-detour,
+    #deck[data-print-mode="main"] [data-z]:not([data-z="0"]),
+    #deck[data-print-mode="main-only"] .slide.slide-detour,
+    #deck[data-print-mode="main-only"] [data-z]:not([data-z="0"]) {
+      display: none !important;
+      visibility: hidden !important;
+      page-break-after: avoid !important;
+      break-after: avoid !important;
+    }
 
-  #deck[data-print-mode="appendix"] .slide.slide-detour {
-    display: flex !important;
-    visibility: visible !important;
-    border-left: 4px solid var(--accent-detour, #9B4922) !important;
-  }
+    /* Mode: interleaved shows both main and detour slides in DOM order */
+    #deck[data-print-mode="interleaved"] .slide.slide-detour {
+      display: flex !important;
+      visibility: visible !important;
+      border-left: 4px solid var(--accent-detour, #984A16) !important;
+    }
 
-  /* Detour indicator badge on print */
-  .slide.slide-detour::before {
-    content: "[Detour Slide]";
-    position: absolute;
-    top: 2rem;
-    right: 2rem;
-    font-family: monospace;
-    font-size: 0.8rem;
-    color: var(--accent-detour, #9B4922);
-    border: 1px solid var(--accent-detour, #9B4922);
-    padding: 0.2rem 0.5rem;
-    border-radius: 4px;
-  }
+    /* Mode: appendix keeps normal block flow and relies on beforeprint/afterprint DOM grouping */
+    #deck[data-print-mode="appendix"],
+    #deck[data-print-mode="appendix"] .deck-section,
+    #deck[data-print-mode="appendix"] .deck-page,
+    #deck[data-print-mode="appendix"] .paraslides-print-appendix {
+      display: block !important;
+      visibility: visible !important;
+    }
 
-  /* Hide ALL interactive paraslides UI chrome, overlays, and presenter tools during print */
-  [data-paraslides-ui="true"],
-  #hud,
-  .paraslides-hud,
-  #paraslides-map,
-  .paraslides-map-overlay,
-  #paraslides-menu,
-  .paraslides-menu-overlay,
-  #presenter-orb,
-  .paraslides-presenter-orb,
-  #laser-spotlight,
-  .paraslides-laser-spotlight,
-  #telestrator-canvas,
-  .paraslides-telestrator-canvas,
-  #telestrator-pointer,
-  .paraslides-telestrator-pointer,
-  .paraslides-extension-advisory,
-  .paraslides-dock,
-  .slide.slide-main.has-detour::after {
-    display: none !important;
-    visibility: hidden !important;
+    #deck[data-print-mode="appendix"] .slide.slide-detour {
+      display: flex !important;
+      visibility: visible !important;
+      border-left: 4px solid var(--accent-detour, #984A16) !important;
+    }
+
+    #deck[data-print-mode="appendix"] .slide.slide-detour[data-appendix-section] .section-kicker {
+      display: none !important;
+    }
+
+    #deck[data-print-mode="appendix"] .slide.slide-detour[data-appendix-section] .slide-content::before {
+      content: attr(data-appendix-section);
+      display: block;
+      font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.65rem;
+      color: var(--accent-detour, #984A16);
+    }
+
+    /* Hide ALL interactive paraslides UI chrome, overlays, and presenter tools during print */
+    [data-paraslides-ui="true"],
+    #hud,
+    .paraslides-hud,
+    #paraslides-map,
+    .paraslides-map-overlay,
+    #paraslides-menu,
+    .paraslides-menu-overlay,
+    #presenter-orb,
+    .paraslides-presenter-orb,
+    #laser-spotlight,
+    .paraslides-laser-spotlight,
+    #telestrator-canvas,
+    .paraslides-telestrator-canvas,
+    #telestrator-pointer,
+    .paraslides-telestrator-pointer,
+    .paraslides-extension-advisory,
+    .paraslides-dock,
+    .slide.slide-main.has-detour::after,
+    .title-start,
+    .slide-hint {
+      display: none !important;
+      visibility: hidden !important;
+    }
   }
 }
 `.trim();
@@ -397,6 +452,9 @@ export function attachPrintAdapter(
   let currentMode = PRINT_MODES.includes(normalizedInitial)
     ? normalizedInitial
     : PRINT_MODE_INTERLEAVED;
+  let currentTheme = PRINT_THEMES.includes(options.printTheme)
+    ? options.printTheme
+    : PRINT_THEME_MATCH;
 
   let appendixContainer = null;
   let movedDetours = [];
@@ -410,6 +468,9 @@ export function attachPrintAdapter(
       for (let i = movedDetours.length - 1; i >= 0; i--) {
         const { node, parent, nextSibling } = movedDetours[i];
         node.removeAttribute?.('data-appendix-slide');
+        node.removeAttribute?.('data-appendix-section');
+        const contentEl = node.querySelector?.('.slide-content');
+        contentEl?.removeAttribute?.('data-appendix-section');
         if (parent) {
           if (typeof parent.insertBefore === 'function' && nextSibling && nextSibling.parentNode === parent) {
             parent.insertBefore(node, nextSibling);
@@ -444,6 +505,20 @@ export function attachPrintAdapter(
     appendixContainer.classList?.add('deck-section', 'paraslides-print-appendix');
     appendixContainer.setAttribute?.('data-print-appendix', 'true');
 
+    const sectionLetters = new Map();
+    let letterIndex = 0;
+
+    function resolveSectionTitle(slide) {
+      let cur = slide.parentNode || slide.parentElement || null;
+      while (cur && cur !== root) {
+        if (cur.classList?.contains?.('deck-section')) {
+          return cur.getAttribute?.('data-section-title') || '';
+        }
+        cur = cur.parentNode || cur.parentElement || null;
+      }
+      return '';
+    }
+
     for (const slide of detours) {
       const parent = slide.parentNode || slide.parentElement || null;
       let nextSibling = slide.nextSibling || null;
@@ -453,8 +528,20 @@ export function attachPrintAdapter(
           nextSibling = parent.children[idx + 1];
         }
       }
+      const sectionTitle = resolveSectionTitle(slide);
+      const sectionKey = sectionTitle || '__default__';
+      if (!sectionLetters.has(sectionKey)) {
+        const letter = String.fromCharCode(65 + (letterIndex % 26));
+        letterIndex += 1;
+        sectionLetters.set(sectionKey, sectionTitle ? `Appendix ${letter} · ${sectionTitle}` : `Appendix ${letter}`);
+      }
+      const appendixLabel = sectionLetters.get(sectionKey);
+
       movedDetours.push({ node: slide, parent, nextSibling });
       slide.setAttribute?.('data-appendix-slide', 'true');
+      slide.setAttribute?.('data-appendix-section', appendixLabel);
+      const contentEl = slide.querySelector?.('.slide-content');
+      contentEl?.setAttribute?.('data-appendix-section', appendixLabel);
       appendixContainer.appendChild(slide);
     }
 
@@ -484,8 +571,27 @@ export function attachPrintAdapter(
     return currentMode;
   }
 
-  // Initialize attribute
+  /**
+   * Sets the print color theme ('theme' preserves the active presentation theme; 'light' forces light paper).
+   *
+   * @param {'theme'|'light'} printTheme
+   */
+  function setPrintTheme(printTheme) {
+    if (!PRINT_THEMES.includes(printTheme)) {
+      throw new TypeError(`Unknown print theme: "${printTheme}". Valid themes: ${PRINT_THEMES.join(', ')}`);
+    }
+    currentTheme = printTheme;
+    root.setAttribute?.('data-print-theme', currentTheme);
+    doc?.documentElement?.setAttribute?.('data-print-theme', currentTheme);
+  }
+
+  function getPrintTheme() {
+    return currentTheme;
+  }
+
+  // Initialize attributes
   setPrintMode(currentMode);
+  setPrintTheme(currentTheme);
 
   function handleBeforePrint() {
     root.setAttribute?.('data-is-printing', 'true');
@@ -529,12 +635,16 @@ export function attachPrintAdapter(
       windowTarget.removeEventListener('afterprint', handleAfterPrint);
     }
     root.removeAttribute?.('data-print-mode');
+    root.removeAttribute?.('data-print-theme');
+    doc?.documentElement?.removeAttribute?.('data-print-theme');
     root.removeAttribute?.('data-is-printing');
   }
 
   return {
     setPrintMode,
     getPrintMode,
+    setPrintTheme,
+    getPrintTheme,
     print,
     destroy
   };

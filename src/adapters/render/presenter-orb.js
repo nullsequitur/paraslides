@@ -30,12 +30,12 @@ export const ORB_BASE_STYLES = `
   .paraslides-presenter-orb {
     --orb-size: 11px;
     --orb-glow-spread: 8px;
-    --orb-color-normal: var(--orb-color-main, var(--accent-main, #A68CD6));
+    --orb-color-normal: var(--orb-color-main, var(--accent-main, #A98AE1));
     --orb-base-opacity: 0.9;
     position: fixed;
     bottom: calc(var(--dock-bottom, 1.75rem) + 11.5px);
     right: var(--dock-right, 2rem);
-    z-index: var(--z-dock, 1000);
+    z-index: var(--z-dock, 1800);
     width: var(--orb-size);
     height: var(--orb-size);
     border-radius: 50%;
@@ -84,40 +84,55 @@ export const ORB_BASE_STYLES = `
     transform: scale(0.4) !important;
   }
 
+  .paraslides-dock #presenter-orb.is-hidden,
+  .paraslides-dock .paraslides-presenter-orb.is-hidden,
+  .paraslides-dock #presenter-orb[data-hidden="true"],
+  .paraslides-dock .paraslides-presenter-orb[data-hidden="true"] {
+    display: none !important;
+  }
+
   /* Status variants */
   #presenter-orb[data-status="normal"],
   .paraslides-presenter-orb[data-status="normal"] {
     --orb-current-color: var(--orb-color-normal);
     --orb-base-opacity: 0.7;
+    cursor: default;
   }
 
   #presenter-orb[data-status="detour-available"],
   .paraslides-presenter-orb[data-status="detour-available"] {
-    --orb-current-color: var(--orb-color-detour, var(--accent-detour, #EB9772));
+    --orb-current-color: var(--orb-color-detour, var(--accent-detour, #DB885A));
     --orb-base-opacity: 0.9;
   }
 
   #presenter-orb[data-status="in-detour"],
   .paraslides-presenter-orb[data-status="in-detour"] {
-    --orb-current-color: var(--orb-color-detour, var(--accent-detour, #EB9772));
+    --orb-current-color: var(--orb-color-detour, var(--accent-detour, #DB885A));
     --orb-base-opacity: 0.95;
   }
 
   #presenter-orb[data-status="section-end"],
   .paraslides-presenter-orb[data-status="section-end"] {
-    --orb-current-color: var(--orb-color-section-end, var(--albedo-rose, #D695DC));
+    --orb-current-color: var(--orb-color-section-end, var(--albedo-rose, #C683C7));
     --orb-base-opacity: 0.88;
+    cursor: default;
   }
 
   /* Dual-ring indicator when both detour is available and slide is at end of section */
   #presenter-orb[data-status="detour-and-section-end"],
   .paraslides-presenter-orb[data-status="detour-and-section-end"] {
-    --orb-current-color: var(--orb-color-detour, var(--accent-detour, #EB9772));
+    --orb-current-color: var(--orb-color-detour, var(--accent-detour, #DB885A));
     --orb-base-opacity: 0.92;
-    box-shadow: 0 0 7px var(--orb-color-detour, var(--accent-detour, #EB9772)),
-                0 0 14px var(--orb-color-section-end, var(--albedo-rose, #D695DC));
-    outline: 1.5px solid var(--orb-color-section-end, var(--albedo-rose, #D695DC));
+    box-shadow: 0 0 7px var(--orb-color-detour, var(--accent-detour, #DB885A)),
+                0 0 14px var(--orb-color-section-end, var(--albedo-rose, #C683C7));
+    outline: 1.5px solid var(--orb-color-section-end, var(--albedo-rose, #C683C7));
     outline-offset: 2px;
+  }
+
+  #presenter-orb[data-status="detour-and-section-end"]:focus-visible,
+  .paraslides-presenter-orb[data-status="detour-and-section-end"]:focus-visible {
+    outline: 2px solid var(--orb-current-color, var(--orb-color-detour, #DB885A));
+    outline-offset: 4px;
   }
 
   /* Gentle breathing pulse animating transform & opacity ONLY (preserves dual-ring box-shadow) */
@@ -223,13 +238,33 @@ export function attachPresenterOrb(dispatcher, container, options = {}) {
 
   if (orbEl && typeof orbEl.setAttribute === 'function') {
     orbEl.setAttribute('role', 'button');
-    orbEl.setAttribute('tabindex', '0');
+    orbEl.setAttribute('tabindex', '-1');
+    orbEl.setAttribute('aria-disabled', 'true');
     orbEl.setAttribute('aria-label', 'Presenter Status Beacon');
     orbEl.setAttribute('data-paraslides-ui', 'true');
   }
 
   let isOrbVisible = true;
   let currentStatus = 'normal';
+
+  function isInteractiveStatus(status) {
+    return status === 'detour-available' || status === 'in-detour' || status === 'detour-and-section-end';
+  }
+
+  function syncInteractivity() {
+    if (!orbEl) return;
+    const interactive = isOrbVisible && isInteractiveStatus(currentStatus);
+    if (interactive) {
+      orbEl.setAttribute?.('tabindex', '0');
+      orbEl.setAttribute?.('aria-disabled', 'false');
+    } else {
+      if (doc && doc.activeElement === orbEl && typeof orbEl.blur === 'function') {
+        orbEl.blur();
+      }
+      orbEl.setAttribute?.('tabindex', '-1');
+      orbEl.setAttribute?.('aria-disabled', 'true');
+    }
+  }
 
   function setStatus(status) {
     currentStatus = status;
@@ -242,6 +277,7 @@ export function attachPresenterOrb(dispatcher, container, options = {}) {
       else if (status === 'detour-and-section-end') title = 'Detour available [i] · End of section';
       orbEl.setAttribute?.('title', title);
     }
+    syncInteractivity();
     if (typeof options.onStatusChange === 'function') {
       options.onStatusChange(status);
     }
@@ -270,16 +306,12 @@ export function attachPresenterOrb(dispatcher, container, options = {}) {
         orbEl.classList?.remove('is-hidden');
         orbEl.removeAttribute?.('data-hidden');
         orbEl.removeAttribute?.('aria-hidden');
-        orbEl.setAttribute?.('tabindex', '0');
       } else {
-        if (doc && doc.activeElement === orbEl && typeof orbEl.blur === 'function') {
-          orbEl.blur();
-        }
         orbEl.classList?.add('is-hidden');
         orbEl.setAttribute?.('data-hidden', 'true');
         orbEl.setAttribute?.('aria-hidden', 'true');
-        orbEl.setAttribute?.('tabindex', '-1');
       }
+      syncInteractivity();
     }
     syncHudOverlap();
     return isOrbVisible;

@@ -136,7 +136,7 @@ describe('Vim Extension Advisory Adapter (src/adapters/input/vim-extension-advis
 
     const banner = bodyEl.querySelector('.paraslides-extension-advisory');
     assert.ok(banner);
-    assert.strictEqual(banner.getAttribute('role'), 'alert');
+    assert.strictEqual(banner.getAttribute('role'), 'status');
     assert.strictEqual(banner.getAttribute('data-paraslides-ui'), 'true');
     assert.strictEqual(innerHTMLAssigned, false);
 

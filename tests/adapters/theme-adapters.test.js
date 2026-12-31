@@ -116,7 +116,7 @@ describe('DOM Theme Applier (src/adapters/theme/dom-theme-applier.js)', () => {
     assert.strictEqual(doc.documentElement.getAttribute('data-theme'), 'albedo-antumbra');
     assert.strictEqual(doc.documentElement.getAttribute('data-theme-mode'), 'light');
     assert.ok(styleEl.textContent.includes('[data-theme="albedo-antumbra"]'));
-    assert.ok(styleEl.textContent.includes('--bg-main: #F6F3EA;'));
+    assert.ok(styleEl.textContent.includes('--bg-main: #FBF8EF;'));
     assert.strictEqual(storage.getItem('paraslides:theme'), 'albedo-antumbra');
 
     applier.destroy();

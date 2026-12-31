@@ -17,48 +17,48 @@
   --albedo-overlay0: #4C4D6A;
   --albedo-overlay1: #66678A;
   --albedo-overlay2: #8284A6;
-  --albedo-subtext0: #9EA0BE;
-  --albedo-subtext1: #BDBFD7;
+  --albedo-subtext0: #9597B6;
+  --albedo-subtext1: #BBBDD5;
   --albedo-text: #EBEBF5;
 
   /* 14 Albedo Accents */
-  --albedo-amethyst: #A68CD6;
-  --albedo-violet: #A3A6F0;
-  --albedo-indigo: #88ADF0;
-  --albedo-sapphire: #68B4EB;
-  --albedo-sky: #4CBAD4;
-  --albedo-teal: #4BBEB0;
-  --albedo-sage: #70BD7D;
-  --albedo-gold: #C5AA53;
-  --albedo-amber: #DF9F5B;
-  --albedo-copper: #EB9874;
-  --albedo-coral: #EE948B;
-  --albedo-crimson: #ED92A3;
-  --albedo-maroon: #E792BE;
-  --albedo-rose: #D696DC;
+  --albedo-amethyst: #A98AE1;
+  --albedo-violet: #9CA1F4;
+  --albedo-indigo: #6A98E5;
+  --albedo-sapphire: #61B5EB;
+  --albedo-sky: #65D6EC;
+  --albedo-teal: #5EC9B7;
+  --albedo-sage: #83C385;
+  --albedo-gold: #E5BC6C;
+  --albedo-amber: #E2A25F;
+  --albedo-copper: #DB885A;
+  --albedo-coral: #F49B87;
+  --albedo-crimson: #DE7A81;
+  --albedo-maroon: #EF96BE;
+  --albedo-rose: #C683C7;
   --albedo-accent-fg: #11111A;
-  --albedo-selection: #4F486C;
+  --albedo-selection: #37304D;
 
   /* Elevation & Focus */
-  --albedo-glow: 0 0 10px rgba(166, 140, 214, 0.42);
+  --albedo-glow: 0 0 10px rgba(169, 138, 225, 0.42);
   --albedo-shadow: 0 10px 28px rgba(11, 11, 20, 0.42);
 
   /* Terminal ANSI 0-15 */
   --albedo-ansi-0: #272739;
-  --albedo-ansi-1: #ED92A3;
-  --albedo-ansi-2: #70BD7D;
-  --albedo-ansi-3: #C5AA53;
-  --albedo-ansi-4: #68B4EB;
-  --albedo-ansi-5: #A3A6F0;
-  --albedo-ansi-6: #4BBEB0;
-  --albedo-ansi-7: #BDBFD7;
-  --albedo-ansi-8: #66678A;
-  --albedo-ansi-9: #FBAAB8;
-  --albedo-ansi-10: #7AD38A;
-  --albedo-ansi-11: #DCBD58;
-  --albedo-ansi-12: #84C7FA;
-  --albedo-ansi-13: #B8BBFB;
-  --albedo-ansi-14: #50D4C4;
+  --albedo-ansi-1: #DE7A81;
+  --albedo-ansi-2: #83C385;
+  --albedo-ansi-3: #E5BC6C;
+  --albedo-ansi-4: #61B5EB;
+  --albedo-ansi-5: #A98AE1;
+  --albedo-ansi-6: #5EC9B7;
+  --albedo-ansi-7: #BBBDD5;
+  --albedo-ansi-8: #8284A6;
+  --albedo-ansi-9: #DF5C6B;
+  --albedo-ansi-10: #61B966;
+  --albedo-ansi-11: #E0A92C;
+  --albedo-ansi-12: #1DA7EE;
+  --albedo-ansi-13: #9F72E5;
+  --albedo-ansi-14: #20BDA8;
   --albedo-ansi-15: #EBEBF5;
 }
 
@@ -75,48 +75,48 @@
   --albedo-overlay0: #595A78;
   --albedo-overlay1: #717396;
   --albedo-overlay2: #8E90B0;
-  --albedo-subtext0: #A7A9C6;
-  --albedo-subtext1: #C5C7DE;
+  --albedo-subtext0: #9EA0BE;
+  --albedo-subtext1: #C1C3DB;
   --albedo-text: #EDEDF6;
 
   /* 14 Albedo Accents */
-  --albedo-amethyst: #B196E2;
-  --albedo-violet: #AFB2F8;
-  --albedo-indigo: #94B8F8;
-  --albedo-sapphire: #75BFF6;
-  --albedo-sky: #4BC6E2;
-  --albedo-teal: #4BCABB;
-  --albedo-sage: #73CA82;
-  --albedo-gold: #D3B553;
-  --albedo-amber: #EFA95E;
-  --albedo-copper: #F6A37F;
-  --albedo-coral: #F7A198;
-  --albedo-crimson: #F79FAF;
-  --albedo-maroon: #F39DC9;
-  --albedo-rose: #E59FEB;
+  --albedo-amethyst: #AF92E5;
+  --albedo-violet: #A4AAF6;
+  --albedo-indigo: #719DE6;
+  --albedo-sapphire: #6DBBEE;
+  --albedo-sky: #70DBF0;
+  --albedo-teal: #69CEBD;
+  --albedo-sage: #8BC78C;
+  --albedo-gold: #E9C276;
+  --albedo-amber: #E6A96A;
+  --albedo-copper: #DF9065;
+  --albedo-coral: #F7A492;
+  --albedo-crimson: #E08188;
+  --albedo-maroon: #F39FC4;
+  --albedo-rose: #CB8BCC;
   --albedo-accent-fg: #151520;
-  --albedo-selection: #5B557B;
+  --albedo-selection: #413B59;
 
   /* Elevation & Focus */
-  --albedo-glow: 0 0 10px rgba(177, 150, 226, 0.42);
+  --albedo-glow: 0 0 10px rgba(175, 146, 229, 0.42);
   --albedo-shadow: 0 10px 28px rgba(21, 21, 32, 0.42);
 
   /* Terminal ANSI 0-15 */
   --albedo-ansi-0: #333348;
-  --albedo-ansi-1: #F79FAF;
-  --albedo-ansi-2: #73CA82;
-  --albedo-ansi-3: #D3B553;
-  --albedo-ansi-4: #75BFF6;
-  --albedo-ansi-5: #AFB2F8;
-  --albedo-ansi-6: #4BCABB;
-  --albedo-ansi-7: #C5C7DE;
-  --albedo-ansi-8: #717396;
-  --albedo-ansi-9: #FBACBA;
-  --albedo-ansi-10: #84DE93;
-  --albedo-ansi-11: #E3C35D;
-  --albedo-ansi-12: #91CDFB;
-  --albedo-ansi-13: #BCC0FC;
-  --albedo-ansi-14: #59DFCF;
+  --albedo-ansi-1: #E08188;
+  --albedo-ansi-2: #8BC78C;
+  --albedo-ansi-3: #E9C276;
+  --albedo-ansi-4: #6DBBEE;
+  --albedo-ansi-5: #AF92E5;
+  --albedo-ansi-6: #69CEBD;
+  --albedo-ansi-7: #C1C3DB;
+  --albedo-ansi-8: #8E90B0;
+  --albedo-ansi-9: #E06471;
+  --albedo-ansi-10: #6ABD6D;
+  --albedo-ansi-11: #E4AF3C;
+  --albedo-ansi-12: #35ADF1;
+  --albedo-ansi-13: #A57BE8;
+  --albedo-ansi-14: #21C4AF;
   --albedo-ansi-15: #EDEDF6;
 }
 
@@ -124,58 +124,58 @@
   color-scheme: light;
 
   /* 12 Albedo Neutrals */
-  --albedo-bg0: #E0DBCF;
-  --albedo-bg1: #EBE7DD;
-  --albedo-base: #F6F3EA;
-  --albedo-surface0: #FCFAF4;
-  --albedo-surface1: #D4CFC2;
-  --albedo-surface2: #C1BBAE;
-  --albedo-overlay0: #A39F96;
-  --albedo-overlay1: #848280;
-  --albedo-overlay2: #64667B;
-  --albedo-subtext0: #4D5067;
+  --albedo-bg0: #E1DDD2;
+  --albedo-bg1: #EAE6DB;
+  --albedo-base: #FBF8EF;
+  --albedo-surface0: #F2EFE6;
+  --albedo-surface1: #D5D1C5;
+  --albedo-surface2: #C5C0B3;
+  --albedo-overlay0: #A7A49B;
+  --albedo-overlay1: #868583;
+  --albedo-overlay2: #696B7E;
+  --albedo-subtext0: #585B71;
   --albedo-subtext1: #32354C;
   --albedo-text: #1B1C2B;
 
   /* 14 Albedo Accents */
-  --albedo-amethyst: #69499C;
-  --albedo-violet: #5A55B2;
-  --albedo-indigo: #345EB0;
-  --albedo-sapphire: #1A6595;
-  --albedo-sky: #116A7C;
-  --albedo-teal: #126B62;
-  --albedo-sage: #226E34;
-  --albedo-gold: #735E12;
-  --albedo-amber: #895515;
-  --albedo-copper: #9B4922;
-  --albedo-coral: #A53F3A;
-  --albedo-crimson: #A33D57;
-  --albedo-maroon: #9C3F74;
-  --albedo-rose: #8B4592;
+  --albedo-amethyst: #59318F;
+  --albedo-violet: #4F4DAF;
+  --albedo-indigo: #194897;
+  --albedo-sapphire: #166E9D;
+  --albedo-sky: #0F606D;
+  --albedo-teal: #147669;
+  --albedo-sage: #1C6A24;
+  --albedo-gold: #886513;
+  --albedo-amber: #7B4B0D;
+  --albedo-copper: #9D4D19;
+  --albedo-coral: #8A2917;
+  --albedo-crimson: #A23343;
+  --albedo-maroon: #852357;
+  --albedo-rose: #8D3E90;
   --albedo-accent-fg: #FAF9F5;
-  --albedo-selection: #B1A6AB;
+  --albedo-selection: #E1D8E0;
 
   /* Elevation & Focus */
-  --albedo-glow: 0 0 10px rgba(105, 73, 156, 0.22);
-  --albedo-shadow: 0 10px 28px rgba(224, 219, 207, 0.14);
+  --albedo-glow: 0 0 10px rgba(89, 49, 143, 0.22);
+  --albedo-shadow: 0 10px 28px rgba(27, 28, 43, 0.12);
 
   /* Terminal ANSI 0-15 */
   --albedo-ansi-0: #1B1C2B;
-  --albedo-ansi-1: #A33D57;
-  --albedo-ansi-2: #226E34;
-  --albedo-ansi-3: #735E12;
-  --albedo-ansi-4: #1A6595;
-  --albedo-ansi-5: #5A55B2;
-  --albedo-ansi-6: #126B62;
-  --albedo-ansi-7: #C1BBAE;
-  --albedo-ansi-8: #848280;
-  --albedo-ansi-9: #8C2342;
-  --albedo-ansi-10: #0E5723;
-  --albedo-ansi-11: #5B4A06;
-  --albedo-ansi-12: #094F79;
-  --albedo-ansi-13: #473BA1;
-  --albedo-ansi-14: #06544D;
-  --albedo-ansi-15: #FCFAF4;
+  --albedo-ansi-1: #A23343;
+  --albedo-ansi-2: #1C6A24;
+  --albedo-ansi-3: #886513;
+  --albedo-ansi-4: #166E9D;
+  --albedo-ansi-5: #59318F;
+  --albedo-ansi-6: #147669;
+  --albedo-ansi-7: #585B71;
+  --albedo-ansi-8: #696B7E;
+  --albedo-ansi-9: #8B1C31;
+  --albedo-ansi-10: #0E5519;
+  --albedo-ansi-11: #705310;
+  --albedo-ansi-12: #115A81;
+  --albedo-ansi-13: #471A7B;
+  --albedo-ansi-14: #116055;
+  --albedo-ansi-15: #32354C;
 }
 
 [data-theme="albedo-corona"] {
@@ -183,55 +183,55 @@
 
   /* 12 Albedo Neutrals */
   --albedo-bg0: #E5E3DD;
-  --albedo-bg1: #F0EEE9;
-  --albedo-base: #FBFAF7;
-  --albedo-surface0: #F6F4F0;
-  --albedo-surface1: #D9D6CE;
-  --albedo-surface2: #C6C2BA;
-  --albedo-overlay0: #A6A49E;
-  --albedo-overlay1: #858482;
-  --albedo-overlay2: #5E6176;
-  --albedo-subtext0: #464A65;
+  --albedo-bg1: #EDECE7;
+  --albedo-base: #FEFDFA;
+  --albedo-surface0: #F6F4F1;
+  --albedo-surface1: #D9D7D0;
+  --albedo-surface2: #C8C5BD;
+  --albedo-overlay0: #A9A7A1;
+  --albedo-overlay1: #888785;
+  --albedo-overlay2: #6C6F84;
+  --albedo-subtext0: #54576D;
   --albedo-subtext1: #2C2F45;
   --albedo-text: #131420;
 
   /* 14 Albedo Accents */
-  --albedo-amethyst: #6B499F;
-  --albedo-violet: #534EAB;
-  --albedo-indigo: #2D57A9;
-  --albedo-sapphire: #145E8C;
-  --albedo-sky: #0D6273;
-  --albedo-teal: #0D655C;
-  --albedo-sage: #1B672F;
-  --albedo-gold: #6C580E;
-  --albedo-amber: #804F11;
-  --albedo-copper: #92431C;
-  --albedo-coral: #9E3733;
-  --albedo-crimson: #9B3650;
-  --albedo-maroon: #94386D;
-  --albedo-rose: #843E8B;
+  --albedo-amethyst: #562E8B;
+  --albedo-violet: #4C4AAB;
+  --albedo-indigo: #154592;
+  --albedo-sapphire: #156A98;
+  --albedo-sky: #0D5C69;
+  --albedo-teal: #137568;
+  --albedo-sage: #196723;
+  --albedo-gold: #8C6815;
+  --albedo-amber: #77480C;
+  --albedo-copper: #984A16;
+  --albedo-coral: #852614;
+  --albedo-crimson: #9E3040;
+  --albedo-maroon: #802054;
+  --albedo-rose: #893B8C;
   --albedo-accent-fg: #FFFFFF;
-  --albedo-selection: #B6ACB5;
+  --albedo-selection: #E3DCE8;
 
   /* Elevation & Focus */
-  --albedo-glow: 0 0 10px rgba(107, 73, 159, 0.22);
-  --albedo-shadow: 0 10px 28px rgba(229, 227, 221, 0.14);
+  --albedo-glow: 0 0 10px rgba(86, 46, 139, 0.22);
+  --albedo-shadow: 0 10px 28px rgba(19, 20, 32, 0.12);
 
   /* Terminal ANSI 0-15 */
   --albedo-ansi-0: #131420;
-  --albedo-ansi-1: #9B3650;
-  --albedo-ansi-2: #1B672F;
-  --albedo-ansi-3: #6C580E;
-  --albedo-ansi-4: #145E8C;
-  --albedo-ansi-5: #534EAB;
-  --albedo-ansi-6: #0D655C;
-  --albedo-ansi-7: #C6C2BA;
-  --albedo-ansi-8: #858482;
-  --albedo-ansi-9: #831D3C;
-  --albedo-ansi-10: #0A5020;
-  --albedo-ansi-11: #544405;
-  --albedo-ansi-12: #07496F;
-  --albedo-ansi-13: #403599;
-  --albedo-ansi-14: #054E47;
-  --albedo-ansi-15: #F6F4F0;
+  --albedo-ansi-1: #9E3040;
+  --albedo-ansi-2: #196723;
+  --albedo-ansi-3: #8C6815;
+  --albedo-ansi-4: #156A98;
+  --albedo-ansi-5: #562E8B;
+  --albedo-ansi-6: #137568;
+  --albedo-ansi-7: #54576D;
+  --albedo-ansi-8: #6C6F84;
+  --albedo-ansi-9: #87192F;
+  --albedo-ansi-10: #0C5218;
+  --albedo-ansi-11: #745611;
+  --albedo-ansi-12: #0F567C;
+  --albedo-ansi-13: #441777;
+  --albedo-ansi-14: #115F54;
+  --albedo-ansi-15: #2C2F45;
 }

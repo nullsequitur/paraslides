@@ -303,6 +303,13 @@
     background-color: var(--surface-hover);
   }
 
+  .paraslides-extension-advisory .advisory-close:focus-visible {
+    color: var(--hud-fg);
+    background-color: var(--surface-hover);
+    outline: 2px solid var(--accent-main);
+    outline-offset: 2px;
+  }
+
   /* Reduced Motion Accessibility */
   @media (prefers-reduced-motion: reduce) {
     #deck,
@@ -312,6 +319,7 @@
     #laser-spotlight,
     #telestrator-pointer {
       transition-duration: 0.01ms !important;
+      transition-delay: 0s !important;
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
     }

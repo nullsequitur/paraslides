@@ -57,7 +57,9 @@ describe('Print-to-PDF Adapter (src/adapters/render/print.js)', () => {
     });
 
     it('exports PRINT_BASE_STYLES suppressing all UI overlays with light-paper contrast and appendix rules', () => {
+      assert.ok(PRINT_BASE_STYLES.includes('@layer paraslides-base'));
       assert.ok(PRINT_BASE_STYLES.includes('@media print'));
+      assert.ok(PRINT_BASE_STYLES.includes('data-print-theme="light"'));
       assert.ok(PRINT_BASE_STYLES.includes('page-break-after: always'));
       assert.ok(PRINT_BASE_STYLES.includes('break-after: page'));
       assert.ok(PRINT_BASE_STYLES.includes('#deck[data-print-mode="main-only"]'));
@@ -75,7 +77,7 @@ describe('Print-to-PDF Adapter (src/adapters/render/print.js)', () => {
       assert.ok(PRINT_BASE_STYLES.includes('.slide pre'));
       assert.ok(PRINT_BASE_STYLES.includes('.slide .math-formula'));
       assert.ok(PRINT_BASE_STYLES.includes('.slide .card'));
-      assert.ok(PRINT_BASE_STYLES.includes('var(--accent-detour, #9B4922)'));
+      assert.ok(PRINT_BASE_STYLES.includes('var(--accent-detour, #984A16)'));
     });
 
     it('injectPrintStyles appends stylesheet to document head', () => {
@@ -125,6 +127,13 @@ describe('Print-to-PDF Adapter (src/adapters/render/print.js)', () => {
       adapter.setPrintMode('appendix');
       assert.equal(adapter.getPrintMode(), 'appendix');
       assert.equal(root.getAttribute('data-print-mode'), 'appendix');
+
+      assert.equal(adapter.getPrintTheme(), 'theme');
+      assert.equal(root.getAttribute('data-print-theme'), 'theme');
+      adapter.setPrintTheme('light');
+      assert.equal(adapter.getPrintTheme(), 'light');
+      assert.equal(root.getAttribute('data-print-theme'), 'light');
+      assert.throws(() => adapter.setPrintTheme('invalid'), TypeError);
 
       adapter.destroy();
     });
@@ -183,6 +192,7 @@ describe('Print-to-PDF Adapter (src/adapters/render/print.js)', () => {
       assert.ok(appendix);
       assert.equal(appendix.children.length, 2);
       assert.equal(originalDetours[0].getAttribute('data-appendix-slide'), 'true');
+      assert.ok(originalDetours[0].getAttribute('data-appendix-section')?.startsWith('Appendix A'));
       assert.equal(originalDetours[0].parentNode, appendix);
       assert.equal(deck.children[deck.children.length - 1], appendix);
 
@@ -192,6 +202,7 @@ describe('Print-to-PDF Adapter (src/adapters/render/print.js)', () => {
       assert.equal(originalDetours[0].parentNode, originalParent);
       assert.equal(originalDetours[1].parentNode, originalParent);
       assert.equal(originalDetours[0].getAttribute('data-appendix-slide'), null);
+      assert.equal(originalDetours[0].getAttribute('data-appendix-section'), null);
 
       // Verify multi-detour sibling order is preserved even with a trailing sibling node
       const trailing = createMockElement('div', { className: 'trailing-marker' });

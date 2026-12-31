@@ -541,6 +541,13 @@ export function attachTelestrator(dispatcher, container = null, options = {}) {
       } else {
         canvas.classList?.remove?.('is-active');
         canvas.removeAttribute?.('data-active');
+        if (activePointerId !== null && canvas && typeof canvas.releasePointerCapture === 'function') {
+          try {
+            canvas.releasePointerCapture(activePointerId);
+          } catch {
+            // Ignore if not captured
+          }
+        }
         isDrawing = false;
         activePointerId = null;
         if (currentStroke) {

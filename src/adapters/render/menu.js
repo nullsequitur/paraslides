@@ -3,12 +3,13 @@
  * @description Unified Modular Command & Settings Menu Adapter for paraslides.
  *
  * Provides an accessible, theme-aware modal command/settings menu (`#paraslides-menu`)
- * with a pluggable panel registry and two built-in panels:
+ * with a pluggable panel registry and three built-in panels:
  * - **Themes Panel (`themes`)**: Visual Albedo/Custom/Remote theme selector with Auto (System)
  *   mode, 4-dot palette swatches, light/dark & source badges, Reset to Default, and optional
  *   inline remote GitHub/HTTPS theme loader.
  * - **Actions & Navigation Panel (`actions`)**: Quick command triggers (Map, Fullscreen, HUD,
- *   Orb, Laser, Telestrator, Clear) and Print Mode selector (`main`, `interleaved`, `appendix`).
+ *   Orb, Laser, Telestrator, Clear) and Print Mode / Print Theme controls.
+ * - **Help Panel (`help`, `?`)**: Categorized keyboard shortcut cheat sheet and live deck options.
  *
  * Coordinates exclusively with other overlays (e.g. Overview Map) via the UI Coordinator Port,
  * uses zero hardcoded colors, and wraps all injected styles inside `@layer paraslides-base`.
@@ -437,11 +438,39 @@ export const MENU_BASE_STYLES = `
     gap: 0.65rem;
   }
 
+  .paraslides-print-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+  }
+
   .paraslides-print-modes {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     flex-wrap: wrap;
+  }
+
+  .paraslides-print-trigger-btn {
+    appearance: none;
+    padding: 0.48rem 0.95rem;
+    border-radius: 8px;
+    border: 1px solid var(--accent-main);
+    background-color: var(--accent-main);
+    color: var(--accent-fg, var(--bg-main));
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .paraslides-menu-empty {
+    margin: 0;
+    padding: 1.25rem 0;
+    text-align: center;
+    color: var(--fg-muted);
   }
 
   .paraslides-print-mode-btn {
@@ -1484,6 +1513,7 @@ export function attachMenu(dispatcher, options = {}) {
 
   const tabsEl = makeElement(doc, 'div', 'paraslides-menu-tabs');
   tabsEl.setAttribute?.('role', 'tablist');
+  tabsEl.setAttribute?.('aria-label', 'Menu panels');
   headerEl.appendChild(tabsEl);
 
   const closeBtnEl = makeElement(doc, 'button', 'paraslides-menu-close-btn');
@@ -1493,6 +1523,7 @@ export function attachMenu(dispatcher, options = {}) {
   headerEl.appendChild(closeBtnEl);
 
   const bodyEl = makeElement(doc, 'div', 'paraslides-menu-body');
+  bodyEl.id = 'paraslides-menu-tabpanel';
   bodyEl.setAttribute?.('role', 'tabpanel');
 
   const footerEl = makeElement(doc, 'div', 'paraslides-menu-footer');
@@ -1526,7 +1557,10 @@ export function attachMenu(dispatcher, options = {}) {
       allowRemoteThemes,
       remoteState,
       setActivePanel: (id) => {
-        if (panels.has(id)) setActivePanel(id);
+        if (panels.has(id)) {
+          setActivePanel(id);
+          tabsEl.querySelector?.('.paraslides-menu-tab.is-active')?.focus?.();
+        }
       },
       close: () => close(),
       rerender: () => renderActivePanel({ preserveFocus: true })
@@ -1563,6 +1597,8 @@ export function attachMenu(dispatcher, options = {}) {
     if (active.classList?.contains?.('paraslides-theme-remote-input')) return { selector: '.paraslides-theme-remote-input' };
     if (active.classList?.contains?.('paraslides-theme-remote-btn')) return { selector: '.paraslides-theme-remote-btn' };
     if (active.classList?.contains?.('paraslides-print-trigger-btn')) return { selector: '.paraslides-print-trigger-btn' };
+    const jumpPanel = active.getAttribute?.('data-jump-panel');
+    if (jumpPanel) return { selector: `[data-jump-panel="${jumpPanel}"]` };
     return null;
   }
 
@@ -1588,8 +1624,10 @@ export function attachMenu(dispatcher, options = {}) {
     for (const panel of sorted) {
       const isActive = panel.id === activePanelId;
       const tabBtn = makeElement(doc, 'button', 'paraslides-menu-tab');
+      tabBtn.id = `paraslides-menu-tab-${panel.id}`;
       tabBtn.setAttribute?.('type', 'button');
       tabBtn.setAttribute?.('role', 'tab');
+      tabBtn.setAttribute?.('aria-controls', 'paraslides-menu-tabpanel');
       tabBtn.setAttribute?.('data-panel-id', panel.id);
       tabBtn.setAttribute?.('aria-selected', String(isActive));
       tabBtn.setAttribute?.('tabindex', isActive ? '0' : '-1');
@@ -1617,6 +1655,7 @@ export function attachMenu(dispatcher, options = {}) {
     if (!activePanelId) return;
     const panel = panels.get(activePanelId);
     bodyEl.setAttribute?.('data-active-panel', activePanelId);
+    bodyEl.setAttribute?.('aria-labelledby', `paraslides-menu-tab-${activePanelId}`);
     if (panel && typeof panel.render === 'function') {
       panel.render(bodyEl, createPanelContext());
     }
@@ -1876,25 +1915,73 @@ export function attachMenu(dispatcher, options = {}) {
     if (focusInBody) {
       const items = getPanelFocusables();
       const idx = items.indexOf(activeEl);
-      if (event.key === 'ArrowRight' || event.key === 'l' || event.key === 'ArrowDown' || event.key === 'j') {
+
+      // Find nearest vertical neighbor using actual rendered coordinates when available
+      const findVerticalNeighbor = (direction) => {
+        if (idx === -1 || items.length === 0) return -1;
+        const curRect = typeof items[idx].getBoundingClientRect === 'function'
+          ? items[idx].getBoundingClientRect()
+          : null;
+        if (!curRect || (curRect.width === 0 && curRect.height === 0)) {
+          return direction > 0
+            ? Math.min(items.length - 1, idx + 1)
+            : (idx === 0 ? -1 : idx - 1);
+        }
+        const curCx = curRect.left + curRect.width / 2;
+        const curCy = curRect.top + curRect.height / 2;
+        let bestIdx = -1;
+        let bestScore = Infinity;
+        for (let i = 0; i < items.length; i++) {
+          if (i === idx || typeof items[i].getBoundingClientRect !== 'function') continue;
+          const r = items[i].getBoundingClientRect();
+          const cy = r.top + r.height / 2;
+          const dy = direction > 0 ? cy - curCy : curCy - cy;
+          if (dy <= 8) continue;
+          const dx = Math.abs((r.left + r.width / 2) - curCx);
+          const score = dy * 2 + dx;
+          if (score < bestScore) {
+            bestScore = score;
+            bestIdx = i;
+          }
+        }
+        return bestIdx;
+      };
+
+      if (event.key === 'ArrowRight' || event.key === 'l') {
         if (items.length > 0) {
           event.preventDefault?.();
           event.stopImmediatePropagation?.();
-          const step = (event.key === 'ArrowDown' || event.key === 'j') ? 2 : 1;
-          const nextIdx = idx === -1 ? 0 : Math.min(items.length - 1, idx + step);
+          const nextIdx = idx === -1 ? 0 : Math.min(items.length - 1, idx + 1);
           items[nextIdx]?.focus?.();
         }
         return;
       }
-      if (event.key === 'ArrowLeft' || event.key === 'h' || event.key === 'ArrowUp' || event.key === 'k') {
+      if (event.key === 'ArrowDown' || event.key === 'j') {
         if (items.length > 0) {
           event.preventDefault?.();
           event.stopImmediatePropagation?.();
-          if ((event.key === 'ArrowUp' || event.key === 'k') && idx <= 0) {
+          const nextIdx = findVerticalNeighbor(1);
+          if (nextIdx !== -1) items[nextIdx]?.focus?.();
+        }
+        return;
+      }
+      if (event.key === 'ArrowLeft' || event.key === 'h') {
+        if (items.length > 0) {
+          event.preventDefault?.();
+          event.stopImmediatePropagation?.();
+          const prevIdx = idx === -1 ? 0 : Math.max(0, idx - 1);
+          items[prevIdx]?.focus?.();
+        }
+        return;
+      }
+      if (event.key === 'ArrowUp' || event.key === 'k') {
+        if (items.length > 0) {
+          event.preventDefault?.();
+          event.stopImmediatePropagation?.();
+          const prevIdx = findVerticalNeighbor(-1);
+          if (prevIdx === -1) {
             tabsEl.querySelector?.('.paraslides-menu-tab.is-active')?.focus?.();
           } else {
-            const step = (event.key === 'ArrowUp' || event.key === 'k') ? 2 : 1;
-            const prevIdx = idx === -1 ? 0 : Math.max(0, idx - step);
             items[prevIdx]?.focus?.();
           }
         }
@@ -1920,18 +2007,23 @@ export function attachMenu(dispatcher, options = {}) {
       return;
     }
 
-    // DOM-order Tab / Shift+Tab focus trap inside modal dialog
+    // DOM-order Tab / Shift+Tab focus trap inside modal dialog (catches stray body focus too)
     if (event.key === 'Tab') {
       const focusables = getDialogFocusables();
-      if (focusables.length > 0 && doc && doc.activeElement) {
+      if (focusables.length > 0) {
+        const currentEl = doc && doc.activeElement;
+        const idx = focusables.indexOf(currentEl);
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
-        if (event.shiftKey && doc.activeElement === first) {
+        if (idx === -1) {
           event.preventDefault?.();
-          last.focus?.();
-        } else if (!event.shiftKey && doc.activeElement === last) {
+          (event.shiftKey ? last : first)?.focus?.();
+        } else if (event.shiftKey && currentEl === first) {
           event.preventDefault?.();
-          first.focus?.();
+          last?.focus?.();
+        } else if (!event.shiftKey && currentEl === last) {
+          event.preventDefault?.();
+          first?.focus?.();
         }
       }
     }

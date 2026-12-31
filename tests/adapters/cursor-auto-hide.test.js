@@ -109,11 +109,11 @@ describe('Cursor Auto-Hide Adapter (src/adapters/render/cursor-auto-hide.js)', (
       delayMs: 25
     });
 
-    // Single pointer movement listener (pointermove only, no duplicate mousemove) + pointerdown + keydown
+    // Pointer-only activity listeners (keydown does not wake hidden cursor during slide navigation)
     assert.strictEqual(listeners.get('pointermove')?.size, 1);
     assert.strictEqual(listeners.get('mousemove'), undefined);
     assert.strictEqual(listeners.get('pointerdown')?.size, 1);
-    assert.strictEqual(listeners.get('keydown')?.size, 1);
+    assert.strictEqual(listeners.get('keydown'), undefined);
     assert.strictEqual(listeners.get('mozfullscreenchange')?.size, 1);
     assert.strictEqual(listeners.get('MSFullscreenChange')?.size, 1);
 

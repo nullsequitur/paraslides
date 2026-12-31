@@ -15,7 +15,7 @@
    * Title Slide (Page 0.0)
    * ------------------------------------------------------------------------ */
   .slide.slide-title .slide-content {
-    max-width: 720px;
+    max-width: 780px;
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
@@ -49,7 +49,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 0;
+    gap: 0.45rem 0.7rem;
     margin-top: 0.4rem;
     padding-top: 1.15rem;
     border-top: 1px solid var(--border-subtle);
@@ -58,28 +58,33 @@
     color: var(--fg-muted);
   }
 
-  .title-meta > * + *::before {
-    content: "·";
-    margin: 0 0.85rem;
+  .title-meta-sep {
     color: var(--fg-dim);
-    pointer-events: none;
     user-select: none;
+    pointer-events: none;
   }
 
-  .title-meta a {
+  .slide .title-meta a {
     color: var(--fg-muted);
     text-decoration: none;
   }
 
-  .title-meta a:hover {
+  .slide .title-meta a:hover {
     color: var(--accent-main);
     text-decoration: underline;
+  }
+
+  .slide .title-meta a:focus-visible,
+  .slide a:focus-visible {
+    outline: 2px solid var(--accent-current, var(--accent-main));
+    outline-offset: 2px;
+    border-radius: 2px;
   }
 
   .slide .title-start {
     margin: 0.5rem 0 0;
     font-size: 0.9rem;
-    color: var(--fg-dim);
+    color: var(--fg-muted);
   }
 
   /* ------------------------------------------------------------------------
@@ -162,7 +167,7 @@
   .slide .slide-hint {
     margin: 1.5rem 0 0;
     font-size: 0.9rem;
-    color: var(--fg-dim);
+    color: var(--fg-muted);
   }
 
   .slide .code-caption {
@@ -230,6 +235,7 @@
     font-size: 0.9rem;
     font-weight: 700;
     color: var(--accent-current, var(--accent-main));
+    white-space: nowrap;
   }
 
   .slide .spec-desc {
@@ -301,7 +307,7 @@
   .slide .axis-caption {
     margin: 0.6rem 0 0;
     font-size: 0.84rem;
-    color: var(--fg-dim);
+    color: var(--fg-muted);
   }
 
   /* Flat Comparison Grid (used selectively for 2-way comparisons) */
@@ -362,7 +368,8 @@
     box-shadow: 0 1px 0 var(--border-muted);
   }
 
-  [data-theme-mode="dark"] kbd {
+  :root[data-theme-mode="dark"] kbd,
+  [data-theme][data-theme-mode="dark"] kbd {
     background-color: var(--surface-hover);
     border-color: var(--border-muted);
     box-shadow: 0 1px 0 var(--border-subtle);
@@ -408,6 +415,7 @@
   }
 
   .math-formula math {
+    font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", math;
     font-size: 1.18rem;
   }
 

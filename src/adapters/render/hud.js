@@ -29,7 +29,7 @@ import {
 } from '../../ports/input.js';
 
 /**
- * Minimal sleek floating CSS styles conforming to HTML_SCHEMA.md Section 4.
+ * Base floating HUD CSS styles conforming to HTML_SCHEMA.md Section 4.
  * Uses semantic theme tokens exclusively inside `@layer paraslides-base`.
  *
  * @constant {string}
@@ -40,7 +40,7 @@ export const HUD_BASE_STYLES = `
     position: fixed;
     bottom: var(--dock-bottom, 1.5rem);
     right: var(--dock-right, 1.5rem);
-    z-index: var(--z-dock, 1000);
+    z-index: var(--z-dock, 1800);
     display: flex;
     align-items: center;
     gap: var(--dock-gap, 0.75rem);
@@ -56,7 +56,7 @@ export const HUD_BASE_STYLES = `
     position: fixed;
     bottom: var(--dock-bottom, 1.5rem);
     right: var(--dock-right, 1.5rem);
-    z-index: var(--z-dock, 1000);
+    z-index: var(--z-dock, 1800);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -96,15 +96,22 @@ export const HUD_BASE_STYLES = `
     visibility: hidden !important;
   }
 
+  .paraslides-dock #hud.is-hidden,
+  .paraslides-dock .paraslides-hud.is-hidden,
+  .paraslides-dock #hud[data-hidden="true"],
+  .paraslides-dock .paraslides-hud[data-hidden="true"] {
+    display: none !important;
+  }
+
   #hud[data-mode="MAIN"],
   .paraslides-hud[data-mode="MAIN"] {
-    --hud-current-accent: var(--hud-accent, var(--accent-main, #A68CD6));
+    --hud-current-accent: var(--hud-accent, var(--accent-main, #A98AE1));
   }
 
   #hud[data-mode="DETOUR"],
   .paraslides-hud[data-mode="DETOUR"] {
-    --hud-current-accent: var(--hud-accent-detour, var(--accent-detour, #EB9772));
-    border-color: color-mix(in srgb, var(--hud-accent-detour, var(--accent-detour, #EB9772)) 55%, transparent);
+    --hud-current-accent: var(--hud-accent-detour, var(--accent-detour, #DB885A));
+    border-color: color-mix(in srgb, var(--hud-accent-detour, var(--accent-detour, #DB885A)) 55%, transparent);
   }
 
   .hud-coordinates {
@@ -182,15 +189,15 @@ export const HUD_BASE_STYLES = `
     transition: color 0.15s ease, background-color 0.15s ease;
   }
 
-  .hud-hint.is-wrap-hint {
-    font-weight: 700;
-    color: var(--hud-accent, var(--accent-main, #A68CD6));
-  }
-
   .hud-hint.is-active {
     color: var(--hud-fg, var(--fg-main, #EBEBF5));
     background: color-mix(in srgb, var(--hud-fg, var(--fg-main, #EBEBF5)) 18%, transparent);
     font-weight: 600;
+  }
+
+  .hud-hint.is-wrap-hint {
+    font-weight: 700;
+    color: var(--hud-accent, var(--accent-main, #A98AE1));
   }
 
   .hud-hint.is-disabled {
@@ -706,6 +713,10 @@ export function attachHudRenderer(dispatcher, hudElement, options = {}) {
         detourCueEl.setAttribute?.('tabindex', '0');
         detourCueEl.setAttribute?.('title', `Detour (${detourCount} slide${detourCount === 1 ? '' : 's'}) i`);
       } else {
+        const ownerDoc = container.ownerDocument || (typeof document !== 'undefined' ? document : null);
+        if (ownerDoc && ownerDoc.activeElement === detourCueEl && typeof detourCueEl.blur === 'function') {
+          detourCueEl.blur();
+        }
         detourCueEl.classList?.remove('is-active');
         detourCueEl.classList?.add('is-disabled');
         detourCueEl.setAttribute?.('data-enabled', 'false');

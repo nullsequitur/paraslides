@@ -31,12 +31,15 @@
             </p>
             <div class="title-meta">
               <span>Interactive Manual</span>
+              <span class="title-meta-sep" aria-hidden="true">&middot;</span>
               <span>v0.5</span>
+              <span class="title-meta-sep" aria-hidden="true">&middot;</span>
               <span>HTML &middot; CSS &middot; ES modules</span>
-              <span><a href="https://github.com/nullsequitur/paraslides">github.com/nullsequitur/paraslides</a></span>
+              <span class="title-meta-sep" aria-hidden="true">&middot;</span>
+              <a href="https://github.com/nullsequitur/paraslides">github.com/nullsequitur/paraslides</a>
             </div>
             <p class="title-start">
-              Press <kbd>Space</kbd> or <kbd>l</kbd> to start &middot; <kbd>M</kbd> to switch themes &middot; <kbd>m</kbd> for overview
+              Press <kbd>Space</kbd> or <kbd>l</kbd> to start &middot; <kbd>?</kbd> for cheat sheet &middot; <kbd>M</kbd> for themes &middot; <kbd>m</kbd> for overview
             </p>
           </div>
         </article>
@@ -190,7 +193,7 @@ const { state, payload } = processCommand(topology, s0, COMMAND_MOVE_RIGHT);</co
                 <mo>(</mo><mi>y</mi><mo>,</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo>
                 <mo>=</mo>
                 <mrow>
-                  <mo>[</mo>
+                  <mo stretchy="true">[</mo>
                   <mtable>
                     <mtr>
                       <mtd>
@@ -211,7 +214,7 @@ const { state, payload } = processCommand(topology, s0, COMMAND_MOVE_RIGHT);</co
                       </mtd>
                     </mtr>
                   </mtable>
-                  <mo>]</mo>
+                  <mo stretchy="true">]</mo>
                 </mrow>
               </math>
             </div>
@@ -477,6 +480,7 @@ const { state, payload } = processCommand(topology, s0, COMMAND_MOVE_RIGHT);</co
               </table>
               <table class="key-table" aria-label="Overlays, chrome, and presenter tool shortcuts">
                 <tbody>
+                  <tr><td><kbd>?</kbd></td><td>Open shortcut cheat sheet &amp; options</td></tr>
                   <tr><td><kbd>M</kbd> / <kbd>:</kbd></td><td>Toggle command &amp; theme menu</td></tr>
                   <tr><td><kbd>m</kbd></td><td>Toggle 2D overview map</td></tr>
                   <tr><td><kbd>f</kbd></td><td>Toggle fullscreen</td></tr>

@@ -9,6 +9,7 @@
     position: fixed;
     bottom: var(--dock-bottom);
     right: var(--dock-right);
+    max-width: calc(100vw - 2 * var(--dock-right));
     z-index: var(--z-dock);
     display: flex;
     align-items: center;
@@ -129,13 +130,13 @@
 
   .hud-detour-cue.is-active {
     color: var(--hud-accent-detour);
-    background-color: color-mix(in srgb, var(--hud-accent-detour) 16%, transparent);
+    background-color: color-mix(in srgb, var(--hud-accent-detour) 10%, transparent);
     border-color: color-mix(in srgb, var(--hud-accent-detour) 38%, transparent);
     cursor: pointer;
   }
 
   .hud-detour-cue.is-active:hover {
-    background-color: color-mix(in srgb, var(--hud-accent-detour) 24%, transparent);
+    background-color: color-mix(in srgb, var(--hud-accent-detour) 16%, transparent);
   }
 
   .hud-detour-cue:focus-visible,
@@ -167,7 +168,7 @@
     font-size: 0.75rem;
     border-radius: 4px;
     background-color: color-mix(in srgb, var(--hud-fg) 6%, transparent);
-    color: var(--hud-fg-dim);
+    color: var(--fg-muted, var(--hud-fg-dim));
     transition: color var(--transition-fast) ease, background-color var(--transition-fast) ease;
   }
 
@@ -266,6 +267,7 @@
   .paraslides-presenter-orb[data-status="normal"] {
     --orb-current-color: var(--orb-color-main);
     --orb-base-opacity: 0.72;
+    cursor: default;
   }
 
   #presenter-orb[data-status="detour-available"],
@@ -274,21 +276,30 @@
   .paraslides-presenter-orb[data-status="in-detour"] {
     --orb-current-color: var(--orb-color-detour);
     --orb-base-opacity: 0.92;
+    cursor: pointer;
   }
 
   #presenter-orb[data-status="section-end"],
   .paraslides-presenter-orb[data-status="section-end"] {
     --orb-current-color: var(--orb-color-section-end);
     --orb-base-opacity: 0.9;
+    cursor: default;
   }
 
   #presenter-orb[data-status="detour-and-section-end"],
   .paraslides-presenter-orb[data-status="detour-and-section-end"] {
     --orb-current-color: var(--orb-color-detour);
     --orb-base-opacity: 0.92;
+    cursor: pointer;
     box-shadow: 0 0 7px var(--orb-color-detour), 0 0 14px var(--orb-color-section-end);
     outline: 1.5px solid var(--orb-color-section-end);
     outline-offset: 2px;
+  }
+
+  #presenter-orb[data-status="detour-and-section-end"]:focus-visible,
+  .paraslides-presenter-orb[data-status="detour-and-section-end"]:focus-visible {
+    outline: 2px solid var(--orb-current-color, var(--orb-color-detour));
+    outline-offset: 4px;
   }
 
   /* Animate transform & opacity only so dual-ring box-shadow is preserved */

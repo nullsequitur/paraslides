@@ -197,7 +197,7 @@ export async function syncAlbedoThemes(options = {}) {
       throw new Error('No fetch implementation available.');
     }
 
-    const headers = { 'User-Agent': 'paraslides-sync-themes/0.5' };
+    const headers = { 'User-Agent': 'paraslides-sync-themes/1.0' };
     if (process.env.GITHUB_TOKEN) {
       headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
     }

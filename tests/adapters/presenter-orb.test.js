@@ -39,7 +39,8 @@ describe('Presenter Status Orb Adapter (src/adapters/render/presenter-orb.js)', 
     assert.strictEqual(orb.getStatus(), 'normal');
     assert.strictEqual(orbEl.getAttribute('data-status'), 'normal');
     assert.strictEqual(orbEl.getAttribute('role'), 'button');
-    assert.strictEqual(orbEl.getAttribute('tabindex'), '0');
+    assert.strictEqual(orbEl.getAttribute('tabindex'), '-1');
+    assert.strictEqual(orbEl.getAttribute('aria-disabled'), 'true');
     assert.strictEqual(orbEl.getAttribute('data-paraslides-ui'), 'true');
 
     orb.destroy();
@@ -129,7 +130,13 @@ describe('Presenter Status Orb Adapter (src/adapters/render/presenter-orb.js)', 
     dispatcher.dispatch('TOGGLE_ORB');
     assert.strictEqual(orb.isVisible(), true);
     assert.strictEqual(orbEl.classList.contains('is-hidden'), false);
+    assert.strictEqual(orbEl.getAttribute('tabindex'), '-1');
+
+    // Becomes keyboard-focusable on detour slides
+    dispatcher.dispatch('MOVE_DOWN');
+    dispatcher.dispatch('MOVE_RIGHT');
     assert.strictEqual(orbEl.getAttribute('tabindex'), '0');
+    assert.strictEqual(orbEl.getAttribute('aria-disabled'), 'false');
 
     orb.destroy();
   });
@@ -246,7 +253,7 @@ describe('Presenter Status Orb Adapter (src/adapters/render/presenter-orb.js)', 
     assert.ok(ORB_BASE_STYLES.includes('@layer paraslides-base'));
     assert.ok(!ORB_BASE_STYLES.includes(':root'));
     assert.ok(!ORB_BASE_STYLES.includes(':fullscreen'));
-    assert.ok(ORB_BASE_STYLES.includes('var(--z-dock, 1000)'));
+    assert.ok(ORB_BASE_STYLES.includes('var(--z-dock, 1800)'));
     assert.ok(ORB_BASE_STYLES.includes('.paraslides-dock #presenter-orb'));
     assert.ok(ORB_BASE_STYLES.includes('.paraslides-presenter-orb'));
     assert.ok(ORB_BASE_STYLES.includes('--orb-size'));

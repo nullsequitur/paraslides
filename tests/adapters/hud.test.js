@@ -395,7 +395,7 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       assert.ok(HUD_BASE_STYLES.includes('--hud-accent'));
       assert.ok(HUD_BASE_STYLES.includes('--hud-accent-detour'));
       assert.ok(HUD_BASE_STYLES.includes('color-mix('));
-      assert.ok(HUD_BASE_STYLES.includes('var(--z-dock, 1000)'));
+      assert.ok(HUD_BASE_STYLES.includes('var(--z-dock, 1800)'));
       assert.ok(HUD_BASE_STYLES.includes('prefers-reduced-motion: reduce'));
     });
 
