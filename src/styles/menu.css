@@ -698,6 +698,33 @@
     color: var(--fg-muted);
   }
 
+  @media (max-width: 640px) {
+    #paraslides-menu,
+    .paraslides-menu-overlay {
+      padding: calc(0.75rem + env(safe-area-inset-top, 0px))
+               0.75rem
+               calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .paraslides-menu-dialog {
+      width: 100%;
+      max-height: calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      border-radius: var(--radius-lg);
+    }
+
+    .paraslides-menu-header,
+    .paraslides-menu-body,
+    .paraslides-menu-footer {
+      padding-left: 1rem;
+      padding-right: 1rem;
+    }
+
+    .paraslides-help-grid,
+    .paraslides-actions-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     #paraslides-menu,
     .paraslides-menu-overlay,

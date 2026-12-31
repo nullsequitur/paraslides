@@ -98,6 +98,16 @@
     }
   }
 
+  @media (max-width: 640px) {
+    :root {
+      --slide-padding-x: 1.25rem;
+      --slide-padding-y: 1.75rem;
+      --dock-right: 0.75rem;
+      --dock-bottom: 0.75rem;
+      --dock-gap: 0.55rem;
+    }
+  }
+
   /* Semantic Token Mapping — evaluates dynamically against active --albedo-* tokens */
   :root,
   [data-theme] {

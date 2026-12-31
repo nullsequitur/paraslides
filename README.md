@@ -12,7 +12,7 @@ Most slide decks end up with twenty appendix slides crammed after the conclusion
 
 ### Spatial Navigation & Vim Document Model
 - **3-Axis Sparse Topology:** Sections are rows (`y`), pages are columns (`x`), and optional detour tracks (`z`) hang directly off any parent slide `(y, x)` without creating dummy DOM nodes.
-- **Vim & Arrow Presets:** Composable keybinding presets (`vim`, `arrows`, `chrome`, `presenter`) with numeric counts (`3l`, `2j`, `3gg`), `0`/`$`, `gg`/`G`, `continuousWrap`, and selectable `verticalMemory` (`stickyColumn` or `sectionMemory`).
+- **Vim, Arrow & Touch Navigation:** Composable keybinding presets (`vim`, `arrows`, `chrome`, `presenter`) with numeric counts (`3l`, `2j`, `3gg`), `0`/`$`, `gg`/`G`, `continuousWrap`, selectable `verticalMemory` (`stickyColumn` or `sectionMemory`), plus mobile swipe gestures and tappable HUD arrows.
 - **2D Overview Map (<kbd>m</kbd>) & Hash Routing (`#y/x/z`):** Jump anywhere via keyboard or click, with direct bookmarkable slide URLs.
 
 ### Themes, Menu & Modular Chrome
@@ -131,6 +131,11 @@ Configure themes, navigation policies, keybinding presets, and module toggles in
     "enabled": true,
     "presets": ["vim", "arrows", "chrome", "presenter"],
     "capture": true
+  },
+  "touch": {
+    "enabled": true,
+    "swipeThresholdPx": 48,
+    "verticalSwipe": true
   },
   "hud": { "enabled": true, "visible": true },
   "presenterOrb": { "enabled": true, "visible": true },

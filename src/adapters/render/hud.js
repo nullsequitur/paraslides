@@ -23,6 +23,10 @@
 import { MODE_MAIN, MODE_DETOUR } from '../../core/state.js';
 import { getSectionCount, getPageCount } from '../../core/model.js';
 import {
+  COMMAND_MOVE_LEFT,
+  COMMAND_MOVE_RIGHT,
+  COMMAND_MOVE_UP,
+  COMMAND_MOVE_DOWN,
   COMMAND_ENTER_DETOUR,
   COMMAND_EXIT_DETOUR,
   COMMAND_TOGGLE_MENU
@@ -38,8 +42,8 @@ export const HUD_BASE_STYLES = `
 @layer paraslides-base {
   .paraslides-dock {
     position: fixed;
-    bottom: var(--dock-bottom, 1.5rem);
-    right: var(--dock-right, 1.5rem);
+    bottom: calc(var(--dock-bottom, 1.5rem) + env(safe-area-inset-bottom, 0px));
+    right: calc(var(--dock-right, 1.5rem) + env(safe-area-inset-right, 0px));
     z-index: var(--z-dock, 1800);
     display: flex;
     align-items: center;
@@ -54,8 +58,8 @@ export const HUD_BASE_STYLES = `
   #hud,
   .paraslides-hud {
     position: fixed;
-    bottom: var(--dock-bottom, 1.5rem);
-    right: var(--dock-right, 1.5rem);
+    bottom: calc(var(--dock-bottom, 1.5rem) + env(safe-area-inset-bottom, 0px));
+    right: calc(var(--dock-right, 1.5rem) + env(safe-area-inset-right, 0px));
     z-index: var(--z-dock, 1800);
     display: flex;
     align-items: center;
@@ -180,19 +184,35 @@ export const HUD_BASE_STYLES = `
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.15rem;
-    height: 1.15rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0;
+    border: 1px solid transparent;
+    font-family: inherit;
     font-size: 0.75rem;
+    line-height: 1;
     border-radius: 3px;
     background: color-mix(in srgb, var(--hud-fg, var(--fg-main, #EBEBF5)) 7%, transparent);
     color: var(--hud-fg-dim, var(--fg-dim, #8284A6));
-    transition: color 0.15s ease, background-color 0.15s ease;
+    cursor: default;
+    touch-action: manipulation;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
   }
 
   .hud-hint.is-active {
     color: var(--hud-fg, var(--fg-main, #EBEBF5));
     background: color-mix(in srgb, var(--hud-fg, var(--fg-main, #EBEBF5)) 18%, transparent);
     font-weight: 600;
+    cursor: pointer;
+  }
+
+  .hud-hint.is-active:hover {
+    background: color-mix(in srgb, var(--hud-fg, var(--fg-main, #EBEBF5)) 26%, transparent);
+  }
+
+  .hud-hint:focus-visible {
+    outline: 2px solid var(--hud-current-accent, var(--hud-accent, #A98AE1));
+    outline-offset: 2px;
   }
 
   .hud-hint.is-wrap-hint {
@@ -203,6 +223,31 @@ export const HUD_BASE_STYLES = `
   .hud-hint.is-disabled {
     opacity: 0.25;
     pointer-events: none;
+  }
+
+  @media (max-width: 640px) {
+    .paraslides-dock {
+      left: calc(var(--dock-right, 0.75rem) + env(safe-area-inset-left, 0px));
+      right: calc(var(--dock-right, 0.75rem) + env(safe-area-inset-right, 0px));
+      max-width: calc(100vw - 2 * var(--dock-right, 0.75rem));
+      justify-content: center;
+    }
+
+    #hud,
+    .paraslides-hud {
+      min-width: 0;
+      max-width: 100%;
+      padding: 0.4rem 0.7rem;
+      gap: 0.45rem;
+      font-size: 0.78rem;
+    }
+
+    .hud-hint,
+    .hud-detour-cue,
+    .hud-menu-btn {
+      min-width: 1.85rem;
+      min-height: 1.85rem;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -463,23 +508,33 @@ function resolveHudElement(input) {
 }
 
 /**
- * Updates a non-widget directional radar hint indicator element's visual state.
- * Intentionally avoids `aria-disabled` on non-interactive `<span>` elements.
+ * Updates a directional radar button element's interactive and visual state.
  *
  * @private
- * @param {Element|object|null} hintEl - Hint indicator element.
+ * @param {Element|object|null} hintEl - Directional button element.
  * @param {boolean} isEnabled - Whether navigation in this direction is currently possible.
+ * @param {Element|object|null} [container] - HUD container for focus cleanup.
  */
-function updateHintElement(hintEl, isEnabled) {
+function updateHintElement(hintEl, isEnabled, container = null) {
   if (!hintEl) return;
   if (isEnabled) {
     hintEl.classList?.add('is-active');
     hintEl.classList?.remove('is-disabled');
     hintEl.setAttribute?.('data-enabled', 'true');
+    hintEl.setAttribute?.('aria-disabled', 'false');
+    hintEl.setAttribute?.('tabindex', '0');
+    hintEl.removeAttribute?.('disabled');
   } else {
+    const ownerDoc = container?.ownerDocument || hintEl.ownerDocument || (typeof document !== 'undefined' ? document : null);
+    if (ownerDoc && ownerDoc.activeElement === hintEl && typeof hintEl.blur === 'function') {
+      hintEl.blur();
+    }
     hintEl.classList?.remove('is-active');
     hintEl.classList?.add('is-disabled');
     hintEl.setAttribute?.('data-enabled', 'false');
+    hintEl.setAttribute?.('aria-disabled', 'true');
+    hintEl.setAttribute?.('tabindex', '-1');
+    hintEl.setAttribute?.('disabled', '');
   }
 }
 
@@ -577,38 +632,39 @@ export function attachHudRenderer(dispatcher, hudElement, options = {}) {
 
   const radarEl = getOrCreateChild(container, 'hud-radar', 'div', options);
   if (radarEl && typeof radarEl.setAttribute === 'function') {
-    radarEl.setAttribute('aria-hidden', 'true');
+    radarEl.setAttribute('role', 'group');
+    radarEl.setAttribute('aria-label', 'Slide navigation');
   }
 
-  // Create directional radar hints inside .hud-radar (decorative visual indicators)
-  const hintUp = getOrCreateChild(radarEl, 'hud-hint-up', 'span', options);
-  const hintLeft = getOrCreateChild(radarEl, 'hud-hint-left', 'span', options);
-  const hintDown = getOrCreateChild(radarEl, 'hud-hint-down', 'span', options);
-  const hintRight = getOrCreateChild(radarEl, 'hud-hint-right', 'span', options);
+  // Create interactive directional radar buttons inside .hud-radar (clickable & touch-friendly)
+  const hintUp = getOrCreateChild(radarEl, 'hud-hint-up', 'button', options);
+  const hintLeft = getOrCreateChild(radarEl, 'hud-hint-left', 'button', options);
+  const hintDown = getOrCreateChild(radarEl, 'hud-hint-down', 'button', options);
+  const hintRight = getOrCreateChild(radarEl, 'hud-hint-right', 'button', options);
 
-  if (hintUp) {
-    hintUp.classList?.add('hud-hint');
-    if (!hintUp.textContent) hintUp.textContent = '↑';
-    hintUp.setAttribute?.('title', 'Up (k)');
-    hintUp.setAttribute?.('aria-hidden', 'true');
-  }
-  if (hintLeft) {
-    hintLeft.classList?.add('hud-hint');
-    if (!hintLeft.textContent) hintLeft.textContent = '←';
-    hintLeft.setAttribute?.('title', 'Left (h)');
-    hintLeft.setAttribute?.('aria-hidden', 'true');
-  }
-  if (hintDown) {
-    hintDown.classList?.add('hud-hint');
-    if (!hintDown.textContent) hintDown.textContent = '↓';
-    hintDown.setAttribute?.('title', 'Down (j)');
-    hintDown.setAttribute?.('aria-hidden', 'true');
-  }
-  if (hintRight) {
-    hintRight.classList?.add('hud-hint');
-    if (!hintRight.textContent) hintRight.textContent = '→';
-    hintRight.setAttribute?.('title', 'Right (l)');
-    hintRight.setAttribute?.('aria-hidden', 'true');
+  const hintConfigs = [
+    { el: hintUp, glyph: '↑', title: 'Up (k)', label: 'Previous row', command: COMMAND_MOVE_UP },
+    { el: hintLeft, glyph: '←', title: 'Left (h)', label: 'Previous slide', command: COMMAND_MOVE_LEFT },
+    { el: hintDown, glyph: '↓', title: 'Down (j)', label: 'Next row', command: COMMAND_MOVE_DOWN },
+    { el: hintRight, glyph: '→', title: 'Right (l)', label: 'Next slide', command: COMMAND_MOVE_RIGHT }
+  ];
+
+  const hintHandlers = [];
+  for (const cfg of hintConfigs) {
+    if (!cfg.el) continue;
+    cfg.el.classList?.add('hud-hint');
+    cfg.el.setAttribute?.('type', 'button');
+    if (!cfg.el.textContent) cfg.el.textContent = cfg.glyph;
+    cfg.el.setAttribute?.('title', cfg.title);
+    cfg.el.setAttribute?.('aria-label', cfg.label);
+
+    const onClick = () => {
+      if (cfg.el.getAttribute?.('data-enabled') === 'true') {
+        dispatcher.dispatch?.(cfg.command);
+      }
+    };
+    cfg.el.addEventListener?.('click', onClick);
+    hintHandlers.push({ el: cfg.el, onClick });
   }
 
   // Optional clickable Menu button (M)
@@ -746,20 +802,22 @@ export function attachHudRenderer(dispatcher, hudElement, options = {}) {
     const willWrapNextSection = Boolean(event.willWrapNextSection);
     const willWrapPrevSection = Boolean(event.willWrapPrevSection);
 
-    updateHintElement(hintUp, canMoveUp);
-    updateHintElement(hintDown, canMoveDown);
-    updateHintElement(hintLeft, canMoveLeft);
-    updateHintElement(hintRight, canMoveRight);
+    updateHintElement(hintUp, canMoveUp, container);
+    updateHintElement(hintDown, canMoveDown, container);
+    updateHintElement(hintLeft, canMoveLeft, container);
+    updateHintElement(hintRight, canMoveRight, container);
 
     // Section wrapping cues on radar arrows
     if (hintLeft) {
       if (willWrapPrevSection) {
         hintLeft.textContent = '↰';
         hintLeft.setAttribute?.('title', 'Prev Row (h)');
+        hintLeft.setAttribute?.('aria-label', 'Previous row');
         hintLeft.classList?.add('is-wrap-hint');
       } else {
         hintLeft.textContent = '←';
         hintLeft.setAttribute?.('title', 'Left (h)');
+        hintLeft.setAttribute?.('aria-label', 'Previous slide');
         hintLeft.classList?.remove('is-wrap-hint');
       }
     }
@@ -768,10 +826,12 @@ export function attachHudRenderer(dispatcher, hudElement, options = {}) {
       if (willWrapNextSection) {
         hintRight.textContent = '↳';
         hintRight.setAttribute?.('title', 'Next Row (l)');
+        hintRight.setAttribute?.('aria-label', 'Next row');
         hintRight.classList?.add('is-wrap-hint');
       } else {
         hintRight.textContent = '→';
         hintRight.setAttribute?.('title', 'Right (l)');
+        hintRight.setAttribute?.('aria-label', 'Next slide');
         hintRight.classList?.remove('is-wrap-hint');
       }
     }
@@ -804,6 +864,9 @@ export function attachHudRenderer(dispatcher, hudElement, options = {}) {
     if (typeof detourCueEl?.removeEventListener === 'function') {
       detourCueEl.removeEventListener('click', handleDetourCueActivate);
       detourCueEl.removeEventListener('keydown', handleDetourCueKeydown);
+    }
+    for (const { el, onClick } of hintHandlers) {
+      el.removeEventListener?.('click', onClick);
     }
     if (menuBtnEl && typeof menuBtnEl.removeEventListener === 'function') {
       menuBtnEl.removeEventListener('click', handleMenuButtonClick);

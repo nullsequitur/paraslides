@@ -74,6 +74,12 @@ export const DEFAULT_CONFIG = deepFreeze({
     enableCounts: true,
     enableSequences: true
   },
+  touch: {
+    enabled: true,
+    swipeThresholdPx: 48,
+    verticalSwipe: true,
+    maxSwipeDurationMs: 800
+  },
   hud: {
     enabled: true,
     visible: true
@@ -220,7 +226,7 @@ export function validateConfig(config) {
   }
 
   const sectionKeys = [
-    'theme', 'navigation', 'input', 'hud', 'presenterOrb', 'mapMode',
+    'theme', 'navigation', 'input', 'touch', 'hud', 'presenterOrb', 'mapMode',
     'menu', 'fullscreen', 'hashRouter', 'print', 'extensionAdvisory',
     'math', 'cursorAutoHide', 'laserPointer', 'telestrator'
   ];
@@ -314,6 +320,17 @@ export function validateConfig(config) {
     if (config.input.bindings !== undefined && !isPlainObject(config.input.bindings)) {
       errors.push('input.bindings must be a plain object.');
     }
+  }
+
+  if (isPlainObject(config.touch)) {
+    if (config.touch.enabled !== undefined && typeof config.touch.enabled !== 'boolean') {
+      errors.push('touch.enabled must be a boolean.');
+    }
+    if (config.touch.verticalSwipe !== undefined && typeof config.touch.verticalSwipe !== 'boolean') {
+      errors.push('touch.verticalSwipe must be a boolean.');
+    }
+    checkNumberField(config.touch, 'swipeThresholdPx', 'touch.swipeThresholdPx', { min: 0, exclusiveMin: true }, errors);
+    checkNumberField(config.touch, 'maxSwipeDurationMs', 'touch.maxSwipeDurationMs', { min: 0 }, errors);
   }
 
   // Run validators for any registered extension sections
@@ -415,6 +432,14 @@ function applySectionOverrides(result, source) {
     if (typeof src.capture === 'boolean') result.input.capture = src.capture;
     if (typeof src.enableCounts === 'boolean') result.input.enableCounts = src.enableCounts;
     if (typeof src.enableSequences === 'boolean') result.input.enableSequences = src.enableSequences;
+  }
+
+  if (isPlainObject(source.touch)) {
+    const src = source.touch;
+    if (typeof src.enabled === 'boolean') result.touch.enabled = src.enabled;
+    if (typeof src.verticalSwipe === 'boolean') result.touch.verticalSwipe = src.verticalSwipe;
+    result.touch.swipeThresholdPx = clampFinite(src.swipeThresholdPx, 10, result.touch.swipeThresholdPx);
+    result.touch.maxSwipeDurationMs = clampFinite(src.maxSwipeDurationMs, 0, result.touch.maxSwipeDurationMs);
   }
 
   if (isPlainObject(source.hud)) {

@@ -25,6 +25,7 @@ import {
 } from '../adapters/theme/github-loader.js';
 import { attachThemeApplier } from '../adapters/theme/dom-theme-applier.js';
 import { attachKeyboardAdapter } from '../adapters/input/vim-keys.js';
+import { attachTouchAdapter } from '../adapters/input/touch.js';
 import { attachHashRouter } from '../adapters/input/hash-router.js';
 import { attachVimExtensionAdvisory } from '../adapters/input/vim-extension-advisory.js';
 import { attachViewportRenderer, injectViewportStyles } from '../adapters/render/viewport.js';
@@ -377,6 +378,20 @@ export function createBuiltinModules() {
           maxCount: navCfg.maxCount,
           enableCounts: inputCfg.enableCounts !== false,
           enableSequences: inputCfg.enableSequences !== false,
+          uiCoordinator: ctx.uiCoordinator
+        });
+      }
+    },
+    {
+      id: 'touch',
+      enabled: (cfg) => cfg.touch?.enabled !== false,
+      mount(ctx) {
+        if (!ctx.deckEl || typeof ctx.deckEl.addEventListener !== 'function') return null;
+        const touchCfg = ctx.config.touch || {};
+        return attachTouchAdapter(ctx.dispatcher, ctx.deckEl, {
+          swipeThresholdPx: touchCfg.swipeThresholdPx,
+          verticalSwipe: touchCfg.verticalSwipe !== false,
+          maxSwipeDurationMs: touchCfg.maxSwipeDurationMs,
           uiCoordinator: ctx.uiCoordinator
         });
       }

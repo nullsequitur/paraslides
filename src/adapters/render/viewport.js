@@ -84,7 +84,7 @@ export const VIEWPORT_BASE_STYLES = `
                 background-color var(--transition-speed) ease,
                 color var(--transition-speed) ease,
                 visibility 0s linear var(--transition-speed);
-    transform: translateY(calc((var(--y, 0) - var(--active-y, 0)) * 100vh));
+    transform: translateY(calc((var(--y, 0) - var(--active-y, 0)) * var(--slide-height, 100vh)));
     visibility: hidden;
     pointer-events: none;
   }
@@ -135,7 +135,10 @@ export const VIEWPORT_BASE_STYLES = `
     flex-direction: column;
     justify-content: safe center;
     align-items: center;
+    overflow-x: hidden;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
     padding: 4rem 6rem;
     opacity: 0;
     pointer-events: none;

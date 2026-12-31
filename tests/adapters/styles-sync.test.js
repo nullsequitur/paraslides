@@ -87,6 +87,9 @@ describe('Stylesheet & Adapter Sync Guard (src/styles/*.css)', () => {
     assert.ok(css.includes('body.is-cursor-hidden #telestrator-pointer'), 'Missing cursor-hidden telestrator suppression');
     assert.strictEqual(css.includes('blur(2px)'), false, 'Detour parent must not ghost/blur behind detour slide');
     assert.strictEqual(css.includes('opacity: 0.22'), false, 'Detour parent must have opacity: 0');
+    assert.ok(css.includes('var(--slide-height, 100vh)'), 'Section vertical transform must track --slide-height (100dvh)');
+    assert.ok(css.includes('transform-style: flat'), 'viewport.css must flatten preserve-3d on mobile/touch viewports');
+    assert.ok(css.includes('env(safe-area-inset-bottom'), 'viewport.css must respect safe-area-inset-bottom');
   });
 
   it('print.css uses block flow for appendix mode and defines light-paper kbd/code/card contrast', async () => {
@@ -127,6 +130,8 @@ describe('Stylesheet & Adapter Sync Guard (src/styles/*.css)', () => {
     assert.strictEqual(css.includes('is-locked-pulse'), false);
     assert.ok(css.includes(':focus-visible'));
     assert.ok(css.includes('prefers-reduced-motion: reduce'));
+    assert.ok(css.includes('env(safe-area-inset-bottom'), 'hud.css must respect safe-area-inset-bottom');
+    assert.ok(css.includes('@media (max-width: 640px)'), 'hud.css must include mobile responsive sizing');
     const breatheMatch = css.match(/@keyframes paraslides-orb-breathe\s*\{[\s\S]*?\n  \}/);
     assert.ok(breatheMatch, 'paraslides-orb-breathe keyframes must exist');
     assert.strictEqual(breatheMatch[0].includes('box-shadow'), false, 'orb breathe must not animate box-shadow');

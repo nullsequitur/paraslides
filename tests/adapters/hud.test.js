@@ -57,32 +57,49 @@ describe('HUD & Radar Indicator Adapter (src/adapters/render/hud.js)', () => {
       assert.strictEqual(cueEl.getAttribute('aria-disabled'), 'true');
       assert.strictEqual(cueEl.getAttribute('tabindex'), '-1');
 
-      // Radar container & hints are decorative: aria-hidden="true", visual classes + data-enabled, NO aria-disabled
+      // Radar container & hints are interactive navigation buttons
       const radarEl = hudContainer.querySelector('.hud-radar');
       assert.ok(radarEl);
-      assert.strictEqual(radarEl.getAttribute('aria-hidden'), 'true');
-      assert.strictEqual(radarEl.getAttribute('role'), null);
+      assert.strictEqual(radarEl.getAttribute('role'), 'group');
+      assert.strictEqual(radarEl.getAttribute('aria-label'), 'Slide navigation');
+      assert.strictEqual(radarEl.getAttribute('aria-hidden'), null);
 
       const hintUp = hudContainer.querySelector('.hud-hint-up');
       const hintDown = hudContainer.querySelector('.hud-hint-down');
       const hintLeft = hudContainer.querySelector('.hud-hint-left');
       const hintRight = hudContainer.querySelector('.hud-hint-right');
 
+      assert.strictEqual(hintUp.tagName, 'BUTTON');
       assert.ok(hintUp.classList.contains('is-disabled'));
       assert.strictEqual(hintUp.getAttribute('data-enabled'), 'false');
-      assert.strictEqual(hintUp.getAttribute('aria-disabled'), null);
-      assert.strictEqual(hintUp.getAttribute('aria-hidden'), 'true');
+      assert.strictEqual(hintUp.getAttribute('aria-disabled'), 'true');
+      assert.strictEqual(hintUp.getAttribute('tabindex'), '-1');
 
       assert.ok(hintLeft.classList.contains('is-disabled'));
-      assert.strictEqual(hintLeft.getAttribute('aria-disabled'), null);
+      assert.strictEqual(hintLeft.getAttribute('aria-disabled'), 'true');
 
       assert.ok(hintDown.classList.contains('is-active'));
       assert.strictEqual(hintDown.getAttribute('data-enabled'), 'true');
-      assert.strictEqual(hintDown.getAttribute('aria-disabled'), null);
+      assert.strictEqual(hintDown.getAttribute('aria-disabled'), 'false');
+      assert.strictEqual(hintDown.getAttribute('tabindex'), '0');
 
       assert.ok(hintRight.classList.contains('is-active'));
       assert.strictEqual(hintRight.getAttribute('data-enabled'), 'true');
-      assert.strictEqual(hintRight.getAttribute('aria-disabled'), null);
+      assert.strictEqual(hintRight.getAttribute('aria-disabled'), 'false');
+      assert.strictEqual(hintRight.getAttribute('tabindex'), '0');
+
+      // Clicking/tapping enabled directional radar buttons navigates the deck
+      hintRight.click();
+      assert.strictEqual(dispatcher.getState().x, 1);
+      hintDown.click();
+      assert.strictEqual(dispatcher.getState().y, 1);
+      hintLeft.click();
+      assert.strictEqual(dispatcher.getState().x, 0);
+      hintUp.click();
+      assert.strictEqual(dispatcher.getState().y, 0);
+      // Clicking disabled up button is a no-op
+      hintUp.click();
+      assert.strictEqual(dispatcher.getState().y, 0);
 
       renderer.destroy();
     });
