@@ -3,8 +3,8 @@
  * @description LaTeX Math Rendering Adapter for paraslides.
  *
  * Scans slide content for inline ($...$) and display ($$...$$) LaTeX math equations.
- * Supports pluggable rendering via KaTeX or MathJax when available, with clean semantic
- * HTML fallback markup when no external math engine is loaded.
+ * Delegates to KaTeX (`globalThis.katex`) or a custom `options.renderer` when available,
+ * and falls back to styled semantic HTML markup when no external math engine is loaded.
  *
  * Pure JavaScript ES module with zero mandatory runtime dependencies.
  */
@@ -28,7 +28,7 @@ function escapeAttr(str) {
 }
 
 /**
- * Default fallback renderer when KaTeX/MathJax are not present.
+ * Default fallback renderer when KaTeX or a custom renderer is not present.
  * Wraps math in semantic spans/divs with data attributes and raw code tags.
  *
  * @param {string} latex - Raw LaTeX formula.

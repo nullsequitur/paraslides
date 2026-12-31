@@ -1,13 +1,16 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="albedo-umbra">
+<html lang="en" data-theme="albedo-umbra" data-theme-mode="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="paraslides — Browser-native HTML slide engine with Vim navigation, attached detour tracks, and Albedo themes.">
+  <meta name="description" content="paraslides — Browser-native HTML slide engine with Vim navigation, attached backup tracks, and Albedo color themes.">
+  <meta name="theme-color" content="#171723">
+  <link rel="canonical" href="https://paraslides.nullsequitur.com/">
   <meta property="og:title" content="paraslides — Interactive Manual">
-  <meta property="og:description" content="Parallel decks for extra slides, parallax depth, and Vim-style 3-axis navigation in plain HTML, CSS, and ES modules.">
+  <meta property="og:description" content="Browser-native HTML slide engine with Vim 3-axis navigation, attached backup tracks, and Albedo color themes.">
   <meta property="og:type" content="website">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23171723'/%3E%3Crect x='14' y='16' width='26' height='20' rx='4' fill='%23A68CD6'/%3E%3Crect x='24' y='28' width='26' height='20' rx='4' fill='%23EB9874' fill-opacity='0.92'/%3E%3C/svg%3E">
+  <meta property="og:url" content="https://paraslides.nullsequitur.com/">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23171723'/%3E%3Crect x='14' y='16' width='26' height='20' rx='4' fill='%23A98AE1'/%3E%3Crect x='24' y='28' width='26' height='20' rx='4' fill='%23DB885A' fill-opacity='0.92'/%3E%3C/svg%3E">
   <title>paraslides — Interactive Manual</title>
   <link rel="stylesheet" href="./src/styles/paraslides.css">
 </head>
@@ -32,7 +35,7 @@
             <div class="title-meta">
               <span>Interactive Manual</span>
               <span class="title-meta-sep" aria-hidden="true">&middot;</span>
-              <span>v0.5</span>
+              <span>v1.0</span>
               <span class="title-meta-sep" aria-hidden="true">&middot;</span>
               <span>HTML &middot; CSS &middot; ES modules</span>
               <span class="title-meta-sep" aria-hidden="true">&middot;</span>
@@ -94,9 +97,9 @@
         </article>
 
         <!-- Detour Slide (z = 1) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Why Detours Exist">
+        <article class="slide slide-detour" data-slide-title="Why Backups Stay Off-Track">
           <div class="slide-content">
-            <span class="section-kicker">Detour</span>
+            <span class="section-kicker">01 &middot; Spatial Model</span>
             <h2>Why keep backups off the main track</h2>
             <p class="lead">
               Most slide decks end up with twenty appendix slides crammed after the conclusion, forcing you to flip wildly past your own talk when someone asks a technical question.
@@ -164,9 +167,9 @@
         </article>
 
         <!-- Detour Slide 1 (z = 1) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Pure Core">
+        <article class="slide slide-detour" data-slide-title="Pure State Machine Core">
           <div class="slide-content">
-            <span class="section-kicker">Detour 1 / 3</span>
+            <span class="section-kicker">02 &middot; Navigation &middot; 1 / 3</span>
             <h2>Pure state machine, zero DOM in core</h2>
             <p>
               All coordinate math, mode transitions, and cursor memory live in pure JavaScript under <code>src/core/</code>. Keyboard listeners, renderers, and parsers sit outside the hexagon behind explicit ports.
@@ -180,41 +183,42 @@ const { state, payload } = processCommand(topology, s0, COMMAND_MOVE_RIGHT);</co
         </article>
 
         <!-- Detour Slide 2 (z = 2) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Coordinate Transform">
+        <article class="slide slide-detour" data-slide-title="Coordinate Transforms & Vertical Lock">
           <div class="slide-content">
-            <span class="section-kicker">Detour 2 / 3</span>
+            <span class="section-kicker">02 &middot; Navigation &middot; 2 / 3</span>
             <h2>Grid-aligned transforms &amp; locked vertical axis</h2>
             <p>
-              Every slide sits at discrete viewport offsets along X, Y, and Z:
+              Active viewport offsets keep motion strictly axis-aligned relative to active coordinate <code>(y₀, x₀, z₀)</code> and viewport size <code>(W, H)</code>:
             </p>
             <div class="math-formula">
-              <math display="block" aria-label="P of y, x, z equals the column vector (x minus x_0) times W, (y minus y_0) times H, (z minus z_0) times D">
-                <mi mathvariant="bold">P</mi>
+              <math display="block" aria-label="Transform T of y, x, z equals (x minus x_0) times W, (y minus y_0) times H, 0 on the main track (z equals 0), and (z minus z_0) times W, 0, 0 inside a detour (z greater than 0)">
+                <mi>&#x1D413;</mi>
                 <mo>(</mo><mi>y</mi><mo>,</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo>
                 <mo>=</mo>
                 <mrow>
-                  <mo stretchy="true">[</mo>
+                  <mo stretchy="true">{</mo>
                   <mtable>
                     <mtr>
                       <mtd>
-                        <mo>(</mo><mi>x</mi><mo>−</mo><msub><mi>x</mi><mn>0</mn></msub><mo>)</mo>
-                        <mo>⋅</mo><mi>W</mi>
+                        <mo>(</mo><mo>(</mo><mi>x</mi><mo>−</mo><msub><mi>x</mi><mn>0</mn></msub><mo>)</mo><mo>⋅</mo><mi>W</mi><mo>,</mo>
+                        <mspace width="0.35em"/>
+                        <mo>(</mo><mi>y</mi><mo>−</mo><msub><mi>y</mi><mn>0</mn></msub><mo>)</mo><mo>⋅</mo><mi>H</mi><mo>,</mo>
+                        <mspace width="0.35em"/>
+                        <mn>0</mn><mo>)</mo>
                       </mtd>
+                      <mtd><mspace width="1em"/><mtext>if</mtext><mspace width="0.35em"/><mi>z</mi><mo>=</mo><mn>0</mn></mtd>
                     </mtr>
                     <mtr>
                       <mtd>
-                        <mo>(</mo><mi>y</mi><mo>−</mo><msub><mi>y</mi><mn>0</mn></msub><mo>)</mo>
-                        <mo>⋅</mo><mi>H</mi>
+                        <mo>(</mo><mo>(</mo><mi>z</mi><mo>−</mo><msub><mi>z</mi><mn>0</mn></msub><mo>)</mo><mo>⋅</mo><mi>W</mi><mo>,</mo>
+                        <mspace width="0.35em"/>
+                        <mn>0</mn><mo>,</mo>
+                        <mspace width="0.35em"/>
+                        <mn>0</mn><mo>)</mo>
                       </mtd>
-                    </mtr>
-                    <mtr>
-                      <mtd>
-                        <mo>(</mo><mi>z</mi><mo>−</mo><msub><mi>z</mi><mn>0</mn></msub><mo>)</mo>
-                        <mo>⋅</mo><mi>D</mi>
-                      </mtd>
+                      <mtd><mspace width="1em"/><mtext>if</mtext><mspace width="0.35em"/><mi>z</mi><mo>&gt;</mo><mn>0</mn></mtd>
                     </mtr>
                   </mtable>
-                  <mo stretchy="true">]</mo>
                 </mrow>
               </math>
             </div>
@@ -225,9 +229,9 @@ const { state, payload } = processCommand(topology, s0, COMMAND_MOVE_RIGHT);</co
         </article>
 
         <!-- Detour Slide 3 (z = 3) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Subtle Motion">
+        <article class="slide slide-detour" data-slide-title="Subtle Motion & Retreat">
           <div class="slide-content">
-            <span class="section-kicker">Detour 3 / 3</span>
+            <span class="section-kicker">02 &middot; Navigation &middot; 3 / 3</span>
             <h2>Transitions</h2>
             <div class="split-layout">
               <div>
@@ -335,9 +339,9 @@ const { state, payload } = processCommand(topology, s0, COMMAND_MOVE_RIGHT);</co
         </article>
 
         <!-- Detour Slide (z = 1) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Sparse Map Rendering">
+        <article class="slide slide-detour" data-slide-title="Sparse Map Rendering">
           <div class="slide-content">
-            <span class="section-kicker">Detour</span>
+            <span class="section-kicker">03 &middot; Overlays &amp; Chrome</span>
             <h2>Rendered straight from the deck topology</h2>
             <p class="lead">
               The overview reads section titles, page titles, and detour counts directly from the immutable topology object. No slide DOM nodes are duplicated or scaled down.
@@ -438,9 +442,9 @@ const { state, payload } = processCommand(topology, s0, COMMAND_MOVE_RIGHT);</co
         </article>
 
         <!-- Detour Slide (z = 1) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Orb Priority">
+        <article class="slide slide-detour" data-slide-title="Status Orb State Priority">
           <div class="slide-content">
-            <span class="section-kicker">Detour</span>
+            <span class="section-kicker">03 &middot; Overlays &amp; Chrome</span>
             <h2>How overlapping states combine</h2>
             <p class="lead">
               A slide can sit at the end of a section and still carry an attached detour. When both apply, the orb shows both by splitting them between fill and ring.
@@ -498,9 +502,9 @@ const { state, payload } = processCommand(topology, s0, COMMAND_MOVE_RIGHT);</co
         </article>
 
         <!-- Detour Slide 1 (z = 1) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Input Pipeline">
+        <article class="slide slide-detour" data-slide-title="Capture-Phase Input Pipeline">
           <div class="slide-content">
-            <span class="section-kicker">Detour 1 / 2</span>
+            <span class="section-kicker">04 &middot; Reference &middot; 1 / 2</span>
             <h2>Capture-phase input without hijacking forms</h2>
             <p class="lead">
               The keyboard adapter listens in the capture phase so slide keys are not swallowed by nested content, while stepping aside automatically when focus is on an input, link, or button.
@@ -512,9 +516,9 @@ const { state, payload } = processCommand(topology, s0, COMMAND_MOVE_RIGHT);</co
         </article>
 
         <!-- Detour Slide 2 (z = 2) -->
-        <article class="slide slide-detour" data-slide-title="Detour: Browser Extensions">
+        <article class="slide slide-detour" data-slide-title="Handling Vim Browser Extensions">
           <div class="slide-content">
-            <span class="section-kicker">Detour 2 / 2</span>
+            <span class="section-kicker">04 &middot; Reference &middot; 2 / 2</span>
             <h2>Handling Vim browser extensions</h2>
             <p class="lead">
               Extensions like Vimium, Vimium C, Surfingkeys, cVim, and Tridactyl bind the same single-letter keys at the browser level.

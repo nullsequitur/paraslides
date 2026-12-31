@@ -1,4 +1,4 @@
-# paraslides: HTML Schema, Visual & Theme Contract (v0.5)
+# paraslides: HTML Schema, Visual & Theme Contract
 
 ## 1. Semantic DOM Hierarchy
 
@@ -89,10 +89,10 @@ Styles are organized via CSS Cascade Layers in `src/styles/paraslides.css`:
 Presentation chrome is organized into independent, swappable slots wired strictly through `src/ports/input.js` and `src/ports/ui.js` (never coupled to each other):
 
 - **Navigation Chrome Slot (`hud` module):** Default implementation is the fixed-width statusline HUD (`#hud`). Alternative implementations (e.g., minimal counter, progress rail, or disabled `hud.enabled: false`) swap cleanly by replacing or excluding the `'hud'` module in `mountPresentation()`.
-- **Ambient Indicator Slot (`presenterOrb` module):** Default implementation is `#presenter-orb` (<kbd>B</kbd>), reflecting four semantic states mapped strictly to active theme tokens (`normal` -> `--orb-color-main`, `detour-available`/`in-detour` -> `--orb-color-detour`, `section-end` -> `--orb-color-section-end`, `detour-and-section-end` -> dual-ring core + halo). Alternative indicators (edge bar, corner dot, or disabled `presenterOrb.enabled: false`) swap cleanly via the `'presenterOrb'` module slot.
+- **Ambient Indicator Slot (`presenterOrb` module):** Default implementation is `#presenter-orb` (<kbd>B</kbd>), reflecting five semantic states mapped strictly to active theme tokens (`normal` -> `--orb-color-main`, `detour-available` / `in-detour` -> `--orb-color-detour`, `section-end` -> `--orb-color-section-end`, `detour-and-section-end` -> dual-ring core + halo). Alternative indicators (edge bar, corner dot, or disabled `presenterOrb.enabled: false`) swap cleanly via the `'presenterOrb'` module slot.
 
 1. **Shared Dock (`.paraslides-dock`):** Optional bottom-right flex container holding
-   the Navigation Chrome and Ambient Indicator slots side-by-side without CSS hacks or overlap.
+   the Navigation Chrome and Ambient Indicator slots side-by-side.
 2. **Coordinate Readout (`.hud-coordinates`):** Hosts `aria-live="polite"`
    (scoped to coordinates only) displaying `Col {x+1}/{totalX} · Row {y+1}/{totalY}`
    in `MAIN_MODE` and `Col {x+1}/{totalX} · Dep {z}/{detourCount}` in
@@ -108,7 +108,7 @@ Presentation chrome is organized into independent, swappable slots wired strictl
    - `role="dialog" aria-modal="true"` with focus restoration before `aria-hidden` toggling, DOM-order focus trap, roving panel keyboard navigation (`Arrow` keys + Vim `h`/`j`/`k`/`l`), and exclusive overlay coordination via `src/ports/ui.js`.
    - Pluggable panel registry (`menu.registerPanel(...)`) shipping with built-in
      **Themes** (Albedo flavors, Auto, custom/opt-in GitHub themes),
-     **Actions** (presenter tools & segmented print mode selector), and
+     **Actions** (presenter tools, segmented print mode & Match Theme / Light Paper selector), and
      **Help** (<kbd>?</kbd> keyboard cheat sheet & active deck options) panels.
 
 ---
@@ -118,8 +118,8 @@ Presentation chrome is organized into independent, swappable slots wired strictl
 - **Fullscreen Cursor Auto-Hide:** Applies `.is-cursor-hidden` /
   `data-cursor-hidden="true"` to `document.body` after `cursorAutoHide.delayMs`
   (also hides `#laser-spotlight` and `#telestrator-pointer`).
-- **Glowing Laser Spotlight (`#laser-spotlight`, <kbd>p</kbd>)** and **Ephemeral
-  Fading Telestrator (`#telestrator-canvas` + `#telestrator-pointer`,
+- **Glowing Laser Spotlight (`#laser-spotlight`, <kbd>p</kbd>)** and **Fading
+  Telestrator (`#telestrator-canvas` + `#telestrator-pointer`,
   <kbd>t</kbd> / <kbd>c</kbd>):** Mutually exclusive via `uiCoordinator`'s
   `'pointer'` group; styled via CSS custom properties with zero hardcoded dark
   literals (legible on both dark and light themes).

@@ -108,6 +108,7 @@ formats, and parsers).
 paraslides/
 ├── index.html                        # Standalone Albedo-themed demo deck
 ├── scripts/
+│   ├── build-pages.mjs               # Static GitHub Pages bundle & verifier
 │   └── sync-themes.mjs               # Build-time Albedo GitHub Release sync
 ├── .github/workflows/
 │   ├── ci.yml                        # Test & vendored theme verification
@@ -142,7 +143,7 @@ paraslides/
 
 ---
 
-## 4. Architectural Constraints for Agents & Contributors
+## 4. Architectural Constraints
 
 - **Never** reference `window`, `document`, DOM elements, `fetch`, or CSSOM
   inside `src/core/` or `src/ports/`.

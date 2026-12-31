@@ -83,7 +83,7 @@ Bidirectional compilation between formats.
     // 2. Topology -> LaTeX Beamer .tex
     const beamerTex = serializeDeck(initialTopology, 'latex', {
       title: 'Paraslides Integration Test',
-      author: 'Antigravity'
+      author: 'Test Author'
     });
     assert.ok(beamerTex.includes('\\documentclass{beamer}'));
     assert.ok(beamerTex.includes('\\section{Section 1: Foundation}'));

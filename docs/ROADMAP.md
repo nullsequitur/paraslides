@@ -19,7 +19,7 @@ dependencies. Each phase leaves the repository in a clean, fully tested state.
 
 ## Phase 2: UX Polish, Overview Map & Print Fallback (v0.2 — Complete)
 
-- Directional HUD radar & vertical lock pulse, bidirectional `#y/x/z` URL hash
+- Directional HUD radar with quiet locked-axis feedback, bidirectional `#y/x/z` URL hash
   router, 2D Overview Map Mode (`m`), and Print-to-PDF layout modes (`main`,
   `interleaved`, `appendix`).
 
@@ -38,7 +38,7 @@ dependencies. Each phase leaves the repository in a clean, fully tested state.
 
 - Extensible declarative config schema (`#paraslides-config`), fullscreen toggle
   (`f`), HUD/Orb toggles (`b`/`B`), Vim browser extension advisory, fullscreen
-  cursor auto-hide, glowing laser spotlight (`p`), and ephemeral fading canvas
+  cursor auto-hide, glowing laser spotlight (`p`), and fading canvas
   telestrator (`t`/`c`).
 
 ---
@@ -53,9 +53,9 @@ dependencies. Each phase leaves the repository in a clean, fully tested state.
 - **Custom & GitHub Themes:** Pure `src/core/theme.js` + `src/ports/theme.js`
   supporting inline custom tokens, local CSS/JSON themes, and opt-in runtime
   `github:owner/repo` / HTTPS theme loading (`theme.allowRemote: true`).
-- **Unified Modular Menu (`src/adapters/render/menu.js`, `M` / `:`):**
-  Pluggable panel architecture shipping with interactive **Themes** and
-  **Actions** panels.
+- **Unified Modular Menu (`src/adapters/render/menu.js`, `M` / `:` / `?`):**
+  Pluggable panel architecture shipping with interactive **Themes**, **Actions**,
+  and **Help** (`?` shortcut cheat sheet & active options) panels.
 - **Modular Runtime & Decoupled Architecture:**
   - `mountPresentation()` & `createModuleRegistry()` in `src/runtime/bootstrap.js`.
   - Composable keybinding presets (`vim`, `arrows`, `chrome`, `presenter`) +
@@ -63,7 +63,7 @@ dependencies. Each phase leaves the repository in a clean, fully tested state.
   - `src/ports/ui.js` overlay stack & exclusive tool coordination + shared
     `.paraslides-dock` layout.
   - Layered CSS (`src/styles/paraslides.css`) with zero hardcoded component
-    colors and full `prefers-reduced-motion` + a11y compliance.
+    colors, supporting `prefers-reduced-motion`, focus trapping/restoration, and keyboard navigation.
 
 ---
 
